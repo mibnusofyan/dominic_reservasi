@@ -5,8 +5,16 @@ declare(strict_types=1);
 use App\Domain\Booking\Booking;
 use App\Domain\Booking\BookingStatus;
 use App\Domain\Catalog\BedType;
+use App\Domain\Catalog\Event;
+use App\Domain\Catalog\Facility;
+use App\Domain\Catalog\GalleryCategory;
+use App\Domain\Catalog\GalleryItem;
+use App\Domain\Catalog\Package;
+use App\Domain\Catalog\Promo;
 use App\Domain\Catalog\Room;
 use App\Domain\Hotel\Hotel;
+use App\Domain\Hotel\HotelContent;
+use App\Domain\Hotel\Slider;
 use App\Domain\Inventory\RoomRate;
 use App\Domain\Member\Member;
 use App\Domain\Payment\Payment;
@@ -178,4 +186,34 @@ it('berhenti dengan pesan jelas bila struktur database lama tidak sesuai', funct
     $this->artisan('legacy:import')
         ->expectsOutputToContain('kolom reservasi.transaction_id')
         ->assertFailed();
+});
+
+it('menggabungkan teks beranda dua bahasa menjadi satu baris per hotel', function (): void {
+    $content = HotelContent::query()->where('hotel_id', 1)->firstOrFail();
+
+    expect(HotelContent::query()->count())->toBe(1)
+        ->and($content->overview_title)->toBe(['id' => 'Selamat datang', 'en' => 'Welcome'])
+        // Terjemahan yang kosong tidak disimpan.
+        ->and($content->overview_description)->toBe(['en' => 'About us'])
+        ->and($content->section_titles)->toBe(['gallery' => ['id' => 'Galeri', 'en' => 'Gallery'], 'news' => ['id' => 'Berita']]);
+});
+
+it('mengimpor slider, fasilitas, paket, dan event milik hotel yang ada', function (): void {
+    expect(Slider::query()->orderBy('id')->pluck('sort_order', 'id')->all())->toBe([1 => 1, 2 => 2])
+        ->and(Slider::query()->findOrFail(1)->title)->toBe(['id' => 'Menginap', 'en' => 'Stay'])
+        ->and(Slider::query()->findOrFail(2)->title)->toBeNull()
+        ->and(Facility::query()->findOrFail(1)->only(['name', 'description', 'sort_order']))
+        ->toBe(['name' => 'Kolam renang', 'description' => 'Buka setiap hari', 'sort_order' => 2])
+        ->and(Package::query()->count())->toBe(1)
+        ->and(Promo::query()->count())->toBe(0)
+        ->and(Event::query()->findOrFail(1)->starts_on?->toDateString())->toBe('2026-12-31')
+        // Staf pembuatnya tidak ada di data lama, jadi dikosongkan.
+        ->and(Event::query()->findOrFail(1)->created_by)->toBeNull();
+});
+
+it('menyusun kategori galeri dengan induknya dan mengambil hotel foto dari kategorinya', function (): void {
+    expect(GalleryCategory::query()->orderBy('id')->pluck('parent_id', 'id')->all())->toBe([1 => 2, 2 => null, 3 => null])
+        ->and(GalleryItem::query()->pluck('id')->all())->toBe([1])
+        ->and(GalleryItem::query()->findOrFail(1)->hotel_id)->toBe(1)
+        ->and(GalleryItem::query()->findOrFail(1)->description)->toBeNull();
 });

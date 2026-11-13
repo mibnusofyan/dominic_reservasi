@@ -6,6 +6,7 @@ namespace App\Console\Commands;
 
 use App\Domain\LegacyImport\ImportBookings;
 use App\Domain\LegacyImport\ImportCatalogAndRates;
+use App\Domain\LegacyImport\ImportContent;
 use App\Domain\LegacyImport\ImportContext;
 use App\Domain\LegacyImport\ImportHotelsAndStaff;
 use App\Domain\LegacyImport\ImportMembers;
@@ -43,6 +44,15 @@ final class LegacyImport extends Command
         'extrabed' => ['hotel_id', 'price', 'qty'],
         'extrabed_price' => ['hotel_id', 'date', 'price', 'qty'],
         'reservasi' => ['id', 'kode_unik', 'id_member', 'payment_type', 'payment_status', 'transaction_id', 'total_price'],
+        'overview' => ['hotel_id', 'title_en', 'title_indo', 'deskripsi_en', 'deskripsi_indo'],
+        'home_conten' => ['hotel_id', 'title_galery_in', 'title_galery_en'],
+        'slider_home' => ['id', 'hotel_id', 'title_en', 'title_indo'],
+        'fasilitas' => ['id', 'hotel_id', 'name', 'desc', 'order'],
+        'paket' => ['id', 'hotel_id', 'name', 'desc', 'order'],
+        'promo' => ['id', 'hotel_id', 'name', 'desc', 'order'],
+        'category_galery' => ['id', 'id_hotel', 'nama_category', 'sub_category'],
+        'gallery' => ['id', 'id_category', 'name', 'desc', 'sort_order'],
+        'event' => ['id_event', 'hotel_id', 'title', 'content', 'date_begining', 'date_end', 'id_petugas'],
         'reservasi_detail' => ['id', 'id_reservasi', 'id_room', 'date_checkin', 'date_checkout', 'qty_room', 'harga'],
     ];
 
@@ -71,7 +81,7 @@ final class LegacyImport extends Command
         try {
             // Satu transaksi: bila ada langkah yang gagal, tidak ada data setengah jadi yang tertinggal.
             DB::transaction(function () use ($context): void {
-                foreach ([new ImportHotelsAndStaff, new ImportMembers, new ImportCatalogAndRates, new ImportBookings] as $step) {
+                foreach ([new ImportHotelsAndStaff, new ImportMembers, new ImportCatalogAndRates, new ImportBookings, new ImportContent] as $step) {
                     $this->line('  '.class_basename($step));
                     $step->run($context);
                 }

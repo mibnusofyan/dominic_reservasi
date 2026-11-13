@@ -1,0 +1,43 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Http\Middleware\ResolveHotel;
+use Illuminate\Foundation\Application;
+use Illuminate\Foundation\Configuration\Exceptions;
+use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
+
+return Application::configure(basePath: dirname(__DIR__))
+    ->withRouting(
+        web: __DIR__.'/../routes/web.php',
+        commands: __DIR__.'/../routes/console.php',
+        health: '/up',
+        then: function (): void {
+            Route::middleware('web')
+                ->prefix('admin')
+                ->name('admin.')
+                ->group(__DIR__.'/../routes/admin.php');
+        },
+    )
+    ->withMiddleware(function (Middleware $middleware): void {
+        // Setiap request web ditentukan dulu hotelnya dari nama host.
+        $middleware->web(prepend: [ResolveHotel::class]);
+
+        $isAdmin = static fn (Request $request): bool => $request->is('admin', 'admin/*');
+
+        // Tamu yang membuka halaman terlindung, dan pengguna login yang membuka halaman login,
+        // diarahkan menurut sisi situs yang sedang dibuka.
+        $middleware->redirectGuestsTo(
+            static fn (Request $request): string => $isAdmin($request) ? route('admin.login') : route('home'),
+        );
+        $middleware->redirectUsersTo(
+            static fn (Request $request): string => $isAdmin($request) ? route('admin.dashboard') : route('home'),
+        );
+    })
+    ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->shouldRenderJsonWhen(
+            fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
+        );
+    })->create();

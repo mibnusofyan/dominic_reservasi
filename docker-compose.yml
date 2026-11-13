@@ -1,0 +1,30 @@
+# Database untuk pengembangan lokal dan tes. Versinya disamakan dengan produksi (MariaDB 11.8).
+# Hanya terbuka untuk komputer ini (127.0.0.1) di port 3311, supaya tidak bentrok dengan
+# server database lain yang sudah terpasang. Kata sandi di bawah hanya untuk lingkungan lokal.
+services:
+  db:
+    image: mariadb:11.8
+    container_name: dominic-reservasi-db
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3311:3306"
+    environment:
+      MARIADB_ROOT_PASSWORD: root
+      MARIADB_DATABASE: dominic_reservasi
+      MARIADB_USER: dominic
+      MARIADB_PASSWORD: dominic
+      TZ: Asia/Jakarta
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    volumes:
+      - db-data:/var/lib/mysql
+      - ./docker/db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  db-data:

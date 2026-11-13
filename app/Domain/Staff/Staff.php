@@ -1,0 +1,97 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domain\Staff;
+
+use App\Domain\Hotel\Hotel;
+use Database\Factories\StaffFactory;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Foundation\Auth\User as Authenticatable;
+use Spatie\Permission\Traits\HasRoles;
+
+/**
+ * @property int $id
+ * @property string $first_name
+ * @property string|null $last_name
+ * @property string $email
+ * @property bool $is_active
+ */
+class Staff extends Authenticatable
+{
+    /** @use HasFactory<StaffFactory> */
+    use HasFactory;
+
+    use HasRoles;
+    use SoftDeletes;
+
+    public const string SUPER_ADMIN = 'super-admin';
+
+    protected $table = 'staff';
+
+    /** Guard yang dipakai paket permission untuk role dan permission staf. */
+    protected string $guard_name = 'staff';
+
+    protected $guarded = ['id'];
+
+    protected $hidden = ['password', 'remember_token'];
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'password' => 'hashed',
+            'birth_date' => 'date',
+            'is_active' => 'boolean',
+            'last_login_at' => 'datetime',
+        ];
+    }
+
+    /**
+     * Hotel yang ditugaskan kepada staf ini.
+     *
+     * @return BelongsToMany<Hotel, $this>
+     */
+    public function hotels(): BelongsToMany
+    {
+        return $this->belongsToMany(Hotel::class, 'hotel_staff')->withTimestamps();
+    }
+
+    public function isSuperAdmin(): bool
+    {
+        return $this->hasRole(self::SUPER_ADMIN);
+    }
+
+    /**
+     * Hotel yang boleh dibuka staf ini: semua hotel aktif untuk super admin,
+     * selain itu hanya hotel yang ditugaskan.
+     *
+     * @return Collection<int, Hotel>
+     */
+    public function accessibleHotels(): Collection
+    {
+        $query = $this->isSuperAdmin() ? Hotel::query() : $this->hotels();
+
+        return $query->where('is_active', true)->orderBy('hotels.id')->get();
+    }
+
+    public function canAccessHotel(Hotel $hotel): bool
+    {
+        return $this->accessibleHotels()->contains('id', $hotel->id);
+    }
+
+    public function fullName(): string
+    {
+        return trim($this->first_name.' '.($this->last_name ?? ''));
+    }
+
+    protected static function newFactory(): StaffFactory
+    {
+        return StaffFactory::new();
+    }
+}

@@ -4,10 +4,17 @@ declare(strict_types=1);
 
 namespace App\Domain\Hotel;
 
+use App\Domain\Booking\Booking;
+use App\Domain\Catalog\Room;
+use App\Domain\Catalog\RoomType;
+use App\Domain\Inventory\ExtrabedRate;
+use App\Domain\Staff\Staff;
 use Database\Factories\HotelFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
@@ -43,6 +50,56 @@ class Hotel extends Model
     public function domains(): HasMany
     {
         return $this->hasMany(HotelDomain::class);
+    }
+
+    /**
+     * @return HasOne<HotelContent, $this>
+     */
+    public function content(): HasOne
+    {
+        return $this->hasOne(HotelContent::class);
+    }
+
+    /**
+     * @return HasMany<RoomType, $this>
+     */
+    public function roomTypes(): HasMany
+    {
+        return $this->hasMany(RoomType::class);
+    }
+
+    /**
+     * @return HasMany<Room, $this>
+     */
+    public function rooms(): HasMany
+    {
+        return $this->hasMany(Room::class);
+    }
+
+    /**
+     * @return HasMany<ExtrabedRate, $this>
+     */
+    public function extrabedRates(): HasMany
+    {
+        return $this->hasMany(ExtrabedRate::class);
+    }
+
+    /**
+     * @return HasMany<Booking, $this>
+     */
+    public function bookings(): HasMany
+    {
+        return $this->hasMany(Booking::class);
+    }
+
+    /**
+     * Staf yang ditugaskan ke hotel ini.
+     *
+     * @return BelongsToMany<Staff, $this>
+     */
+    public function staff(): BelongsToMany
+    {
+        return $this->belongsToMany(Staff::class, 'hotel_staff')->withTimestamps();
     }
 
     protected static function newFactory(): HotelFactory

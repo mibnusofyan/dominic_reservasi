@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace App\Domain\Member;
 
+use App\Domain\Booking\Booking;
 use Database\Factories\MemberFactory;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 
@@ -50,6 +53,30 @@ class Member extends Authenticatable
         return Attribute::make(
             set: static fn (?string $value): ?string => $value === null ? null : strtolower(trim($value)),
         );
+    }
+
+    /**
+     * @return BelongsTo<Country, $this>
+     */
+    public function country(): BelongsTo
+    {
+        return $this->belongsTo(Country::class);
+    }
+
+    /**
+     * @return HasMany<MemberSocialAccount, $this>
+     */
+    public function socialAccounts(): HasMany
+    {
+        return $this->hasMany(MemberSocialAccount::class);
+    }
+
+    /**
+     * @return HasMany<Booking, $this>
+     */
+    public function bookings(): HasMany
+    {
+        return $this->hasMany(Booking::class);
     }
 
     protected static function newFactory(): MemberFactory

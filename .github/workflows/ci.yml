@@ -71,6 +71,10 @@ jobs:
           cp .env.example .env
           php artisan key:generate
 
+      - name: Buat database tiruan sistem lama untuk tes impor
+        run: |
+          mysql --protocol=tcp -h127.0.0.1 -P3306 -uroot -proot -e "CREATE DATABASE dominic_legacy_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; GRANT ALL PRIVILEGES ON dominic_legacy_test.* TO 'dominic'@'%';"
+
       - name: Gaya kode (Pint)
         run: composer lint
 

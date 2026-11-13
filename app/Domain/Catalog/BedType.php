@@ -11,4 +11,7 @@ enum BedType: string
 {
     case Double = 'double';
     case Twin = 'twin';
+
+    /** Hanya muncul di booking lama; tidak ditawarkan untuk kamar baru. */
+    case Single = 'single';
 }

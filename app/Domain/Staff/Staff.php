@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace App\Domain\Staff;
 
 use App\Domain\Hotel\Hotel;
+use App\Notifications\StaffResetPassword;
 use Database\Factories\StaffFactory;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\Notifiable;
 use Spatie\Permission\Traits\HasRoles;
 
 /**
@@ -26,6 +28,7 @@ class Staff extends Authenticatable
     use HasFactory;
 
     use HasRoles;
+    use Notifiable;
     use SoftDeletes;
 
     public const string SUPER_ADMIN = 'super-admin';
@@ -83,6 +86,16 @@ class Staff extends Authenticatable
     public function canAccessHotel(Hotel $hotel): bool
     {
         return $this->accessibleHotels()->contains('id', $hotel->id);
+    }
+
+    /**
+     * Tautan pengaturan password staf mengarah ke panel admin, bukan ke situs publik.
+     *
+     * @param  string  $token
+     */
+    public function sendPasswordResetNotification($token): void
+    {
+        $this->notify(new StaffResetPassword($token));
     }
 
     public function fullName(): string

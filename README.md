@@ -5,7 +5,7 @@ repositori lama, folder `docs/rewrite/`.
 
 ## Kebutuhan
 
-- PHP 8.5 (sementara 8.4 masih diterima sampai PHP 8.5 terpasang di semua komputer pengembang)
+- PHP 8.5
 - Composer 2, Node 24
 - Docker, untuk MariaDB 11.8 (versi yang sama dengan produksi)
 

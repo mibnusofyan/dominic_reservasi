@@ -13,6 +13,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Spatie\MediaLibrary\HasMedia;
+use Spatie\MediaLibrary\InteractsWithMedia;
 use Spatie\Permission\Traits\HasRoles;
 
 /**
@@ -22,12 +24,14 @@ use Spatie\Permission\Traits\HasRoles;
  * @property string $email
  * @property bool $is_active
  */
-class Staff extends Authenticatable
+class Staff extends Authenticatable implements HasMedia
 {
     /** @use HasFactory<StaffFactory> */
     use HasFactory;
 
     use HasRoles;
+
+    use InteractsWithMedia;
     use Notifiable;
     use SoftDeletes;
 

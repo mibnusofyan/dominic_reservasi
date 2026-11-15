@@ -5,6 +5,39 @@
     $logo = $siteHotel?->imageUrl('logo', 'thumb');
     $otherHotels = $siteHotels->reject(fn ($hotel) => $hotel->is($siteHotel));
     $whatsapp = preg_replace('/\D+/', '', (string) $siteHotel?->whatsapp_number);
+
+    // Urutan mengikuti situs lama: Beranda, Hotel, Kamar, Fasilitas, Paket, Promo, Event.
+    $menu = [['label' => __('site.nav.home'), 'url' => route('home'), 'active' => request()->routeIs('home')]];
+
+    $hotelLinks = $otherHotels->filter(fn ($other) => $other->url() !== null)
+        ->map(fn ($other) => ['label' => $other->name, 'url' => $other->url()])->values()->all();
+
+    if ($hotelLinks !== []) {
+        $menu[] = ['label' => __('site.nav.hotels'), 'active' => false, 'children' => $hotelLinks];
+    }
+
+    if ($siteHotel) {
+        $menu[] = ['label' => __('site.nav.rooms'), 'url' => route('rooms.index'), 'active' => request()->routeIs('rooms.*')];
+
+        $facilityLinks = $siteGalleryCategories->map(fn ($category) => [
+            'label' => $category->name,
+            'url' => route('gallery.show', $category->urlKey()),
+            'active' => request()->routeIs('gallery.show') && request()->route('category') === $category->urlKey(),
+        ])->all();
+
+        $menu[] = $facilityLinks === []
+            ? ['label' => __('site.nav.facilities'), 'url' => route('facilities.index'), 'active' => request()->routeIs('facilities.*', 'gallery.*')]
+            : ['label' => __('site.nav.facilities'), 'active' => request()->routeIs('facilities.*', 'gallery.*'), 'children' => array_merge(
+                [['label' => __('site.nav.all_facilities'), 'url' => route('facilities.index'), 'active' => request()->routeIs('facilities.*')]],
+                $facilityLinks,
+            )];
+
+        foreach (['packages' => $siteHasPackages, 'promos' => $siteHasPromos, 'events' => $siteHasEvents] as $section => $visible) {
+            if ($visible) {
+                $menu[] = ['label' => __('site.nav.'.$section), 'url' => route($section.'.index'), 'active' => request()->routeIs($section.'.*')];
+            }
+        }
+    }
 @endphp
 
 <!DOCTYPE html>
@@ -35,32 +68,33 @@
             </a>
 
             {{-- Menu layar lebar --}}
-            <nav aria-label="{{ __('site.nav.menu') }}" class="hidden items-center gap-6 text-xs font-black tracking-wide text-heading uppercase md:flex">
-                <a href="{{ route('home') }}" @class(['hover:text-brand-600', 'text-brand-600' => request()->routeIs('home')])>
-                    {{ __('site.nav.home') }}
-                </a>
-
-                @if ($siteHotel)
-                    <a href="{{ route('rooms.index') }}" @class(['hover:text-brand-600', 'text-brand-600' => request()->routeIs('rooms.*')])>
-                        {{ __('site.nav.rooms') }}
-                    </a>
-                @endif
-
-                @if ($otherHotels->isNotEmpty())
-                    <details class="group relative">
-                        <summary class="flex cursor-pointer list-none items-center gap-1 hover:text-brand-600">
-                            {{ __('site.nav.hotels') }}
-                            <svg class="size-3 transition-transform group-open:rotate-180" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M6 8.5 1.5 4h9z"/></svg>
-                        </summary>
-                        <ul class="absolute left-0 z-10 mt-3 w-64 rounded-sm border border-stone-200 bg-white py-2 shadow-lg">
-                            @foreach ($otherHotels as $other)
-                                @if ($other->url())
-                                    <li><a href="{{ $other->url() }}" class="block px-4 py-2 font-bold tracking-normal normal-case hover:bg-stone-50 hover:text-brand-600">{{ $other->name }}</a></li>
-                                @endif
-                            @endforeach
-                        </ul>
-                    </details>
-                @endif
+            <nav aria-label="{{ __('site.nav.menu') }}" class="hidden items-center gap-5 text-xs font-black tracking-wide text-heading uppercase lg:flex">
+                @foreach ($menu as $item)
+                    @if ($item['children'] ?? null)
+                        <details class="group relative" data-dropdown>
+                            <summary @class(['flex cursor-pointer list-none items-center gap-1 hover:text-brand-600', 'text-brand-600' => $item['active']])>
+                                {{ $item['label'] }}
+                                <svg class="size-3 transition-transform group-open:rotate-180" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M6 8.5 1.5 4h9z"/></svg>
+                            </summary>
+                            {{-- Menu ada di sisi kanan kepala halaman, jadi daftar dibuka ke arah kiri supaya tidak keluar layar. --}}
+                            <ul class="absolute right-0 z-10 mt-3 max-h-[70vh] w-64 overflow-y-auto rounded-sm border border-stone-200 bg-white py-2 shadow-lg">
+                                @foreach ($item['children'] as $child)
+                                    <li>
+                                        <a href="{{ $child['url'] }}" @if ($child['active'] ?? false) aria-current="page" @endif
+                                           @class(['block px-4 py-2 font-bold tracking-normal normal-case hover:bg-stone-50 hover:text-brand-600', 'text-brand-600' => $child['active'] ?? false])>
+                                            {{ $child['label'] }}
+                                        </a>
+                                    </li>
+                                @endforeach
+                            </ul>
+                        </details>
+                    @else
+                        <a href="{{ $item['url'] }}" @if ($item['active']) aria-current="page" @endif
+                           @class(['hover:text-brand-600', 'text-brand-600' => $item['active']])>
+                            {{ $item['label'] }}
+                        </a>
+                    @endif
+                @endforeach
 
                 <div class="flex items-center gap-2 border-l border-stone-200 pl-5" role="group" aria-label="{{ __('site.nav.language') }}">
                     @foreach ($siteLocales as $code => $label)
@@ -74,24 +108,23 @@
             </nav>
 
             {{-- Menu layar kecil --}}
-            <details class="relative md:hidden">
+            <details class="relative lg:hidden" data-dropdown>
                 <summary class="cursor-pointer list-none rounded-sm border border-stone-300 px-3 py-2 text-xs font-black tracking-wide text-heading uppercase">
                     {{ __('site.nav.menu') }}
                 </summary>
-                <div class="absolute right-0 z-10 mt-2 w-72 rounded-sm border border-stone-200 bg-white p-4 text-sm shadow-lg">
-                    <a href="{{ route('home') }}" class="block py-2 font-bold">{{ __('site.nav.home') }}</a>
-                    @if ($siteHotel)
-                        <a href="{{ route('rooms.index') }}" class="block py-2 font-bold">{{ __('site.nav.rooms') }}</a>
-                    @endif
-
-                    @if ($otherHotels->isNotEmpty())
-                        <p class="mt-3 text-xs font-black tracking-wide text-heading uppercase">{{ __('site.nav.hotels') }}</p>
-                        @foreach ($otherHotels as $other)
-                            @if ($other->url())
-                                <a href="{{ $other->url() }}" class="block py-2">{{ $other->name }}</a>
-                            @endif
-                        @endforeach
-                    @endif
+                <div class="absolute right-0 z-10 mt-2 max-h-[80vh] w-72 overflow-y-auto rounded-sm border border-stone-200 bg-white p-4 text-sm shadow-lg">
+                    @foreach ($menu as $item)
+                        @if ($item['children'] ?? null)
+                            <p class="mt-3 text-xs font-black tracking-wide text-heading uppercase">{{ $item['label'] }}</p>
+                            @foreach ($item['children'] as $child)
+                                <a href="{{ $child['url'] }}" @if ($child['active'] ?? false) aria-current="page" @endif
+                                   @class(['block py-2 pl-2', 'font-bold text-brand-600' => $child['active'] ?? false])>{{ $child['label'] }}</a>
+                            @endforeach
+                        @else
+                            <a href="{{ $item['url'] }}" @if ($item['active']) aria-current="page" @endif
+                               @class(['block py-2 font-bold', 'text-brand-600' => $item['active']])>{{ $item['label'] }}</a>
+                        @endif
+                    @endforeach
 
                     <p class="mt-3 text-xs font-black tracking-wide text-heading uppercase">{{ __('site.nav.language') }}</p>
                     <div class="mt-2 flex gap-2">
@@ -181,5 +214,28 @@
             <svg class="size-7" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1-.2.2-.6.8-.8 1-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.3.1-.2 0-.3 0-.5l-.8-1.9c-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.5.1-.7.3-.2.3-.9.9-.9 2.200s1 2.500 1.100 2.700c.1.2 1.900 2.900 4.600 4 .6.300 1.100.400 1.500.500.600.200 1.200.200 1.700.100.500-.100 1.500-.600 1.700-1.200.200-.600.200-1.100.200-1.200-.100-.100-.300-.200-.500-.300Z"/></svg>
         </a>
     @endif
+    <dialog id="lightbox" aria-label="{{ __('site.lightbox.label') }}" data-counter="{{ __('site.lightbox.counter') }}"
+            class="fixed inset-0 m-0 h-full max-h-none w-full max-w-none items-center justify-center bg-black/90 p-4 text-white backdrop:bg-transparent open:flex">
+        <figure class="flex max-h-full max-w-5xl flex-col items-center">
+            <img data-lightbox-image alt="" class="max-h-[80vh] w-auto rounded-sm object-contain">
+            <figcaption class="mt-3 text-center text-sm">
+                <span data-lightbox-caption></span>
+                <span data-lightbox-counter class="ml-2 text-white/70"></span>
+            </figcaption>
+        </figure>
+
+        <button type="button" data-lightbox-close aria-label="{{ __('site.lightbox.close') }}"
+                class="absolute top-4 right-4 flex size-11 items-center justify-center rounded-full bg-white/10 hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-white">
+            <svg class="size-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15"/></svg>
+        </button>
+        <button type="button" data-lightbox-prev aria-label="{{ __('site.lightbox.prev') }}"
+                class="absolute top-1/2 left-3 flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-white">
+            <svg class="size-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 4.5 7 10l5.5 5.5"/></svg>
+        </button>
+        <button type="button" data-lightbox-next aria-label="{{ __('site.lightbox.next') }}"
+                class="absolute top-1/2 right-3 flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-white">
+            <svg class="size-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 4.5 13 10l-5.5 5.5"/></svg>
+        </button>
+    </dialog>
 </body>
 </html>

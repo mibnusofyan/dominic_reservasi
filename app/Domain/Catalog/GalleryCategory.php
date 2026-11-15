@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Catalog;
 
 use App\Domain\Hotel\Hotel;
+use App\Support\UrlKey;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -46,5 +47,13 @@ class GalleryCategory extends Model
     public function items(): HasMany
     {
         return $this->hasMany(GalleryItem::class);
+    }
+
+    /**
+     * Kunci alamat halaman, misalnya "15-deluxe-double".
+     */
+    public function urlKey(): string
+    {
+        return UrlKey::make($this->id, (string) $this->name);
     }
 }

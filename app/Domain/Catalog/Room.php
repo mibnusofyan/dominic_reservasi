@@ -7,6 +7,7 @@ namespace App\Domain\Catalog;
 use App\Domain\Hotel\Hotel;
 use App\Domain\Inventory\RoomRate;
 use App\Support\HasImages;
+use App\Support\UrlKey;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -60,5 +61,13 @@ class Room extends Model implements HasMedia
     public function rates(): HasMany
     {
         return $this->hasMany(RoomRate::class);
+    }
+
+    /**
+     * Kunci alamat halaman, misalnya "15-deluxe-double".
+     */
+    public function urlKey(): string
+    {
+        return UrlKey::make($this->id, (string) $this->name);
     }
 }

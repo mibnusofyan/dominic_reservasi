@@ -2,13 +2,31 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\EventController;
+use App\Http\Controllers\FacilityController;
+use App\Http\Controllers\GalleryController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LocaleController;
+use App\Http\Controllers\OfferController;
 use App\Http\Controllers\RoomController;
+use App\Http\Middleware\RequireHotel;
+use App\Support\UrlKey;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', HomeController::class)->name('home');
 Route::get('lang/{locale}', LocaleController::class)->name('locale.switch');
 
-// Halaman situs hotel. Di host situs grup, halaman ini dijawab 404.
-Route::get('rooms', [RoomController::class, 'index'])->name('rooms.index');
+// Halaman situs hotel. Di host situs grup, semuanya dijawab 404.
+Route::middleware(RequireHotel::class)->group(function (): void {
+    Route::get('rooms', [RoomController::class, 'index'])->name('rooms.index');
+    Route::get('rooms/{room}', [RoomController::class, 'show'])->where('room', UrlKey::PATTERN)->name('rooms.show');
+
+    Route::get('facilities', FacilityController::class)->name('facilities.index');
+    Route::get('gallery/{category}', GalleryController::class)->where('category', UrlKey::PATTERN)->name('gallery.show');
+
+    Route::get('packages', [OfferController::class, 'packages'])->name('packages.index');
+    Route::get('promos', [OfferController::class, 'promos'])->name('promos.index');
+
+    Route::get('events', [EventController::class, 'index'])->name('events.index');
+    Route::get('events/{event}', [EventController::class, 'show'])->where('event', UrlKey::PATTERN)->name('events.show');
+});

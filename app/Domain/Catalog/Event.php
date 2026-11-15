@@ -7,6 +7,7 @@ namespace App\Domain\Catalog;
 use App\Domain\Hotel\Hotel;
 use App\Domain\Staff\Staff;
 use App\Support\HasImages;
+use App\Support\UrlKey;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Spatie\MediaLibrary\HasMedia;
@@ -45,5 +46,13 @@ class Event extends Model implements HasMedia
     public function creator(): BelongsTo
     {
         return $this->belongsTo(Staff::class, 'created_by');
+    }
+
+    /**
+     * Kunci alamat halaman, misalnya "15-deluxe-double".
+     */
+    public function urlKey(): string
+    {
+        return UrlKey::make($this->id, (string) $this->title);
     }
 }

@@ -6,33 +6,65 @@ namespace App\Domain\Catalog;
 
 use App\Domain\Hotel\Hotel;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 
 /**
- * Daftar kamar sebuah hotel untuk ditampilkan di situs, beserta harga malam yang diminta.
+ * Kamar sebuah hotel untuk ditampilkan di situs, beserta harga malam yang diminta.
  *
- * Ini daftar katalog, bukan pencarian ketersediaan: kamar tetap tampil walau jatahnya habis.
+ * Ini katalog, bukan pencarian ketersediaan: kamar tetap tampil walau jatahnya habis.
  * Pemeriksaan ketersediaan dilakukan saat pemesanan.
+ *
+ * Setiap kamar membawa gambar, jenis kamar, dan atribut "nightly_price": harga malam itu bila ada,
+ * selain itu harga bawaan kamar.
  */
 final class RoomListing
 {
     /**
-     * Kamar aktif sebuah hotel menurut urutannya. Setiap kamar membawa gambar, jenis kamar,
-     * dan atribut "nightly_price": harga malam itu bila ada, selain itu harga bawaan kamar.
+     * Kamar aktif sebuah hotel menurut urutannya.
      *
      * @return Collection<int, Room>
      */
     public function forHotel(Hotel $hotel, CarbonInterface $night, ?int $limit = null): Collection
     {
-        $rooms = Room::query()
+        return $this->withNightlyPrice(
+            $this->query($hotel, $night)->when($limit !== null, fn (Builder $query) => $query->limit((int) $limit))->get(),
+        );
+    }
+
+    /**
+     * Satu kamar aktif milik hotel itu, atau null bila tidak ada, milik hotel lain, nonaktif, atau dihapus.
+     */
+    public function find(Hotel $hotel, int $roomId, CarbonInterface $night): ?Room
+    {
+        $room = $this->query($hotel, $night)->whereKey($roomId)->first();
+
+        if ($room !== null) {
+            $this->withNightlyPrice(new Collection([$room]));
+        }
+
+        return $room;
+    }
+
+    /**
+     * @return Builder<Room>
+     */
+    private function query(Hotel $hotel, CarbonInterface $night): Builder
+    {
+        return Room::query()
             ->where('hotel_id', $hotel->id)
             ->where('is_active', true)
             ->with(['media', 'roomType', 'rates' => fn ($query) => $query->whereDate('date', $night->toDateString())])
             ->orderBy('sort_order')
-            ->orderBy('id')
-            ->when($limit !== null, fn ($query) => $query->limit($limit))
-            ->get();
+            ->orderBy('id');
+    }
 
+    /**
+     * @param  Collection<int, Room>  $rooms
+     * @return Collection<int, Room>
+     */
+    private function withNightlyPrice(Collection $rooms): Collection
+    {
         foreach ($rooms as $room) {
             $rate = $room->rates->first();
             $room->setAttribute('nightly_price', $rate !== null && $rate->price > 0 ? $rate->price : $room->base_price);

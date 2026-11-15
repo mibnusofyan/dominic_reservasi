@@ -6,6 +6,7 @@ namespace App\Domain\Staff;
 
 use App\Domain\Hotel\Hotel;
 use App\Notifications\StaffResetPassword;
+use App\Support\HasImages;
 use Database\Factories\StaffFactory;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -14,7 +15,6 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Spatie\MediaLibrary\HasMedia;
-use Spatie\MediaLibrary\InteractsWithMedia;
 use Spatie\Permission\Traits\HasRoles;
 
 /**
@@ -29,9 +29,8 @@ class Staff extends Authenticatable implements HasMedia
     /** @use HasFactory<StaffFactory> */
     use HasFactory;
 
+    use HasImages;
     use HasRoles;
-
-    use InteractsWithMedia;
     use Notifiable;
     use SoftDeletes;
 

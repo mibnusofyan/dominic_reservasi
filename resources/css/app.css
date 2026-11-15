@@ -3,7 +3,39 @@
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
 
+/*
+ | Identitas visual situs publik, diambil dari situs lama: biru sebagai warna utama, kuning sebagai
+ | aksen, judul abu kebiruan dengan huruf besar, Lato untuk teks dan Raleway untuk judul.
+ */
 @theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-sans: 'Lato', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji';
+    --font-display: 'Raleway', 'Lato', ui-sans-serif, system-ui, sans-serif;
+
+    --color-brand-50: #eef4ff;
+    --color-brand-100: #dbe7ff;
+    --color-brand-500: #0a5cfe;
+    --color-brand-600: #084bd0;
+    --color-brand-700: #0a3da6;
+
+    --color-accent-400: #f3c90f;
+    --color-accent-500: #d9b204;
+
+    /* Warna judul situs lama (#a1b1c1) terlalu pucat di atas putih; versi lebih gelap dipakai untuk teks. */
+    --color-heading: #5f7386;
+    --color-heading-soft: #a1b1c1;
+}
+
+@layer components {
+    /* Judul bagian: Raleway tebal, huruf besar, seperti situs lama. */
+    .section-title {
+        @apply font-display text-2xl font-bold tracking-wide text-heading uppercase sm:text-3xl;
+    }
+
+    .btn-brand {
+        @apply inline-flex items-center justify-center gap-2 rounded-sm bg-brand-500 px-5 py-2.5 text-xs font-black tracking-wide text-white uppercase transition-colors hover:bg-brand-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700;
+    }
+
+    .btn-accent {
+        @apply inline-flex items-center justify-center gap-2 rounded-sm bg-accent-400 px-5 py-2.5 text-xs font-black tracking-wide text-stone-900 uppercase transition-colors hover:bg-accent-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-900;
+    }
 }

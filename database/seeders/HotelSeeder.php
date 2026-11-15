@@ -34,6 +34,10 @@ class HotelSeeder extends Seeder
                 'is_active' => true,
             ]);
 
+            // Bila data lama sudah diimpor, domain produksinya ikut ada. Di lokal, domain .localhost
+            // yang dijadikan utama, supaya tautan antarhotel tidak mengarah ke situs produksi.
+            $hotel->domains()->where('host', 'not like', '%.localhost')->update(['is_primary' => false]);
+
             foreach ($subdomains as $index => $subdomain) {
                 $hotel->domains()->updateOrCreate(
                     ['host' => $subdomain.'.localhost'],

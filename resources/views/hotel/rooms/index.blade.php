@@ -1,10 +1,7 @@
 <x-layouts.site :title="__('site.rooms.title')">
-    <section class="bg-stone-100 py-8">
-        <div class="mx-auto max-w-6xl px-4">
-            <h1 class="section-title">{{ __('site.rooms.title') }}</h1>
-            <x-site.search-form :check-in="$checkIn" class="mt-6 shadow-none" />
-        </div>
-    </section>
+    <x-site.page-header :title="__('site.rooms.title')" :breadcrumbs="[__('site.rooms.title') => null]">
+        <x-site.search-form :check-in="$checkIn" class="mt-6 shadow-none" />
+    </x-site.page-header>
 
     <section class="mx-auto max-w-6xl px-4 py-12">
         <p class="text-sm text-stone-600">
@@ -12,11 +9,11 @@
         </p>
 
         @if ($rooms->isEmpty())
-            <p class="mt-8 rounded-sm border border-stone-200 bg-stone-50 p-6 text-stone-600">{{ __('site.rooms.empty') }}</p>
+            <x-site.empty class="mt-8">{{ __('site.rooms.empty') }}</x-site.empty>
         @else
             <ul class="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
                 @foreach ($rooms as $room)
-                    <li><x-site.room-card :room="$room" heading="h2" /></li>
+                    <li><x-site.room-card :room="$room" heading="h2" :check-in="$checkIn" /></li>
                 @endforeach
             </ul>
         @endif

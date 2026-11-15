@@ -1,4 +1,6 @@
 @php
+    use App\Support\PlainText;
+
     // Judul bagian bisa diatur hotel per bahasa; bila kosong, judul bawaan dipakai.
     $sectionTitle = static function (string $key) use ($content): string {
         $titles = $content?->section_titles[$key] ?? [];
@@ -10,7 +12,7 @@
     $overviewImages = $content?->imageUrls('overview', 'thumb') ?? [];
 @endphp
 
-<x-layouts.site :description="str($content?->translated('overview_description'))->limit(155)->toString() ?: null">
+<x-layouts.site :description="PlainText::excerpt($content?->translated('overview_description'), 155) ?: null">
     {{-- Slider beranda dengan formulir cari di bawahnya --}}
     <section class="relative bg-stone-900" aria-roledescription="carousel" aria-label="{{ __('site.home.slider') }}" data-slider>
         <div class="relative h-[55vh] min-h-80 overflow-hidden sm:h-[70vh]">
@@ -60,18 +62,11 @@
 
     @if ($galleryItems->isNotEmpty())
         <x-site.section :title="$sectionTitle('gallery')">
-            <ul class="grid grid-cols-2 gap-4 md:grid-cols-4">
-                @foreach ($galleryItems as $item)
-                    <li>
-                        @if ($image = $item->imageUrl('image', 'thumb'))
-                            <img src="{{ $image }}" alt="" loading="lazy" class="aspect-[4/3] w-full rounded-sm object-cover">
-                        @else
-                            <div class="aspect-[4/3] w-full rounded-sm bg-stone-200" aria-hidden="true"></div>
-                        @endif
-                        <p class="mt-2 text-sm text-stone-700">{{ $item->title }}</p>
-                    </li>
-                @endforeach
-            </ul>
+            <x-site.photo-grid :photos="$galleryItems" group="home-gallery" />
+
+            <p class="mt-10 text-center">
+                <a href="{{ route('facilities.index') }}" class="btn-accent">{{ __('site.home.view_facilities') }}</a>
+            </p>
         </x-site.section>
     @endif
 
@@ -99,7 +94,7 @@
                         @endif
                         <h3 class="mt-4 font-display text-base font-bold tracking-wide text-stone-800 uppercase">{{ $facility->name }}</h3>
                         @if ($facility->description)
-                            <p class="mt-2 text-sm leading-relaxed text-stone-600">{{ str(strip_tags($facility->description))->limit(110) }}</p>
+                            <p class="mt-2 text-sm leading-relaxed text-stone-600">{{ PlainText::excerpt($facility->description, 110) }}</p>
                         @endif
                     </li>
                 @endforeach
@@ -111,15 +106,15 @@
         <x-site.section :title="$sectionTitle('news')" tone="grey">
             <ul class="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
                 @foreach ($events as $event)
-                    <li class="overflow-hidden rounded-sm border border-stone-200 bg-white">
+                    <li class="relative overflow-hidden rounded-sm border border-stone-200 bg-white focus-within:ring-2 focus-within:ring-brand-700">
                         @if ($image = $event->imageUrl('image', 'thumb'))
                             <img src="{{ $image }}" alt="" loading="lazy" class="aspect-[4/3] w-full object-cover">
                         @endif
                         <div class="p-4">
-                            <h3 class="font-display font-bold text-stone-800">{{ $event->title }}</h3>
-                            @if ($event->starts_on)
-                                <p class="mt-1 text-sm text-stone-500">{{ $event->starts_on->translatedFormat('j F Y') }}</p>
-                            @endif
+                            <h3 class="font-display font-bold text-stone-800">
+                                <a href="{{ route('events.show', $event->urlKey()) }}" class="after:absolute after:inset-0 hover:text-brand-600 focus-visible:outline-none">{{ $event->title }}</a>
+                            </h3>
+                            <x-site.event-date :event="$event" class="mt-1" />
                         </div>
                     </li>
                 @endforeach
@@ -143,7 +138,7 @@
                         <h2 class="font-display text-2xl font-bold tracking-wide text-accent-400 uppercase">{{ $content->translated('overview_title') }}</h2>
                     @endif
                     @if ($content->translated('overview_description'))
-                        <p class="mt-4 leading-relaxed text-white/90">{{ strip_tags($content->translated('overview_description')) }}</p>
+                        <p class="mt-4 leading-relaxed whitespace-pre-line text-white/90">{{ PlainText::fromHtml($content->translated('overview_description')) }}</p>
                     @endif
                 </div>
             </div>

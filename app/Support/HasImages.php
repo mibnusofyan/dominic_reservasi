@@ -45,6 +45,21 @@ trait HasImages
             ->all());
     }
 
+    /**
+     * Semua gambar di sebuah koleksi, masing-masing dengan alamat ukuran kecil dan besarnya.
+     *
+     * @return list<array{thumb: string, large: string}>
+     */
+    public function imageSet(string $collection): array
+    {
+        return array_values($this->getMedia($collection)
+            ->map(static fn (Media $media): array => [
+                'thumb' => self::conversionUrl($media, 'thumb'),
+                'large' => self::conversionUrl($media, 'large'),
+            ])
+            ->all());
+    }
+
     private static function conversionUrl(Media $media, string $conversion): string
     {
         return $media->hasGeneratedConversion($conversion) ? $media->getUrl($conversion) : $media->getUrl();

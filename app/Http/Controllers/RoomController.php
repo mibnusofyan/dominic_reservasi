@@ -4,24 +4,24 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Domain\Catalog\Room;
 use App\Domain\Catalog\RoomListing;
 use App\Domain\Hotel\CurrentHotel;
-use Carbon\CarbonImmutable;
+use App\Support\CheckInDate;
+use App\Support\UrlKey;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
 final class RoomController extends Controller
 {
     /**
-     * Daftar kamar hotel. Tanggal check-in dari formulir beranda menentukan harga yang ditampilkan;
-     * nilai yang tidak sah diabaikan dan hari ini yang dipakai.
+     * Daftar kamar hotel, dengan harga malam check-in yang dipilih.
      */
     public function index(Request $request, CurrentHotel $currentHotel, RoomListing $rooms): View
     {
-        $hotel = $currentHotel->get();
-        abort_if($hotel === null, 404);
-
-        $checkIn = $this->checkIn($request);
+        $hotel = $currentHotel->require();
+        $checkIn = CheckInDate::fromQuery($request->query('check_in'));
 
         return view('hotel.rooms.index', [
             'hotel' => $hotel,
@@ -30,18 +30,35 @@ final class RoomController extends Controller
         ]);
     }
 
-    private function checkIn(Request $request): CarbonImmutable
+    /**
+     * Detail satu kamar. Alamat dengan slug yang tidak sesuai nama kamar saat ini dialihkan
+     * ke alamat yang benar.
+     */
+    public function show(Request $request, CurrentHotel $currentHotel, RoomListing $rooms, string $room): View|RedirectResponse
     {
-        $today = CarbonImmutable::today();
-        $value = $request->query('check_in');
+        $hotel = $currentHotel->require();
+        $checkIn = CheckInDate::fromQuery($request->query('check_in'));
+        $model = $rooms->find($hotel, UrlKey::id($room), $checkIn);
 
-        if (! is_string($value) || preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) !== 1) {
-            return $today;
+        if ($model === null) {
+            abort(404);
         }
 
-        $date = CarbonImmutable::createFromFormat('!Y-m-d', $value);
+        if ($room !== $model->urlKey()) {
+            return redirect()->route('rooms.show', array_filter([
+                'room' => $model->urlKey(),
+                'check_in' => CheckInDate::queryValue($checkIn),
+            ]), 301);
+        }
 
-        // Tanggal seperti 2026-02-31 digeser oleh PHP; yang seperti itu, dan tanggal lampau, ditolak.
-        return $date === null || $date->format('Y-m-d') !== $value || $date->lessThan($today) ? $today : $date;
+        return view('hotel.rooms.show', [
+            'hotel' => $hotel,
+            'room' => $model,
+            'checkIn' => $checkIn,
+            'otherRooms' => $rooms->forHotel($hotel, $checkIn, 4)
+                ->reject(fn (Room $other): bool => $other->is($model))
+                ->take(3)
+                ->values(),
+        ]);
     }
 }

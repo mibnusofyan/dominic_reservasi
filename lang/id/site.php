@@ -19,6 +19,7 @@ return [
         'contact' => 'Hubungi kami',
         'social' => 'Media sosial',
         'rights' => 'Hak cipta dilindungi.',
+        'privacy' => 'Kebijakan privasi',
         'group' => 'Hotel dalam grup kami',
     ],
     'whatsapp' => 'Hubungi kami lewat WhatsApp',
@@ -115,5 +116,11 @@ return [
         'title' => 'Berita dan acara',
         'empty' => 'Belum ada berita atau acara saat ini.',
         'back' => 'Kembali ke berita dan acara',
+    ],
+    'privacy' => [
+        'title' => 'Kebijakan Privasi',
+        'description' => 'Cara Dominic Groups mengumpulkan, memakai, dan melindungi data pribadi Anda.',
+        'contents' => 'Daftar isi',
+        'contacts' => 'Kontak hotel',
     ],
 ];

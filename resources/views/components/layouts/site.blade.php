@@ -205,6 +205,8 @@
 
         <div class="border-t border-stone-200 py-5 text-center text-xs text-stone-500">
             &copy; {{ now()->year }} {{ $siteName }}. {{ __('site.footer.rights') }}
+            <span aria-hidden="true" class="mx-1">·</span>
+            <a href="{{ route('privacy') }}" class="underline hover:text-brand-600">{{ __('site.footer.privacy') }}</a>
         </div>
     </footer>
 

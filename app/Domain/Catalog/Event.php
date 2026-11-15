@@ -8,12 +8,16 @@ use App\Domain\Hotel\Hotel;
 use App\Domain\Staff\Staff;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Spatie\MediaLibrary\HasMedia;
+use Spatie\MediaLibrary\InteractsWithMedia;
 
 /**
  * Acara atau berita hotel.
  */
-class Event extends Model
+class Event extends Model implements HasMedia
 {
+    use InteractsWithMedia;
+
     protected $guarded = ['id'];
 
     /**

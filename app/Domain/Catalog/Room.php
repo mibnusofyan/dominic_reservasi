@@ -10,12 +10,15 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Spatie\MediaLibrary\HasMedia;
+use Spatie\MediaLibrary\InteractsWithMedia;
 
 /**
  * Jenis kamar yang dijual. Harga dan jatah per malam ada di RoomRate.
  */
-class Room extends Model
+class Room extends Model implements HasMedia
 {
+    use InteractsWithMedia;
     use SoftDeletes;
 
     protected $guarded = ['id'];

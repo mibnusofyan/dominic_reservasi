@@ -6,12 +6,16 @@ namespace App\Domain\Hotel;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Spatie\MediaLibrary\HasMedia;
+use Spatie\MediaLibrary\InteractsWithMedia;
 
 /**
  * Teks beranda satu hotel. Teks dua bahasa disimpan sebagai JSON per kolom.
  */
-class HotelContent extends Model
+class HotelContent extends Model implements HasMedia
 {
+    use InteractsWithMedia;
+
     protected $guarded = ['id'];
 
     /**

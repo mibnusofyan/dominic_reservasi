@@ -16,6 +16,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Spatie\MediaLibrary\HasMedia;
+use Spatie\MediaLibrary\InteractsWithMedia;
 
 /**
  * @property int $id
@@ -23,10 +25,12 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property string $name
  * @property bool $is_active
  */
-class Hotel extends Model
+class Hotel extends Model implements HasMedia
 {
     /** @use HasFactory<HotelFactory> */
     use HasFactory;
+
+    use InteractsWithMedia;
 
     use SoftDeletes;
 

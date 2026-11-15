@@ -29,3 +29,18 @@ pengembangan dan `dominic_reservasi_test` untuk tes.
 | `composer analyse` | Analisis statis dengan Larastan |
 | `composer test` | Menjalankan tes dengan Pest di MariaDB |
 | `composer check` | Ketiganya sekaligus; ini yang dijalankan CI |
+
+## Gambar
+
+Ukuran turunan gambar (WebP kecil dan besar) dibuat lewat antrean. Pekerja antrean memerlukan batas
+memori yang lebih besar dari bawaan PHP untuk gambar beresolusi tinggi:
+
+```bash
+php -d memory_limit=1G artisan queue:work --memory=1024
+```
+
+Untuk membuat ulang ukuran turunan semua gambar, misalnya setelah impor gambar lama:
+
+```bash
+php artisan media-library:regenerate
+```

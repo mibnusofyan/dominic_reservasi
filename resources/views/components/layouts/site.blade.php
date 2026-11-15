@@ -40,6 +40,12 @@
                     {{ __('site.nav.home') }}
                 </a>
 
+                @if ($siteHotel)
+                    <a href="{{ route('rooms.index') }}" @class(['hover:text-brand-600', 'text-brand-600' => request()->routeIs('rooms.*')])>
+                        {{ __('site.nav.rooms') }}
+                    </a>
+                @endif
+
                 @if ($otherHotels->isNotEmpty())
                     <details class="group relative">
                         <summary class="flex cursor-pointer list-none items-center gap-1 hover:text-brand-600">
@@ -74,6 +80,9 @@
                 </summary>
                 <div class="absolute right-0 z-10 mt-2 w-72 rounded-sm border border-stone-200 bg-white p-4 text-sm shadow-lg">
                     <a href="{{ route('home') }}" class="block py-2 font-bold">{{ __('site.nav.home') }}</a>
+                    @if ($siteHotel)
+                        <a href="{{ route('rooms.index') }}" class="block py-2 font-bold">{{ __('site.nav.rooms') }}</a>
+                    @endif
 
                     @if ($otherHotels->isNotEmpty())
                         <p class="mt-3 text-xs font-black tracking-wide text-heading uppercase">{{ __('site.nav.hotels') }}</p>

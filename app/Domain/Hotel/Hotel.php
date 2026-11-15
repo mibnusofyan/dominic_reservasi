@@ -9,6 +9,7 @@ use App\Domain\Catalog\Room;
 use App\Domain\Catalog\RoomType;
 use App\Domain\Inventory\ExtrabedRate;
 use App\Domain\Staff\Staff;
+use App\Support\HasImages;
 use Database\Factories\HotelFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -17,7 +18,6 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Spatie\MediaLibrary\HasMedia;
-use Spatie\MediaLibrary\InteractsWithMedia;
 
 /**
  * @property int $id
@@ -30,8 +30,7 @@ class Hotel extends Model implements HasMedia
     /** @use HasFactory<HotelFactory> */
     use HasFactory;
 
-    use InteractsWithMedia;
-
+    use HasImages;
     use SoftDeletes;
 
     protected $guarded = ['id'];
@@ -104,6 +103,24 @@ class Hotel extends Model implements HasMedia
     public function staff(): BelongsToMany
     {
         return $this->belongsToMany(Staff::class, 'hotel_staff')->withTimestamps();
+    }
+
+    /**
+     * Alamat situs hotel ini: domain utamanya, dengan skema dan port request yang sedang berjalan
+     * supaya juga benar di lokal dan staging. Null bila hotel belum punya domain.
+     */
+    public function url(): ?string
+    {
+        $domain = $this->domains->firstWhere('is_primary', true) ?? $this->domains->first();
+
+        if ($domain === null) {
+            return null;
+        }
+
+        $request = request();
+        $port = (int) $request->getPort();
+
+        return $request->getScheme().'://'.$domain->host.(in_array($port, [80, 443], true) ? '' : ':'.$port);
     }
 
     protected static function newFactory(): HotelFactory

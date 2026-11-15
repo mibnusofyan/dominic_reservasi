@@ -8,9 +8,14 @@ export default defineConfig({
         laravel({
             input: ['resources/css/app.css', 'resources/js/app.js'],
             refresh: true,
+            // Font diunduh saat build dan disajikan dari server sendiri, bukan dari pihak ketiga.
+            // Lato untuk teks, Raleway untuk judul: sama dengan situs lama.
             fonts: [
-                bunny('Instrument Sans', {
-                    weights: [400, 500, 600],
+                bunny('Lato', {
+                    weights: [400, 700, 900],
+                }),
+                bunny('Raleway', {
+                    weights: [500, 700],
                 }),
             ],
         }),

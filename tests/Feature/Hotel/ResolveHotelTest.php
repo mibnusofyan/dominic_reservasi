@@ -28,8 +28,9 @@ it('menampilkan hotel yang sesuai dengan host', function (): void {
     $this->get('http://cor.dominicgroups.test/')
         ->assertOk()
         ->assertViewIs('hotel.home')
-        ->assertSee('Cor Hotel')
-        ->assertDontSee('Dominic Hotel');
+        // Judul halaman memakai nama hotel yang sesuai host. Hotel lain hanya muncul di menu pindah hotel.
+        ->assertSee('<title>Cor Hotel</title>', false)
+        ->assertViewHas('hotel', fn ($hotel): bool => $hotel->name === 'Cor Hotel');
 
     expect(app(CurrentHotel::class)->require()->name)->toBe('Cor Hotel');
 });

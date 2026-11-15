@@ -43,7 +43,9 @@ return [
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),
-            'url' => rtrim(env('APP_URL', 'http://localhost'), '/').'/storage',
+            // Alamat relatif: situs dilayani dari beberapa domain (satu per hotel), jadi gambar harus
+            // dimuat dari host yang sedang dibuka, bukan dari APP_URL.
+            'url' => '/storage',
             'visibility' => 'public',
             'throw' => false,
             'report' => false,

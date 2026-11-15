@@ -4,17 +4,19 @@ declare(strict_types=1);
 
 namespace App\Domain\Hotel;
 
+use App\Support\HasImages;
+use App\Support\Translatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Spatie\MediaLibrary\HasMedia;
-use Spatie\MediaLibrary\InteractsWithMedia;
 
 /**
  * Teks beranda satu hotel. Teks dua bahasa disimpan sebagai JSON per kolom.
  */
 class HotelContent extends Model implements HasMedia
 {
-    use InteractsWithMedia;
+    use HasImages;
+    use Translatable;
 
     protected $guarded = ['id'];
 

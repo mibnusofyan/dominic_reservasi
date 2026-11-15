@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Http\Middleware\ResolveHotel;
+use App\Http\Middleware\SetLocale;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -23,7 +24,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         // Setiap request web ditentukan dulu hotelnya dari nama host.
-        $middleware->web(prepend: [ResolveHotel::class]);
+        $middleware->web(prepend: [ResolveHotel::class], append: [SetLocale::class]);
 
         $isAdmin = static fn (Request $request): bool => $request->is('admin', 'admin/*');
 

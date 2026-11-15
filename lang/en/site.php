@@ -19,6 +19,7 @@ return [
         'contact' => 'Contact us',
         'social' => 'Social media',
         'rights' => 'All rights reserved.',
+        'privacy' => 'Privacy policy',
         'group' => 'Hotels in our group',
     ],
     'whatsapp' => 'Contact us on WhatsApp',
@@ -115,5 +116,11 @@ return [
         'title' => 'News and events',
         'empty' => 'There is no news or events at the moment.',
         'back' => 'Back to news and events',
+    ],
+    'privacy' => [
+        'title' => 'Privacy Policy',
+        'description' => 'How Dominic Groups collects, uses, and protects your personal data.',
+        'contents' => 'Contents',
+        'contacts' => 'Hotel contacts',
     ],
 ];

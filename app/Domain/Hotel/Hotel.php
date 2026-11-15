@@ -64,6 +64,16 @@ class Hotel extends Model implements HasMedia
     }
 
     /**
+     * Gambar geser beranda, menurut urutannya.
+     *
+     * @return HasMany<Slider, $this>
+     */
+    public function sliders(): HasMany
+    {
+        return $this->hasMany(Slider::class)->orderBy('sort_order')->orderBy('id');
+    }
+
+    /**
      * @return HasMany<RoomType, $this>
      */
     public function roomTypes(): HasMany

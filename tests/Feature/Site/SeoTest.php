@@ -64,17 +64,19 @@ it('memakai deskripsi halaman bila ada, dan deskripsi hotel sebagai bawaan', fun
         ->assertSee('<meta property="og:locale" content="id_ID">', false);
 });
 
-it('melarang pengindeksan di luar produksi lewat tag, header, dan robots.txt', function (): void {
+it('memberi tanda noindex di luar produksi lewat tag dan header, tanpa melarang perayapan', function (): void {
     config(['site.indexable' => false]);
 
     $this->get($this->base.'/')
         ->assertSee('<meta name="robots" content="noindex, nofollow">', false)
         ->assertHeader('X-Robots-Tag', 'noindex, nofollow');
 
-    $this->get($this->base.'/robots.txt')
+    // Perayapan dibolehkan, supaya mesin pencari bisa membaca tanda noindex di atas.
+    $robots = $this->get($this->base.'/robots.txt')
         ->assertOk()
-        ->assertHeader('Content-Type', 'text/plain; charset=UTF-8')
-        ->assertSeeText("User-agent: *\nDisallow: /\n");
+        ->assertHeader('Content-Type', 'text/plain; charset=UTF-8');
+
+    expect($robots->getContent())->toBe("User-agent: *\nDisallow:\n");
 });
 
 it('membolehkan pengindeksan di produksi, kecuali panel admin', function (): void {

@@ -15,8 +15,9 @@ return [
     ],
 
     /*
-    | Boleh diindeks mesin pencari. Bawaannya hanya di produksi; lokal dan staging dilarang diindeks
-    | lewat tag robots, header X-Robots-Tag, dan robots.txt.
+    | Boleh diindeks mesin pencari. Bawaannya hanya di produksi. Lokal dan staging diberi tanda noindex lewat
+    | tag robots dan header X-Robots-Tag; robots.txt di sana tetap membolehkan perayapan supaya tanda itu
+    | terbaca. Staging sebaiknya juga dilindungi kata sandi, karena memuat salinan data produksi.
     */
     'indexable' => (bool) env('SITE_INDEXABLE', env('APP_ENV') === 'production'),
 

@@ -57,6 +57,10 @@ Route::permanentRedirect('login-member', '/login');
 Route::permanentRedirect('logout-member', '/');
 Route::permanentRedirect('registrasi', '/register');
 
+// Login Facebook dihapus (K-06); member terkait masuk lewat lupa password. Alamat login Google tetap sama.
+Route::permanentRedirect('facebook/auth', '/login');
+Route::permanentRedirect('facebook/callback', '/login');
+
 // Lupa password. Token dari email sistem lama tidak berlaku di sistem baru, jadi tautannya membawa ke
 // halaman untuk meminta tautan baru.
 Route::permanentRedirect('reset/password/member', '/forgot-password');

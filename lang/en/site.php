@@ -98,6 +98,14 @@ return [
             'ignore' => 'If you did not sign up, you can ignore this email.',
         ],
     ],
+    'google' => [
+        'button' => 'Continue with Google',
+        'or' => 'or',
+        'failed' => 'Signing in with Google did not work. Please try again.',
+        'cancelled' => 'Signing in with Google was cancelled.',
+        'unverified' => 'Google has not verified the email of your Google account. Use another Google account, or sign up with email.',
+        'unavailable' => 'The account linked to this Google account is not active. Contact the hotel if you need help.',
+    ],
     'turnstile' => [
         'failed' => 'The security check failed. Reload the page and try again.',
         'unavailable' => 'The security check is not available right now. Please try again in a moment.',

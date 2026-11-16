@@ -24,7 +24,7 @@ Satu akun member berlaku di semua situs hotel dalam grup. Data akun Anda dikelol
 
 ## 2. Data yang kami kumpulkan
 
-**Saat Anda membuat akun atau mengubah profil:** nama, alamat email, nomor telepon, negara, kata sandi, dan pilihan Anda untuk menerima email promosi. Kata sandi disimpan dalam bentuk yang sudah diacak (hash), sehingga tidak dapat dibaca, termasuk oleh staf kami.
+**Saat Anda membuat akun atau mengubah profil:** nama, alamat email, nomor telepon, negara, kata sandi, dan pilihan Anda untuk menerima email promosi. Kata sandi disimpan dalam bentuk yang sudah diacak (hash), sehingga tidak dapat dibaca, termasuk oleh staf kami. Formulir pendaftaran dilindungi Cloudflare Turnstile, yang memeriksa sinyal teknis dari peramban Anda, seperti alamat IP, untuk membedakan pengunjung dari program otomatis.
 
 **Saat Anda masuk dengan akun Google:** nama, alamat email, foto profil, dan nomor pengenal akun Google Anda. Kami tidak pernah menerima kata sandi Google Anda.
 
@@ -66,10 +66,10 @@ Kami tidak menjual data pribadi Anda. Data hanya dibagikan sebatas yang diperluk
 - **Hotel tempat Anda memesan**, yaitu staf yang ditugaskan di hotel itu, untuk menyiapkan kedatangan Anda.
 - **DOKU**, untuk memproses pembayaran.
 - **Google**, bila Anda memilih masuk dengan akun Google.
-- **Penyedia layanan teknis** yang bekerja atas nama kami, seperti penyedia server, layanan jaringan dan keamanan situs, serta layanan pengiriman email. Mereka hanya boleh memakai data untuk menjalankan layanan bagi kami.
+- **Penyedia layanan teknis** yang bekerja atas nama kami, seperti penyedia server, layanan jaringan dan keamanan situs (Cloudflare, termasuk Turnstile di formulir pendaftaran), serta layanan pengiriman email. Mereka hanya boleh memakai data untuk menjalankan layanan bagi kami.
 - **Instansi yang berwenang**, bila diwajibkan oleh peraturan perundang-undangan.
 
-Sebagian penyedia layanan, misalnya Google, dapat memproses data di luar wilayah Indonesia. Transfer seperti itu dilakukan sesuai ketentuan UU PDP.
+Sebagian penyedia layanan, misalnya Google dan Cloudflare, dapat memproses data di luar wilayah Indonesia. Transfer seperti itu dilakukan sesuai ketentuan UU PDP.
 
 ## 6. Cookie
 

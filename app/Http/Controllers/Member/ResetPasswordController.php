@@ -17,9 +17,6 @@ use Illuminate\Validation\ValidationException;
 
 final class ResetPasswordController extends Controller
 {
-    /** Panjang minimal password member (matriks fitur B-01). */
-    public const int MIN_LENGTH = 8;
-
     public function create(Request $request, string $token): View
     {
         return view('member.auth.reset-password', [
@@ -36,7 +33,7 @@ final class ResetPasswordController extends Controller
         $validated = $request->validate([
             'token' => ['required', 'string'],
             'email' => ['required', 'string', 'email'],
-            'password' => ['required', 'confirmed', PasswordRule::min(self::MIN_LENGTH)],
+            'password' => ['required', 'confirmed', PasswordRule::min(Member::MIN_PASSWORD_LENGTH)],
         ]);
 
         $status = Password::broker('members')->reset(

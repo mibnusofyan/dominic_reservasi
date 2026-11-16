@@ -41,5 +41,10 @@
 
             <button type="submit" class="btn-brand w-full">{{ __('site.auth.submit') }}</button>
         </form>
+
+        <p class="mt-6 text-center text-sm text-stone-600">
+            {{ __('site.register.no_account') }}
+            <a href="{{ route('register') }}" class="text-brand-600 hover:underline">{{ __('site.register.title') }}</a>
+        </p>
     </div>
 </x-layouts.site>

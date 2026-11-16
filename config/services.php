@@ -37,4 +37,16 @@ return [
         ],
     ],
 
+    /*
+    | Cloudflare Turnstile, pelindung formulir pendaftaran dari bot (diputuskan 16 November 2026).
+    | Lokal dan tes memakai kunci uji resmi Cloudflare yang selalu lolos (lihat .env.example). Staging dan
+    | produksi memakai kunci widget sungguhan dari dasbor Cloudflare; daftar hostname widget itu dibatasi
+    | ke domain situs, karena pemeriksaan di server tidak mencocokkan hostname.
+    */
+    'turnstile' => [
+        'site_key' => env('TURNSTILE_SITE_KEY'),
+        'secret_key' => env('TURNSTILE_SECRET_KEY'),
+        'verify_url' => 'https://challenges.cloudflare.com/turnstile/v0/siteverify',
+    ],
+
 ];

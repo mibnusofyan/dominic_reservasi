@@ -7,7 +7,9 @@ use App\Http\Controllers\FacilityController;
 use App\Http\Controllers\GalleryController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LocaleController;
+use App\Http\Controllers\Member\ForgotPasswordController;
 use App\Http\Controllers\Member\LoginController;
+use App\Http\Controllers\Member\ResetPasswordController;
 use App\Http\Controllers\OfferController;
 use App\Http\Controllers\PrivacyPolicyController;
 use App\Http\Controllers\RobotsController;
@@ -27,6 +29,16 @@ Route::get('sitemap.xml', SitemapController::class)->name('sitemap');
 Route::middleware('guest:member')->group(function (): void {
     Route::get('login', [LoginController::class, 'create'])->name('login');
     Route::post('login', [LoginController::class, 'store'])->name('login.store');
+
+    Route::get('forgot-password', [ForgotPasswordController::class, 'create'])->name('password.request');
+    Route::post('forgot-password', [ForgotPasswordController::class, 'store'])
+        ->middleware('throttle:6,1')
+        ->name('password.email');
+
+    Route::get('reset-password/{token}', [ResetPasswordController::class, 'create'])->name('password.reset');
+    Route::post('reset-password', [ResetPasswordController::class, 'store'])
+        ->middleware('throttle:6,1')
+        ->name('password.update');
 });
 
 Route::post('logout', [LoginController::class, 'destroy'])->middleware('auth:member')->name('logout');

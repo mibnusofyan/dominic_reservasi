@@ -4,6 +4,10 @@
     <div class="mx-auto max-w-md px-4 py-12">
         <p class="text-sm leading-relaxed text-stone-600">{{ __('site.auth.login_intro') }}</p>
 
+        @if (session('status'))
+            <p role="status" class="mt-6 rounded-sm border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">{{ session('status') }}</p>
+        @endif
+
         <form method="POST" action="{{ route('login.store') }}" class="mt-6 space-y-5 rounded-sm border border-stone-200 bg-white p-6 shadow-sm">
             @csrf
 
@@ -18,7 +22,10 @@
             </div>
 
             <div>
-                <label for="password" class="block text-sm font-bold text-stone-700">{{ __('site.auth.password') }}</label>
+                <div class="flex items-baseline justify-between gap-4">
+                    <label for="password" class="block text-sm font-bold text-stone-700">{{ __('site.auth.password') }}</label>
+                    <a href="{{ route('password.request') }}" class="text-sm text-brand-600 hover:underline">{{ __('site.password_reset.forgot_link') }}</a>
+                </div>
                 <input id="password" name="password" type="password" required autocomplete="current-password"
                        @error('password') aria-invalid="true" aria-describedby="password-error" @enderror
                        class="mt-1 w-full rounded-sm border border-stone-300 bg-stone-50 px-3 py-2 text-sm">

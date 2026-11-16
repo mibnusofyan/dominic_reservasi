@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Member;
 
 use App\Domain\Booking\Booking;
+use App\Notifications\MemberResetPassword;
 use Database\Factories\MemberFactory;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -12,6 +13,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
@@ -20,12 +23,14 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
  * @property string|null $legacy_password MD5 dari sistem lama; dikosongkan begitu member pertama kali masuk.
  * @property string|null $first_name
  * @property string|null $last_name
+ * @property Carbon|null $email_verified_at
  */
 class Member extends Authenticatable
 {
     /** @use HasFactory<MemberFactory> */
     use HasFactory;
 
+    use Notifiable;
     use SoftDeletes;
 
     protected $guarded = ['id'];
@@ -55,6 +60,19 @@ class Member extends Authenticatable
         return Attribute::make(
             set: static fn (?string $value): ?string => $value === null ? null : strtolower(trim($value)),
         );
+    }
+
+    /**
+     * Mengirim tautan pengaturan password. Alamatnya dibuat sekarang, di dalam permintaan member, supaya
+     * mengarah ke situs yang sedang dibuka; bahasa email mengikuti bahasa yang sedang dipilih.
+     *
+     * @param  string  $token
+     */
+    public function sendPasswordResetNotification($token): void
+    {
+        $url = route('password.reset', ['token' => $token, 'email' => $this->getEmailForPasswordReset()]);
+
+        $this->notify((new MemberResetPassword($url))->locale(app()->getLocale()));
     }
 
     /**

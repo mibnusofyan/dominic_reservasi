@@ -29,12 +29,17 @@ function legacyPublicFolder(): string
         'assets/thumbnail/menu/gallery/foto.png',
         // Tidak boleh terjangkau lewat nama berkas "../rahasia.png".
         'assets/thumbnail/menu/rahasia.png',
+        // Isinya gambar, tetapi namanya bisa dijalankan sebagai skrip.
+        'assets/thumbnail/menu/room/kamar.php.png',
     ];
 
     foreach ($files as $file) {
         File::ensureDirectoryExists(dirname($root.'/'.$file));
         File::put($root.'/'.$file, $png);
     }
+
+    // Berekstensi gambar, tetapi isinya skrip.
+    File::put($root.'/assets/thumbnail/menu/room/bukan-gambar.png', '<?php echo "bukan gambar";');
 
     return $root;
 }
@@ -52,14 +57,17 @@ afterEach(function (): void {
 });
 
 it('menyalin gambar ke baris pemiliknya dan mencatat nama berkas lamanya', function (): void {
-    $this->artisan('legacy:import-media', ['source' => $this->source])->assertSuccessful();
+    $this->artisan('legacy:import-media', ['source' => $this->source])
+        ->expectsOutputToContain('Ditolak')
+        ->assertSuccessful();
 
     $room = Room::query()->findOrFail(1);
 
     expect(Hotel::query()->findOrFail(1)->getMedia('logo'))->toHaveCount(1)
         ->and(Slider::query()->findOrFail(1)->getFirstMedia('image')?->getCustomProperty('legacy_file'))->toBe('slide.png')
         ->and(GalleryItem::query()->findOrFail(1)->getMedia('image'))->toHaveCount(1)
-        // Dua berkas ditemukan (di dua folder berbeda); satu hilang, satu ditolak, satu tanpa kamar.
+        // Dua berkas ditemukan (di dua folder berbeda); satu hilang, satu keluar folder, satu tanpa kamar,
+        // dan dua ditolak: kamar.php.png karena namanya, bukan-gambar.png karena isinya.
         ->and($room->getMedia('images')->map(fn (Media $media): mixed => $media->getCustomProperty('legacy_file'))->all())
         ->toBe(['kamar-a.png', 'kamar-b.png'])
         ->and(Media::query()->count())->toBe(5);

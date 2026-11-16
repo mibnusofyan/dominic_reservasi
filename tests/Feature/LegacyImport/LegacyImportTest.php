@@ -220,6 +220,14 @@ it('mengimpor slider, fasilitas, paket, dan event milik hotel yang ada', functio
         ->and(Event::query()->findOrFail(1)->created_by)->toBeNull();
 });
 
+it('tidak mengimpor baris galeri yang nama berkas gambarnya bisa dijalankan sebagai skrip', function (): void {
+    expect(GalleryItem::query()->find(3))->toBeNull();
+
+    $this->artisan('legacy:import', ['--cutover' => '2026-09-14'])
+        ->expectsOutputToContain('nama berkas gambar berekstensi yang bisa dijalankan')
+        ->assertSuccessful();
+});
+
 it('menyusun kategori galeri dengan induknya dan mengambil hotel foto dari kategorinya', function (): void {
     expect(GalleryCategory::query()->orderBy('id')->pluck('parent_id', 'id')->all())->toBe([1 => 2, 2 => null, 3 => null])
         ->and(GalleryItem::query()->pluck('id')->all())->toBe([1])

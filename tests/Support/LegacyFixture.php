@@ -125,6 +125,9 @@ final class LegacyFixture
                 ['id_room' => 1, 'link' => 'kamar-b.png'],
                 ['id_room' => 1, 'link' => 'hilang.png'],
                 ['id_room' => 1, 'link' => '../rahasia.png'],
+                // Ditolak: nama berekstensi ganda yang bisa dijalankan, dan berkas yang isinya bukan gambar.
+                ['id_room' => 1, 'link' => 'kamar.php.png'],
+                ['id_room' => 1, 'link' => 'bukan-gambar.png'],
                 ['id_room' => 555, 'link' => 'kamar-a.png'],
             ],
             'country' => [['id' => 100, 'iso' => 'ID', 'iso3' => 'IDN', 'nicename' => 'Indonesia', 'phonecode' => '62']],
@@ -207,6 +210,7 @@ final class LegacyFixture
             'gallery' => [
                 ['id' => 1, 'hotel_id' => null, 'id_category' => 1, 'name' => 'Foto kamar', 'desc' => '', 'sort_order' => 3, 'img' => 'foto.png'],
                 ['id' => 2, 'hotel_id' => 1, 'id_category' => 55, 'name' => 'Tanpa kategori', 'desc' => '', 'sort_order' => 1],
+                ['id' => 3, 'hotel_id' => 1, 'id_category' => 1, 'name' => '1', 'desc' => '', 'sort_order' => 4, 'img' => '1700000000pintu.php.jpg'],
             ],
             'event' => [['id_event' => 1, 'hotel_id' => 1, 'title' => 'Malam tahun baru', 'content' => 'Acara', 'date_begining' => '2026-12-31', 'date_end' => '2027-01-01', 'id_petugas' => 42]],
             'reservasi_detail' => [

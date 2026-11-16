@@ -35,12 +35,43 @@ it('menampilkan hotel yang sesuai dengan host', function (): void {
     expect(app(CurrentHotel::class)->require()->name)->toBe('Cor Hotel');
 });
 
-it('mengarahkan dua host ke hotel yang sama', function (): void {
+it('mengalihkan domain kedua hotel ke domain utamanya dengan alamat yang sama', function (): void {
     $hotel = Hotel::factory()->withDomain('viena.dominicgroups.test')->create(['name' => 'Viena Hotel']);
     $hotel->domains()->create(['host' => 'fina.dominicgroups.test', 'is_primary' => false]);
 
     $this->get('http://viena.dominicgroups.test/')->assertOk()->assertSee('Viena Hotel');
-    $this->get('http://fina.dominicgroups.test/')->assertOk()->assertSee('Viena Hotel');
+
+    $this->get('http://fina.dominicgroups.test/rooms?check_in=2026-12-01')
+        ->assertStatus(301)
+        ->assertRedirect('http://viena.dominicgroups.test/rooms?check_in=2026-12-01');
+
+    $this->call('HEAD', 'http://fina.dominicgroups.test/')
+        ->assertStatus(301)
+        ->assertRedirect('http://viena.dominicgroups.test/');
+
+    // Port ikut dibawa, supaya pengalihan juga benar di server lokal.
+    $this->get('http://fina.dominicgroups.test:8010/facilities')
+        ->assertStatus(301)
+        ->assertRedirect('http://viena.dominicgroups.test:8010/facilities');
+});
+
+it('tidak mengalihkan kiriman formulir di domain kedua', function (): void {
+    $hotel = Hotel::factory()->withDomain('viena.dominicgroups.test')->create();
+    $hotel->domains()->create(['host' => 'fina.dominicgroups.test', 'is_primary' => false]);
+
+    $response = $this->post('http://fina.dominicgroups.test/admin/login');
+
+    expect($response->getStatusCode())->not->toBe(301)
+        ->and((string) $response->headers->get('Location'))->not->toContain('viena.dominicgroups.test');
+});
+
+it('tidak mengalihkan ke domain utama yang berada di bawah induk lain', function (): void {
+    // Misalnya database staging yang domain utamanya masih domain produksi: staging tetap dilayani,
+    // tidak dilempar ke situs produksi.
+    $hotel = Hotel::factory()->withDomain('viena.dominicgroups.test')->create(['name' => 'Viena Hotel']);
+    $hotel->domains()->create(['host' => 'viena.staging.test', 'is_primary' => false]);
+
+    $this->get('http://viena.staging.test/')->assertOk()->assertSee('Viena Hotel');
 });
 
 it('tidak membedakan huruf besar dan kecil pada host', function (): void {

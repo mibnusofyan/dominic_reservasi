@@ -44,6 +44,15 @@ it('mengimpor hotel dan domainnya, tanpa entri semu', function (): void {
         ->and(Hotel::query()->findOrFail(1)->extrabed_default_price)->toBe(200000);
 });
 
+it('mengubah nama akun media sosial menjadi alamat profil dan membuang tautan tanpa halaman profil', function (): void {
+    expect(Hotel::query()->findOrFail(1)->social_links)->toBe([
+        'instagram' => ['url' => 'https://instagram.example/satu', 'label' => '@satu'],
+    ])->and(Hotel::query()->findOrFail(5)->social_links)->toBe([
+        'twitter' => ['url' => 'https://x.com/HotelLima', 'label' => null],
+        'instagram' => ['url' => 'https://www.instagram.com/hotellima.official/', 'label' => 'hotellima.official'],
+    ]);
+});
+
 it('mengimpor staf tanpa password, dengan role dan hotelnya', function (): void {
     $admin = Staff::query()->findOrFail(1);
     $editor = Staff::query()->findOrFail(2);

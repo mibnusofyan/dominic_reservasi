@@ -114,7 +114,10 @@ final class LegacyFixture
             'hotel' => [
                 ['id' => 1, 'hotel_name' => 'Hotel Satu', 'hotel_alias' => 'DM', 'logo' => 'logo.png', 'link_url' => 'https://Satu.Example.test/', 'telepon_hotel' => '0281 123456',
                     'link_instagram' => 'https://instagram.example/satu', 'instagram' => '@satu', 'created_at' => '2023-01-01 00:00:00'],
-                ['id' => 5, 'hotel_name' => 'Hotel Lima', 'hotel_alias' => 'Viena', 'link_url' => 'https://lima.example.test/', 'created_at' => '2023-01-01 00:00:00'],
+                ['id' => 5, 'hotel_name' => 'Hotel Lima', 'hotel_alias' => 'Viena', 'link_url' => 'https://lima.example.test/', 'created_at' => '2023-01-01 00:00:00',
+                    // Isian media sosial seperti di data lama: nama akun, beranda jejaring, dan teks biasa.
+                    'link_facebook' => 'https://www.facebook.com/', 'facebook' => 'Hotel Lima', 'link_twitter' => '@HotelLima',
+                    'link_instagram' => 'hotellima.official', 'instagram' => 'hotellima.official', 'link_youtube' => 'Hotel Lima Official'],
                 ['id' => 10, 'hotel_name' => 'All Hotel', 'hotel_alias' => 'all', 'link_url' => null],
             ],
             'room_img' => [

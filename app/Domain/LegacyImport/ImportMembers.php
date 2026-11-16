@@ -32,7 +32,7 @@ final class ImportMembers extends Importer
                 $primaryId = $context->memberMap[$id];
 
                 if (Str::lower((string) $row->provider) === 'google' && $this->text($row->id_sosial) !== null) {
-                    $social[] = ['member_id' => $primaryId, 'provider_user_id' => (string) $row->id_sosial, 'own' => $primaryId === $id];
+                    $social[] = ['member_id' => $primaryId, 'provider_user_id' => (string) $row->id_sosial];
                 } elseif (Str::lower((string) $row->provider) === 'facebook') {
                     // Login Facebook dihapus (K-06); member terkait memakai reset password.
                     $context->report->skip('member_social_accounts', 'akun Facebook tidak dibawa');
@@ -134,39 +134,52 @@ final class ImportMembers extends Importer
     }
 
     /**
-     * Satu akun Google hanya boleh tertaut ke satu member. Bila ID Google yang sama muncul di
-     * beberapa member berbeda, tautan milik baris akun utama didahulukan dan sisanya dicatat.
+     * Satu akun Google hanya boleh tertaut ke satu member.
      *
-     * @param  list<array{member_id: int, provider_user_id: string, own: bool}>  $accounts
+     * Bila ID Google yang sama tercatat di beberapa member dengan email berbeda, pemilik akun Google itu
+     * tidak bisa dipastikan, dan menautkannya ke salah satu member bisa membuat orang lain masuk ke akun
+     * itu. Karena itu tidak ada yang ditautkan (diputuskan 16 November 2026). Saat login lewat Google,
+     * akun Google ditautkan ke member yang emailnya sama dengan email yang diverifikasi Google; member
+     * lain di kelompok itu masuk dengan email dan password, atau lewat reset password.
+     *
+     * @param  list<array{member_id: int, provider_user_id: string}>  $accounts
      */
     private function socialAccounts(ImportContext $context, array $accounts): void
     {
         $now = now();
-        usort($accounts, static fn (array $a, array $b): int => [$b['own'], $a['member_id']] <=> [$a['own'], $b['member_id']]);
-
-        $rows = [];
+        $membersByAccount = [];
 
         foreach ($accounts as $account) {
             $context->report->read('member_social_accounts', 1);
-            $existing = $rows[$account['provider_user_id']] ?? null;
-
-            if ($existing === null) {
-                $rows[$account['provider_user_id']] = [
-                    'member_id' => $account['member_id'],
-                    'provider' => 'google',
-                    'provider_user_id' => $account['provider_user_id'],
-                    'created_at' => $now,
-                    'updated_at' => $now,
-                ];
-            } elseif ($existing['member_id'] === $account['member_id']) {
-                $context->report->skip('member_social_accounts', 'akun Google yang sama dari baris yang digabung');
-            } else {
-                $context->report->skip('member_social_accounts', 'ID Google dipakai member lain; tautan pertama dipertahankan');
-                $context->report->listed('google_dipakai_member_lain', $account['member_id']);
-            }
+            $membersByAccount[$account['provider_user_id']][] = $account['member_id'];
         }
 
-        $this->upsert($context, 'member_social_accounts', array_values($rows), ['provider', 'provider_user_id']);
+        $rows = [];
+
+        foreach ($membersByAccount as $providerUserId => $memberIds) {
+            $members = array_values(array_unique($memberIds));
+            $context->report->skip('member_social_accounts', 'akun Google yang sama dari baris yang digabung', count($memberIds) - count($members));
+
+            if (count($members) > 1) {
+                $context->report->skip('member_social_accounts', 'ID Google tercatat di beberapa member; tidak ditautkan', count($members));
+
+                foreach ($members as $memberId) {
+                    $context->report->listed('google_ganda_tidak_ditautkan', $memberId);
+                }
+
+                continue;
+            }
+
+            $rows[] = [
+                'member_id' => $members[0],
+                'provider' => 'google',
+                'provider_user_id' => (string) $providerUserId,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ];
+        }
+
+        $this->upsert($context, 'member_social_accounts', $rows, ['provider', 'provider_user_id']);
     }
 
     private function email(mixed $value): ?string

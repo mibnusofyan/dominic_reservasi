@@ -68,7 +68,7 @@ it('mengimpor staf tanpa password, dengan role dan hotelnya', function (): void 
 it('menggabungkan email ganda ke akun dengan booking lunas terbanyak', function (): void {
     $primary = Member::query()->findOrFail(2);
 
-    expect(Member::query()->orderBy('id')->pluck('id')->all())->toBe([2, 3, 4])
+    expect(Member::query()->orderBy('id')->pluck('id')->all())->toBe([2, 3, 4, 5, 6])
         ->and($primary->email)->toBe('tamu@example.test')
         // Akun utama tidak punya password, jadi hash milik baris yang digabung dibawa.
         ->and($primary->legacy_password)->toBe(str_repeat('a', 32))
@@ -77,6 +77,16 @@ it('menggabungkan email ganda ke akun dengan booking lunas terbanyak', function 
         ->and($primary->socialAccounts()->orderBy('provider_user_id')->pluck('provider_user_id')->all())->toBe(['google-1', 'google-2'])
         // Booking milik baris yang digabung pindah ke akun utama.
         ->and(Booking::query()->findOrFail(11)->member_id)->toBe(2);
+});
+
+it('tidak menautkan ID Google yang tercatat di beberapa member dengan email berbeda', function (): void {
+    expect(DB::table('member_social_accounts')->where('provider_user_id', 'google-ganda')->exists())->toBeFalse()
+        ->and(Member::query()->findOrFail(5)->socialAccounts()->count())->toBe(0)
+        ->and(Member::query()->findOrFail(6)->socialAccounts()->count())->toBe(0);
+
+    $this->artisan('legacy:import', ['--cutover' => '2026-09-14'])
+        ->expectsOutputToContain('ID Google tercatat di beberapa member; tidak ditautkan')
+        ->assertSuccessful();
 });
 
 it('tidak membawa akun Facebook dan tetap mengimpor member tanpa email', function (): void {

@@ -4,6 +4,8 @@
     $siteName = $siteHotel?->name ?? config('app.name');
     $logo = $siteHotel?->imageUrl('logo', 'thumb');
     $otherHotels = $siteHotels->reject(fn ($hotel) => $hotel->is($siteHotel));
+    /** @var \App\Domain\Member\Member|null $member */
+    $member = auth('member')->user();
     // Tombol WhatsApp memakai nomor ponsel hotel, seperti situs lama. Nomor WhatsApp petugas bersifat internal.
     $whatsapp = \App\Support\PhoneNumber::whatsappUrl($siteHotel?->mobile_phone);
     // Telepon kantor dan ponsel yang sama cukup ditulis sekali.
@@ -121,6 +123,29 @@
                     @endif
                 @endforeach
 
+                @if ($member)
+                    <details class="group relative" data-dropdown>
+                        <summary class="flex cursor-pointer list-none items-center gap-1 hover:text-brand-600">
+                            {{ __('site.nav.account') }}
+                            <svg class="size-3 transition-transform group-open:rotate-180" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M6 8.5 1.5 4h9z"/></svg>
+                        </summary>
+                        <div class="absolute right-0 z-10 mt-3 w-64 rounded-sm border border-stone-200 bg-white py-2 shadow-lg">
+                            <p class="truncate px-4 py-2 font-bold tracking-normal text-stone-600 normal-case">{{ $member->displayName() }}</p>
+                            <form method="POST" action="{{ route('logout') }}">
+                                @csrf
+                                <button type="submit" class="block w-full px-4 py-2 text-left font-bold tracking-normal normal-case hover:bg-stone-50 hover:text-brand-600">
+                                    {{ __('site.nav.logout') }}
+                                </button>
+                            </form>
+                        </div>
+                    </details>
+                @else
+                    <a href="{{ route('login') }}" @if (request()->routeIs('login')) aria-current="page" @endif
+                       @class(['hover:text-brand-600', 'text-brand-600' => request()->routeIs('login')])>
+                        {{ __('site.nav.login') }}
+                    </a>
+                @endif
+
                 <div class="flex items-center gap-2 border-l border-stone-200 pl-5" role="group" aria-label="{{ __('site.nav.language') }}">
                     @foreach ($siteLocales as $code => $label)
                         <a href="{{ route('locale.switch', $code) }}" hreflang="{{ $code }}" lang="{{ $code }}" title="{{ $label }}"
@@ -150,6 +175,18 @@
                                @class(['block py-2 font-bold', 'text-brand-600' => $item['active']])>{{ $item['label'] }}</a>
                         @endif
                     @endforeach
+
+                    <p class="mt-3 text-xs font-black tracking-wide text-heading uppercase">{{ __('site.nav.account') }}</p>
+                    @if ($member)
+                        <p class="truncate py-2 pl-2 text-stone-600">{{ $member->displayName() }}</p>
+                        <form method="POST" action="{{ route('logout') }}">
+                            @csrf
+                            <button type="submit" class="block py-2 pl-2 font-bold">{{ __('site.nav.logout') }}</button>
+                        </form>
+                    @else
+                        <a href="{{ route('login') }}" @if (request()->routeIs('login')) aria-current="page" @endif
+                           @class(['block py-2 pl-2', 'font-bold text-brand-600' => request()->routeIs('login')])>{{ __('site.nav.login') }}</a>
+                    @endif
 
                     <p class="mt-3 text-xs font-black tracking-wide text-heading uppercase">{{ __('site.nav.language') }}</p>
                     <div class="mt-2 flex gap-2">

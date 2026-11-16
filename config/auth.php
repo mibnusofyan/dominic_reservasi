@@ -29,8 +29,9 @@ return [
     ],
 
     'providers' => [
+        // Penyedia khusus yang juga menerima password MD5 dari sistem lama (MemberUserProvider).
         'members' => [
-            'driver' => 'eloquent',
+            'driver' => 'members',
             'model' => Member::class,
         ],
         'staff' => [

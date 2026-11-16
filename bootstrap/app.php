@@ -35,7 +35,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // Tamu yang membuka halaman terlindung, dan pengguna login yang membuka halaman login,
         // diarahkan menurut sisi situs yang sedang dibuka.
         $middleware->redirectGuestsTo(
-            static fn (Request $request): string => $isAdmin($request) ? route('admin.login') : route('home'),
+            static fn (Request $request): string => $isAdmin($request) ? route('admin.login') : route('login'),
         );
         $middleware->redirectUsersTo(
             static fn (Request $request): string => $isAdmin($request) ? route('admin.dashboard') : route('home'),

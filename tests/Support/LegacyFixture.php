@@ -155,6 +155,11 @@ final class LegacyFixture
                 ['id' => 3, 'join_date' => '2024-03-01', 'email' => 'lain@example.test', 'password' => '', 'first_name' => 'Tamu', 'last_name' => 'Lain',
                     'id_country' => '0', 'provider' => 'facebook', 'id_sosial' => 'fb-3', 'subscribe' => 'subscribe'],
                 ['id' => 4, 'join_date' => '2024-04-01', 'email' => null, 'first_name' => 'Tanpa', 'last_name' => 'Email', 'subscribe' => 'subscribe'],
+                // 5 dan 6 memakai ID Google yang sama dengan email berbeda: tidak ada yang ditautkan.
+                ['id' => 5, 'join_date' => '2024-05-01', 'email' => 'ganda-a@example.test', 'first_name' => 'Ganda', 'last_name' => 'A',
+                    'provider' => 'google', 'id_sosial' => 'google-ganda', 'subscribe' => 'subscribe'],
+                ['id' => 6, 'join_date' => '2024-06-01', 'email' => 'ganda-b@example.test', 'first_name' => 'Ganda', 'last_name' => 'B',
+                    'provider' => 'google', 'id_sosial' => 'google-ganda', 'subscribe' => 'subscribe'],
             ],
             'room_type' => [['id' => 1, 'hotel_id' => 1, 'name' => 'Deluxe', 'no_urut' => 1]],
             'rooms' => [

@@ -1,0 +1,46 @@
+<?php
+
+declare(strict_types=1);
+
+/*
+| Pesan validasi berbahasa Indonesia untuk formulir situs. Aturan yang tidak tercantum di sini memakai pesan
+| bahasa Inggris bawaan Laravel; tambahkan pesannya di sini saat aturan itu mulai dipakai formulir.
+*/
+
+return [
+    'accepted' => ':Attribute harus disetujui.',
+    'confirmed' => 'Konfirmasi :attribute tidak cocok.',
+    'current_password' => 'Password salah.',
+    'different' => ':Attribute harus berbeda dari :other.',
+    'email' => ':Attribute harus berupa alamat email yang benar.',
+    'exists' => ':Attribute yang dipilih tidak tersedia.',
+    'in' => ':Attribute yang dipilih tidak tersedia.',
+    'max' => [
+        'numeric' => ':Attribute paling besar :max.',
+        'string' => ':Attribute paling banyak :max karakter.',
+    ],
+    'min' => [
+        'numeric' => ':Attribute paling kecil :min.',
+        'string' => ':Attribute paling sedikit :min karakter.',
+    ],
+    'password' => [
+        'letters' => ':Attribute harus memuat setidaknya satu huruf.',
+        'mixed' => ':Attribute harus memuat setidaknya satu huruf besar dan satu huruf kecil.',
+        'numbers' => ':Attribute harus memuat setidaknya satu angka.',
+        'symbols' => ':Attribute harus memuat setidaknya satu simbol.',
+        'uncompromised' => ':Attribute ini pernah muncul dalam kebocoran data. Pilih :attribute lain.',
+    ],
+    'required' => ':Attribute wajib diisi.',
+    'same' => ':Attribute dan :other harus sama.',
+    'string' => ':Attribute harus berupa teks.',
+    'unique' => ':Attribute sudah terdaftar.',
+
+    'attributes' => [
+        'email' => 'email',
+        'password' => 'password',
+        'first_name' => 'nama depan',
+        'last_name' => 'nama belakang',
+        'phone' => 'nomor telepon',
+        'country_id' => 'negara',
+    ],
+];

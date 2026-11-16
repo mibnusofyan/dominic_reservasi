@@ -17,7 +17,7 @@
     ];
 @endphp
 
-<x-layouts.site :title="$room->name"
+<x-layouts.site :title="$room->name" :image="\App\Support\StructuredData::absolute($photos[0]['large'] ?? null)"
                 :description="__('site.rooms.meta', ['room' => $room->name, 'hotel' => $hotel->name, 'price' => Money::rupiah($room->nightly_price)])">
     <x-site.page-header :title="$room->name" :breadcrumbs="[__('site.rooms.title') => route('rooms.index'), $room->name => null]">
         <p class="mt-1 text-sm text-stone-600">{{ $room->roomType->name }}</p>

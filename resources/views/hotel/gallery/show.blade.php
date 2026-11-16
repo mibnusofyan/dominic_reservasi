@@ -3,7 +3,8 @@
     $subsections = $sections->reject(fn ($section) => $section['category']->is($category));
 @endphp
 
-<x-layouts.site :title="$category->name">
+<x-layouts.site :title="$category->name" :description="__('site.gallery.meta', ['category' => $category->name, 'hotel' => $hotel->name])"
+                :image="\App\Support\StructuredData::absolute($sections->first()['photos']->first()?->imageUrl('image'))">
     <x-site.page-header :title="$category->name"
                         :breadcrumbs="[__('site.facilities.title') => route('facilities.index'), $category->name => null]">
         @if ($subsections->count() > 1)

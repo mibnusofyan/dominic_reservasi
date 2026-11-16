@@ -1,0 +1,53 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Http\Controllers\LegacyRedirectController;
+use App\Http\Middleware\RequireHotel;
+use Illuminate\Support\Facades\Route;
+
+/*
+| Alamat situs lama yang dialihkan permanen (301) ke situs baru. Daftar alamat diambil dari route
+| sistem lama (routes/web.php dan routes/web_landing.php).
+|
+| Belum dialihkan karena halamannya dibuat di fase berikutnya, dan dialihkan bersama fasenya:
+| - akun member (Fase 4): login-member, registrasi, profil, history, logout-member, password/member,
+|   insert-new-form/{token}, un-subscribe/{mail};
+| - booking (Fase 5): reservasi-checkout, detail-booking/{kode}, detail-booking-pay, invoice/booking/{kode}.
+|
+| Tidak dialihkan: events_api dan facilities_api (keluaran untuk aplikasi mobile lama, keputusan K-08).
+*/
+
+Route::middleware(RequireHotel::class)->group(function (): void {
+    // Halaman yang hanya berganti alamat.
+    Route::permanentRedirect('promo', '/promos');
+    Route::permanentRedirect('galery', '/facilities');
+
+    // Halaman untuk aplikasi mobile lama dan pembagian area kamar yang sudah dihapus (matriks fitur A-04, A-13).
+    Route::permanentRedirect('promo-mobile', '/promos');
+    Route::permanentRedirect('events-mobile', '/events');
+    Route::permanentRedirect('facilities-mobile', '/facilities');
+    Route::permanentRedirect('building-mobile', '/rooms');
+    Route::permanentRedirect('building-area', '/rooms');
+    Route::permanentRedirect('cottages-area', '/rooms');
+
+    // Pencarian kamar lama. Daftar kamar baru memuat formulir cari yang sama.
+    Route::permanentRedirect('reservasi-online', '/rooms');
+    Route::permanentRedirect('reservasi-online-mobile', '/rooms');
+    Route::get('reservasi-online/{sort}', fn () => redirect()->route('rooms.index', status: 301));
+
+    Route::get('facilities/{name}', fn () => redirect()->route('facilities.index', status: 301));
+
+    Route::get('room/detail-room/{first}/{second}', [LegacyRedirectController::class, 'room']);
+    Route::get('room/detail-room-mobile/{first}/{second}', [LegacyRedirectController::class, 'room']);
+    Route::get('reservasi-room-detail/{id}', [LegacyRedirectController::class, 'roomById']);
+    Route::get('detail-reservasi/{id}', [LegacyRedirectController::class, 'roomById']);
+
+    Route::get('event-details/{id}', [LegacyRedirectController::class, 'event']);
+    Route::get('event-details-mobile/{id}', [LegacyRedirectController::class, 'event']);
+
+    Route::get('galery/{id}', [LegacyRedirectController::class, 'gallery']);
+});
+
+// Gambar lama berlaku di semua host, karena email lama memuat gambar dari situs grup maupun situs hotel.
+Route::get('assets/{path}', [LegacyRedirectController::class, 'image'])->where('path', '(?:images|thumbnail)/.+');

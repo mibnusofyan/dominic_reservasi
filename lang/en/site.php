@@ -31,6 +31,10 @@ return [
         'next' => 'Next photo',
         'counter' => ':current of :total',
     ],
+    'meta' => [
+        'group' => 'The official booking site of Dominic Groups. Book directly at our hotels in Purwokerto, Cilacap, and Baturaden.',
+        'hotel' => 'The official booking site of :hotel. See rooms, prices, and facilities, and book directly.',
+    ],
     'skip' => 'Skip to content',
     'home' => [
         'preparing' => 'The booking site for :hotel is being prepared.',
@@ -65,6 +69,7 @@ return [
         'per_night' => 'per night',
         'normal_price' => 'Regular price',
         'prices_for' => 'Prices for the night of :date. Availability is checked when you book.',
+        'meta_list' => 'Rooms at :hotel with nightly prices.',
         'meta' => ':room at :hotel, from :price per night.',
         'photo' => 'Photo of :room, number :number',
         'features' => 'Room details',
@@ -97,10 +102,12 @@ return [
     'facilities' => [
         'title' => 'Facilities',
         'gallery' => 'Facility gallery',
+        'meta' => 'Facilities and photo gallery of :hotel.',
         'photos' => '{1} :count photo|[2,*] :count photos',
         'empty' => 'No facilities are listed for this hotel yet.',
     ],
     'gallery' => [
+        'meta' => 'Photos of :category at :hotel.',
         'jump' => 'Gallery sections',
         'empty' => 'There are no photos in this category yet.',
     ],

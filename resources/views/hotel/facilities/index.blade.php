@@ -2,7 +2,7 @@
     use App\Support\PlainText;
 @endphp
 
-<x-layouts.site :title="__('site.facilities.title')">
+<x-layouts.site :title="__('site.facilities.title')" :description="__('site.facilities.meta', ['hotel' => $hotel->name])">
     <x-site.page-header :title="__('site.facilities.title')" :breadcrumbs="[__('site.facilities.title') => null]" />
 
     @if ($facilities->isEmpty() && $galleryCards->isEmpty())

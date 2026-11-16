@@ -31,6 +31,10 @@ return [
         'next' => 'Foto berikutnya',
         'counter' => ':current dari :total',
     ],
+    'meta' => [
+        'group' => 'Situs reservasi resmi Dominic Groups. Pesan kamar langsung di hotel-hotel kami di Purwokerto, Cilacap, dan Baturaden.',
+        'hotel' => 'Situs reservasi resmi :hotel. Lihat kamar, harga, dan fasilitas, lalu pesan langsung.',
+    ],
     'skip' => 'Langsung ke isi halaman',
     'home' => [
         'preparing' => 'Situs reservasi :hotel sedang disiapkan.',
@@ -65,6 +69,7 @@ return [
         'per_night' => 'per malam',
         'normal_price' => 'Harga normal',
         'prices_for' => 'Harga untuk malam :date. Ketersediaan diperiksa saat pemesanan.',
+        'meta_list' => 'Daftar kamar :hotel beserta harga per malam.',
         'meta' => ':room di :hotel, mulai :price per malam.',
         'photo' => 'Foto :room, nomor :number',
         'features' => 'Rincian kamar',
@@ -97,10 +102,12 @@ return [
     'facilities' => [
         'title' => 'Fasilitas',
         'gallery' => 'Galeri fasilitas',
+        'meta' => 'Fasilitas dan galeri foto :hotel.',
         'photos' => '{1} :count foto|[2,*] :count foto',
         'empty' => 'Belum ada fasilitas yang ditampilkan untuk hotel ini.',
     ],
     'gallery' => [
+        'meta' => 'Foto :category di :hotel.',
         'jump' => 'Bagian galeri',
         'empty' => 'Belum ada foto di kategori ini.',
     ],

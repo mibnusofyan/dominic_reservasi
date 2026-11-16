@@ -17,7 +17,7 @@ One member account works on all hotel websites in the group. Your account data i
 
 ## 2. Data we collect
 
-**When you create an account or update your profile:** your name, email address, phone number, country, password, and whether you want to receive promotional emails. Passwords are stored in scrambled form (hashed), so nobody can read them, including our staff.
+**When you create an account or update your profile:** your name, email address, phone number, country, password, and whether you want to receive promotional emails. Passwords are stored in scrambled form (hashed), so nobody can read them, including our staff. The registration form is protected by Cloudflare Turnstile, which checks technical signals from your browser, such as your IP address, to tell visitors apart from automated programs.
 
 **When you sign in with Google:** your name, email address, profile photo, and Google account identifier. We never receive your Google password.
 
@@ -59,10 +59,10 @@ We do not sell your personal data. We share it only as far as needed with:
 - **The hotel you book with**, meaning the staff assigned to that hotel, to prepare for your arrival.
 - **DOKU**, to process payments.
 - **Google**, if you choose to sign in with Google.
-- **Technical service providers** working on our behalf, such as server hosting, network and website security services, and email delivery services. They may only use the data to provide their service to us.
+- **Technical service providers** working on our behalf, such as server hosting, network and website security services (Cloudflare, including Turnstile on the registration form), and email delivery services. They may only use the data to provide their service to us.
 - **Competent authorities**, when required by law.
 
-Some service providers, such as Google, may process data outside Indonesia. Such transfers are made in accordance with UU PDP.
+Some service providers, such as Google and Cloudflare, may process data outside Indonesia. Such transfers are made in accordance with UU PDP.
 
 ## 6. Cookies
 

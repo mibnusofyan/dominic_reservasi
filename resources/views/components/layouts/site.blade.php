@@ -203,6 +203,24 @@
         </div>
     </header>
 
+    {{-- Pengingat verifikasi untuk member yang belum memverifikasi email, dan hasil verifikasi atau pengiriman ulang. --}}
+    @if ($member && ! $member->hasVerifiedEmail())
+        <div class="border-b border-amber-200 bg-amber-50">
+            <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 text-sm text-amber-900">
+                <p>{{ __('site.verify.banner') }}</p>
+                <form method="POST" action="{{ route('verification.send') }}">
+                    @csrf
+                    <button type="submit" class="font-bold underline hover:no-underline">{{ __('site.verify.resend') }}</button>
+                </form>
+            </div>
+        </div>
+    @endif
+    @if (session('verification_status'))
+        <div role="status" class="border-b border-green-200 bg-green-50">
+            <p class="mx-auto max-w-6xl px-4 py-3 text-sm text-green-900">{{ session('verification_status') }}</p>
+        </div>
+    @endif
+
     <main id="isi" class="flex-1">
         {{ $slot }}
     </main>

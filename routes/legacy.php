@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Route;
 | sistem lama (routes/web.php dan routes/web_landing.php).
 |
 | Belum dialihkan karena halamannya dibuat di fase berikutnya, dan dialihkan bersama fasenya:
-| - akun member (Fase 4): registrasi, profil, history, un-subscribe/{mail};
+| - akun member (Fase 4): profil, history, un-subscribe/{mail};
 | - booking (Fase 5): reservasi-checkout, detail-booking/{kode}, detail-booking-pay, invoice/booking/{kode}.
 |
 | Tidak dialihkan: events_api dan facilities_api (keluaran untuk aplikasi mobile lama, keputusan K-08).
@@ -55,6 +55,7 @@ Route::get('assets/{path}', [LegacyRedirectController::class, 'image'])->where('
 // jadi alamat keluar lama hanya membawa ke beranda.
 Route::permanentRedirect('login-member', '/login');
 Route::permanentRedirect('logout-member', '/');
+Route::permanentRedirect('registrasi', '/register');
 
 // Lupa password. Token dari email sistem lama tidak berlaku di sistem baru, jadi tautannya membawa ke
 // halaman untuk meminta tautan baru.

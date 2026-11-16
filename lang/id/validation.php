@@ -9,12 +9,14 @@ declare(strict_types=1);
 
 return [
     'accepted' => ':Attribute harus disetujui.',
+    'boolean' => ':Attribute harus berupa ya atau tidak.',
     'confirmed' => 'Konfirmasi :attribute tidak cocok.',
     'current_password' => 'Password salah.',
     'different' => ':Attribute harus berbeda dari :other.',
     'email' => ':Attribute harus berupa alamat email yang benar.',
     'exists' => ':Attribute yang dipilih tidak tersedia.',
     'in' => ':Attribute yang dipilih tidak tersedia.',
+    'integer' => ':Attribute harus berupa bilangan bulat.',
     'max' => [
         'numeric' => ':Attribute paling besar :max.',
         'string' => ':Attribute paling banyak :max karakter.',
@@ -30,6 +32,7 @@ return [
         'symbols' => ':Attribute harus memuat setidaknya satu simbol.',
         'uncompromised' => ':Attribute ini pernah muncul dalam kebocoran data. Pilih :attribute lain.',
     ],
+    'regex' => 'Format :attribute tidak benar.',
     'required' => ':Attribute wajib diisi.',
     'same' => ':Attribute dan :other harus sama.',
     'string' => ':Attribute harus berupa teks.',
@@ -42,5 +45,7 @@ return [
         'last_name' => 'nama belakang',
         'phone' => 'nomor telepon',
         'country_id' => 'negara',
+        'privacy' => 'persetujuan kebijakan privasi',
+        'accepts_marketing' => 'pilihan email promosi',
     ],
 ];

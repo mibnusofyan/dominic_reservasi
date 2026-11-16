@@ -19,12 +19,12 @@
             <div>
                 <label for="password" class="block text-sm font-bold text-stone-700">{{ __('site.password_reset.new_password') }}</label>
                 <input id="password" name="password" type="password" required autofocus autocomplete="new-password"
-                       minlength="{{ \App\Http\Controllers\Member\ResetPasswordController::MIN_LENGTH }}"
+                       minlength="{{ \App\Domain\Member\Member::MIN_PASSWORD_LENGTH }}"
                        aria-describedby="password-hint @error('password') password-error @enderror"
                        @error('password') aria-invalid="true" @enderror
                        class="mt-1 w-full rounded-sm border border-stone-300 bg-stone-50 px-3 py-2 text-sm">
                 <p id="password-hint" class="mt-1 text-xs text-stone-500">
-                    {{ __('site.password_reset.password_hint', ['min' => \App\Http\Controllers\Member\ResetPasswordController::MIN_LENGTH]) }}
+                    {{ __('site.password_reset.password_hint', ['min' => \App\Domain\Member\Member::MIN_PASSWORD_LENGTH]) }}
                 </p>
                 @error('password')
                     <p id="password-error" class="mt-1 text-sm text-red-700">{{ $message }}</p>

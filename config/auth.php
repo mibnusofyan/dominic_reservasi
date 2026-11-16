@@ -57,4 +57,9 @@ return [
 
     'password_timeout' => 10800,
 
+    // Masa berlaku tautan verifikasi email member, dalam menit.
+    'verification' => [
+        'expire' => 60,
+    ],
+
 ];

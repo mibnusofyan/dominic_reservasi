@@ -6,7 +6,9 @@ namespace App\Domain\Member;
 
 use App\Domain\Booking\Booking;
 use App\Notifications\MemberResetPassword;
+use App\Notifications\MemberVerifyEmail;
 use Database\Factories\MemberFactory;
+use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -15,6 +17,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\URL;
 
 /**
  * @property int $id
@@ -25,13 +28,16 @@ use Illuminate\Support\Carbon;
  * @property string|null $last_name
  * @property Carbon|null $email_verified_at
  */
-class Member extends Authenticatable
+class Member extends Authenticatable implements MustVerifyEmail
 {
     /** @use HasFactory<MemberFactory> */
     use HasFactory;
 
     use Notifiable;
     use SoftDeletes;
+
+    /** Panjang minimal password member (matriks fitur B-01). */
+    public const int MIN_PASSWORD_LENGTH = 8;
 
     protected $guarded = ['id'];
 
@@ -73,6 +79,22 @@ class Member extends Authenticatable
         $url = route('password.reset', ['token' => $token, 'email' => $this->getEmailForPasswordReset()]);
 
         $this->notify((new MemberResetPassword($url))->locale(app()->getLocale()));
+    }
+
+    /**
+     * Mengirim tautan verifikasi email. Seperti tautan reset password, alamatnya dibuat sekarang supaya mengarah
+     * ke situs yang sedang dibuka, dan bahasanya mengikuti bahasa yang sedang dipilih. Tautan memuat hash
+     * email, sehingga tidak berlaku lagi bila email diganti.
+     */
+    public function sendEmailVerificationNotification(): void
+    {
+        $url = URL::temporarySignedRoute(
+            'verification.verify',
+            now()->addMinutes((int) config('auth.verification.expire', 60)),
+            ['id' => $this->getKey(), 'hash' => sha1((string) $this->getEmailForVerification())],
+        );
+
+        $this->notify((new MemberVerifyEmail($url))->locale(app()->getLocale()));
     }
 
     /**

@@ -9,7 +9,9 @@ use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\Member\ForgotPasswordController;
 use App\Http\Controllers\Member\LoginController;
+use App\Http\Controllers\Member\RegisterController;
 use App\Http\Controllers\Member\ResetPasswordController;
+use App\Http\Controllers\Member\VerifyEmailController;
 use App\Http\Controllers\OfferController;
 use App\Http\Controllers\PrivacyPolicyController;
 use App\Http\Controllers\RobotsController;
@@ -39,9 +41,23 @@ Route::middleware('guest:member')->group(function (): void {
     Route::post('reset-password', [ResetPasswordController::class, 'store'])
         ->middleware('throttle:6,1')
         ->name('password.update');
+
+    Route::get('register', [RegisterController::class, 'create'])->name('register');
+    Route::post('register', [RegisterController::class, 'store'])
+        ->middleware('throttle:6,1')
+        ->name('register.store');
+    Route::get('register/check-email', [RegisterController::class, 'sent'])->name('register.sent');
 });
 
 Route::post('logout', [LoginController::class, 'destroy'])->middleware('auth:member')->name('logout');
+
+// Verifikasi email: tautannya bisa dibuka tanpa masuk; pengiriman ulang untuk member yang sedang masuk.
+Route::get('email/verify/{id}/{hash}', [VerifyEmailController::class, 'verify'])
+    ->middleware('throttle:6,1')
+    ->name('verification.verify');
+Route::post('email/verification-notification', [VerifyEmailController::class, 'resend'])
+    ->middleware(['auth:member', 'throttle:6,1'])
+    ->name('verification.send');
 
 // Halaman situs hotel. Di host situs grup, semuanya dijawab 404.
 Route::middleware(RequireHotel::class)->group(function (): void {

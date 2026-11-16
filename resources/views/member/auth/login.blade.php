@@ -7,6 +7,9 @@
         @if (session('status'))
             <p role="status" class="mt-6 rounded-sm border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">{{ session('status') }}</p>
         @endif
+        @if (session('google_error'))
+            <p role="alert" class="mt-6 rounded-sm border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{{ session('google_error') }}</p>
+        @endif
 
         <form method="POST" action="{{ route('login.store') }}" class="mt-6 space-y-5 rounded-sm border border-stone-200 bg-white p-6 shadow-sm">
             @csrf
@@ -41,6 +44,8 @@
 
             <button type="submit" class="btn-brand w-full">{{ __('site.auth.submit') }}</button>
         </form>
+
+        <x-site.google-button />
 
         <p class="mt-6 text-center text-sm text-stone-600">
             {{ __('site.register.no_account') }}

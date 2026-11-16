@@ -8,6 +8,7 @@ use App\Http\Controllers\GalleryController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\Member\ForgotPasswordController;
+use App\Http\Controllers\Member\GoogleLoginController;
 use App\Http\Controllers\Member\LoginController;
 use App\Http\Controllers\Member\RegisterController;
 use App\Http\Controllers\Member\ResetPasswordController;
@@ -47,6 +48,12 @@ Route::middleware('guest:member')->group(function (): void {
         ->middleware('throttle:6,1')
         ->name('register.store');
     Route::get('register/check-email', [RegisterController::class, 'sent'])->name('register.sent');
+
+    // Alamat yang sama dengan sistem lama, supaya redirect URI di Google Cloud Console tetap berlaku.
+    Route::get('google/auth', [GoogleLoginController::class, 'redirect'])->name('google.redirect');
+    Route::get('google/callback', [GoogleLoginController::class, 'callback'])
+        ->middleware('throttle:10,1')
+        ->name('google.callback');
 });
 
 Route::post('logout', [LoginController::class, 'destroy'])->middleware('auth:member')->name('logout');

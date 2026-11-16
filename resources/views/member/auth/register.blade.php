@@ -128,6 +128,8 @@
             <button type="submit" class="btn-brand w-full">{{ __('site.register.submit') }}</button>
         </form>
 
+        <x-site.google-button />
+
         <p class="mt-6 text-center text-sm text-stone-600">
             {{ __('site.register.have_account') }}
             <a href="{{ route('login') }}" class="text-brand-600 hover:underline">{{ __('site.auth.login_title') }}</a>

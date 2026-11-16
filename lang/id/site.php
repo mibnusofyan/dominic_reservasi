@@ -98,6 +98,14 @@ return [
             'ignore' => 'Bila Anda tidak mendaftar, abaikan email ini.',
         ],
     ],
+    'google' => [
+        'button' => 'Masuk dengan Google',
+        'or' => 'atau',
+        'failed' => 'Masuk lewat Google tidak berhasil. Coba lagi.',
+        'cancelled' => 'Masuk lewat Google dibatalkan.',
+        'unverified' => 'Email akun Google Anda belum diverifikasi oleh Google. Pakai akun Google lain, atau daftar dengan email.',
+        'unavailable' => 'Akun yang terhubung dengan akun Google ini tidak aktif. Hubungi hotel bila perlu bantuan.',
+    ],
     'turnstile' => [
         'failed' => 'Pemeriksaan keamanan gagal. Muat ulang halaman, lalu coba lagi.',
         'unavailable' => 'Pemeriksaan keamanan sedang tidak bisa dilakukan. Coba lagi beberapa saat lagi.',

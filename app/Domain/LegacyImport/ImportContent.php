@@ -205,6 +205,14 @@ final class ImportContent extends Importer
                 continue;
             }
 
+            // Baris yang gambarnya bernama seperti skrip (misalnya "foto.php.jpg") bukan foto hotel.
+            if (LegacyUpload::hasExecutableName((string) $row->img)) {
+                $context->report->skip('gallery_items', 'nama berkas gambar berekstensi yang bisa dijalankan, misalnya .php.jpg');
+                $context->report->listed('galeri_nama_berkas_berbahaya', (int) $row->id);
+
+                continue;
+            }
+
             $rows[] = [
                 'id' => (int) $row->id,
                 // Hotel diambil dari kategorinya; kolom hotel di tabel galeri lama boleh kosong.

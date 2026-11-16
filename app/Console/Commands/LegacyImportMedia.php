@@ -13,6 +13,7 @@ use App\Domain\Catalog\Room;
 use App\Domain\Hotel\Hotel;
 use App\Domain\Hotel\HotelContent;
 use App\Domain\Hotel\Slider;
+use App\Domain\LegacyImport\LegacyUpload;
 use App\Domain\Staff\Staff;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Model;
@@ -60,11 +61,14 @@ final class LegacyImportMedia extends Command
         ['petugas', 'id', ['photo'], Staff::class, 'id', 'photo', ['assets/images/menu/staff', 'assets/thumbnail/menu/staff']],
     ];
 
-    /** @var array<string, array{copied: int, existing: int, missing: int, no_owner: int}> */
+    /** @var array<string, array{copied: int, existing: int, missing: int, rejected: int, no_owner: int}> */
     private array $counts = [];
 
     /** @var list<string> */
     private array $missing = [];
+
+    /** @var list<string> */
+    private array $rejected = [];
 
     public function handle(): int
     {
@@ -88,14 +92,14 @@ final class LegacyImportMedia extends Command
             }
         }
 
-        $this->table(['Koleksi', 'Disalin', 'Sudah ada', 'Berkas tidak ditemukan', 'Baris pemilik tidak ada'], array_map(
-            static fn (string $name, array $count): array => [$name, $count['copied'], $count['existing'], $count['missing'], $count['no_owner']],
+        $this->table(['Koleksi', 'Disalin', 'Sudah ada', 'Berkas tidak ditemukan', 'Ditolak', 'Baris pemilik tidak ada'], array_map(
+            static fn (string $name, array $count): array => [$name, $count['copied'], $count['existing'], $count['missing'], $count['rejected'], $count['no_owner']],
             array_keys($this->counts),
             $this->counts,
         ));
 
         $path = $this->writeReport();
-        $this->line("Laporan lengkap, termasuk daftar berkas yang tidak ditemukan: {$path}");
+        $this->line("Laporan lengkap, termasuk daftar berkas yang tidak ditemukan dan yang ditolak: {$path}");
 
         return self::SUCCESS;
     }
@@ -107,7 +111,7 @@ final class LegacyImportMedia extends Command
     private function importColumn(string $source, string $table, string $key, string $column, string $model, string $lookup, string $collection, array $folders): void
     {
         $name = class_basename($model).'.'.$collection;
-        $this->counts[$name] ??= ['copied' => 0, 'existing' => 0, 'missing' => 0, 'no_owner' => 0];
+        $this->counts[$name] ??= ['copied' => 0, 'existing' => 0, 'missing' => 0, 'rejected' => 0, 'no_owner' => 0];
 
         $rows = DB::connection('legacy')->table($table)
             ->whereNotNull($column)->where($column, '!=', '')
@@ -138,11 +142,24 @@ final class LegacyImportMedia extends Command
                 continue;
             }
 
+            // Unggahan sistem lama tidak divalidasi (TL-10): nama yang bisa dijalankan sebagai skrip ditolak.
+            if (LegacyUpload::hasExecutableName($file)) {
+                $this->reject($name, "{$table}.{$column}: {$file} (nama berkas berekstensi yang bisa dijalankan)");
+
+                continue;
+            }
+
             $path = $this->locate($source, $folders, $file);
 
             if ($path === null) {
                 $this->counts[$name]['missing']++;
                 $this->missing[] = "{$table}.{$column}: {$file}";
+
+                continue;
+            }
+
+            if (! LegacyUpload::isImage($path)) {
+                $this->reject($name, "{$table}.{$column}: {$file} (isinya bukan gambar)");
 
                 continue;
             }
@@ -155,8 +172,7 @@ final class LegacyImportMedia extends Command
 
                 $this->counts[$name]['copied']++;
             } catch (Throwable $exception) {
-                $this->counts[$name]['missing']++;
-                $this->missing[] = "{$table}.{$column}: {$file} (ditolak: ".$exception::class.')';
+                $this->reject($name, "{$table}.{$column}: {$file} (".$exception::class.')');
             }
         }
     }
@@ -183,6 +199,12 @@ final class LegacyImportMedia extends Command
         return null;
     }
 
+    private function reject(string $name, string $entry): void
+    {
+        $this->counts[$name]['rejected']++;
+        $this->rejected[] = $entry;
+    }
+
     private function writeReport(): string
     {
         $directory = storage_path('app/private/legacy-import');
@@ -194,6 +216,7 @@ final class LegacyImportMedia extends Command
             'ran_at' => now()->toIso8601String(),
             'counts' => $this->counts,
             'missing' => $this->missing,
+            'rejected' => $this->rejected,
         ], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 
         return $path;

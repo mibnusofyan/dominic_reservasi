@@ -8,10 +8,22 @@
         return $titles[app()->getLocale()] ?? __('site.home.sections.'.$key);
     };
 
-    $slides = $sliders->filter(fn ($slider) => $slider->imageUrl('image') !== null)->values();
+    // Slider tanpa gambar memakai foto hotel dari situs grup, supaya judulnya tetap tampil; bila foto itu juga
+    // tidak ada, latar warna merek yang dipakai. Hotel yang belum punya slider menampilkan namanya.
+    $heroFallback = $hotel->imageUrl('landing');
+    $slides = $sliders->map(fn ($slider) => [
+        'image' => $slider->imageUrl('image') ?? $heroFallback,
+        'title' => $slider->translated('title'),
+        'description' => $slider->translated('description'),
+    ])->values();
+
+    if ($slides->isEmpty()) {
+        $slides->push(['image' => $heroFallback, 'title' => $hotel->name, 'description' => null]);
+    }
+
     $overviewImages = $content?->imageUrls('overview', 'thumb') ?? [];
     $metaDescription = PlainText::excerpt($content?->translated('overview_description'), 155) ?: null;
-    $heroImage = \App\Support\StructuredData::absolute($slides->first()?->imageUrl('image'));
+    $heroImage = \App\Support\StructuredData::absolute($slides->first()['image']);
 @endphp
 
 <x-layouts.site :description="$metaDescription">
@@ -20,28 +32,30 @@
     {{-- Slider beranda dengan formulir cari di bawahnya --}}
     <section class="relative bg-stone-900" aria-roledescription="carousel" aria-label="{{ __('site.home.slider') }}" data-slider>
         <div class="relative h-[55vh] min-h-80 overflow-hidden sm:h-[70vh]">
-            @forelse ($slides as $index => $slide)
+            @foreach ($slides as $index => $slide)
                 <div data-slide @class(['absolute inset-0 transition-opacity duration-700', 'opacity-0' => $index > 0])
                      role="group" aria-roledescription="slide" aria-label="{{ $index + 1 }} / {{ $slides->count() }}"
                      @if ($index > 0) aria-hidden="true" @endif>
-                    <img src="{{ $slide->imageUrl('image') }}" alt="" class="size-full object-cover"
-                         @if ($index === 0) fetchpriority="high" @else loading="lazy" @endif>
-                    <div class="absolute inset-0 bg-gradient-to-t from-black/60 via-black/20 to-black/30"></div>
+                    @if ($slide['image'])
+                        <img src="{{ $slide['image'] }}" alt="" class="size-full object-cover"
+                             @if ($index === 0) fetchpriority="high" @else loading="lazy" @endif>
+                        <div class="absolute inset-0 bg-gradient-to-t from-black/60 via-black/20 to-black/30"></div>
+                    @else
+                        <div class="absolute inset-0 bg-gradient-to-br from-brand-700 to-brand-500"></div>
+                    @endif
 
-                    @if ($slide->translated('title') || $slide->translated('description'))
+                    @if ($slide['title'] || $slide['description'])
                         <div class="absolute inset-x-0 bottom-24 px-4 text-center text-white sm:bottom-32">
-                            @if ($slide->translated('title'))
-                                <p class="font-display text-3xl font-bold tracking-wide uppercase drop-shadow sm:text-5xl">{{ $slide->translated('title') }}</p>
+                            @if ($slide['title'])
+                                <p class="font-display text-3xl font-bold tracking-wide uppercase drop-shadow sm:text-5xl">{{ $slide['title'] }}</p>
                             @endif
-                            @if ($slide->translated('description'))
-                                <p class="mx-auto mt-3 max-w-2xl text-base drop-shadow sm:text-lg">{{ $slide->translated('description') }}</p>
+                            @if ($slide['description'])
+                                <p class="mx-auto mt-3 max-w-2xl text-base drop-shadow sm:text-lg">{{ $slide['description'] }}</p>
                             @endif
                         </div>
                     @endif
                 </div>
-            @empty
-                <div class="absolute inset-0 bg-gradient-to-br from-brand-700 to-brand-500"></div>
-            @endforelse
+            @endforeach
 
             <h1 class="sr-only">{{ $hotel->name }}</h1>
 

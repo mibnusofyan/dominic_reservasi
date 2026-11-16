@@ -44,6 +44,15 @@ it('mengimpor hotel dan domainnya, tanpa entri semu', function (): void {
         ->and(Hotel::query()->findOrFail(1)->extrabed_default_price)->toBe(200000);
 });
 
+it('mengubah nama akun media sosial menjadi alamat profil dan membuang tautan tanpa halaman profil', function (): void {
+    expect(Hotel::query()->findOrFail(1)->social_links)->toBe([
+        'instagram' => ['url' => 'https://instagram.example/satu', 'label' => '@satu'],
+    ])->and(Hotel::query()->findOrFail(5)->social_links)->toBe([
+        'twitter' => ['url' => 'https://x.com/HotelLima', 'label' => null],
+        'instagram' => ['url' => 'https://www.instagram.com/hotellima.official/', 'label' => 'hotellima.official'],
+    ]);
+});
+
 it('mengimpor staf tanpa password, dengan role dan hotelnya', function (): void {
     $admin = Staff::query()->findOrFail(1);
     $editor = Staff::query()->findOrFail(2);
@@ -209,6 +218,14 @@ it('mengimpor slider, fasilitas, paket, dan event milik hotel yang ada', functio
         ->and(Event::query()->findOrFail(1)->starts_on?->toDateString())->toBe('2026-12-31')
         // Staf pembuatnya tidak ada di data lama, jadi dikosongkan.
         ->and(Event::query()->findOrFail(1)->created_by)->toBeNull();
+});
+
+it('tidak mengimpor baris galeri yang nama berkas gambarnya bisa dijalankan sebagai skrip', function (): void {
+    expect(GalleryItem::query()->find(3))->toBeNull();
+
+    $this->artisan('legacy:import', ['--cutover' => '2026-09-14'])
+        ->expectsOutputToContain('nama berkas gambar berekstensi yang bisa dijalankan')
+        ->assertSuccessful();
 });
 
 it('menyusun kategori galeri dengan induknya dan mengambil hotel foto dari kategorinya', function (): void {

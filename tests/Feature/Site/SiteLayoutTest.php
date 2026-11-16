@@ -35,7 +35,8 @@ it('menampilkan hotel lain di menu dan kontak hotel di kaki halaman', function (
     Hotel::factory()->withDomain('satu.dominicgroups.test')->create([
         'name' => 'Hotel Satu',
         'phone' => '(0281) 123456',
-        'whatsapp_number' => '0812-3456-7890',
+        'mobile_phone' => '0812-3456-7890',
+        'staff_whatsapp_number' => '0899 1111 2222',
         'email' => 'satu@example.test',
         'social_links' => ['instagram' => ['url' => 'https://instagram.example/satu', 'label' => '@satu']],
     ]);
@@ -47,10 +48,22 @@ it('menampilkan hotel lain di menu dan kontak hotel di kaki halaman', function (
         ->assertSee('href="http://dua.dominicgroups.test"', false)
         ->assertSee('Hotel Dua')
         ->assertDontSee('Hotel Tutup')
-        ->assertSee('tel:0281123456', false)
+        ->assertSee('href="tel:+62281123456"', false)
+        ->assertSee('href="tel:+6281234567890"', false)
         ->assertSee('mailto:satu@example.test', false)
-        ->assertSee('https://wa.me/081234567890', false)
+        // wa.me hanya menerima nomor internasional; nomor WhatsApp petugas tidak pernah tampil.
+        ->assertSee('href="https://wa.me/6281234567890"', false)
+        ->assertDontSee('6289911112222')->assertDontSee('0899 1111 2222')
         ->assertSee('https://instagram.example/satu', false);
+});
+
+it('menulis nomor telepon kantor dan ponsel yang sama satu kali saja', function (): void {
+    Hotel::factory()->withDomain('satu.dominicgroups.test')->create([
+        'phone' => '0858 5877 8888',
+        'mobile_phone' => '0858 5877 8888',
+    ]);
+
+    expect(substr_count((string) $this->get('http://satu.dominicgroups.test/')->getContent(), 'href="tel:+6285858778888"'))->toBe(1);
 });
 
 it('memilih terjemahan menurut bahasa, lalu jatuh ke bahasa yang tersedia', function (): void {

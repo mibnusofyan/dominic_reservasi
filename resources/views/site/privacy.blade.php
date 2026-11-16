@@ -36,8 +36,8 @@
                             @if ($hotel->email)
                                 <li><a href="mailto:{{ $hotel->email }}" class="break-all hover:text-brand-600">{{ $hotel->email }}</a></li>
                             @endif
-                            @if ($hotel->phone)
-                                <li><a href="tel:{{ preg_replace('/[^\d+]/', '', $hotel->phone) }}" class="hover:text-brand-600">{{ $hotel->phone }}</a></li>
+                            @if ($tel = \App\Support\PhoneNumber::telUri($hotel->phone))
+                                <li><a href="{{ $tel }}" class="hover:text-brand-600">{{ $hotel->phone }}</a></li>
                             @endif
                         </ul>
                     </li>

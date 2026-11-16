@@ -23,6 +23,14 @@ final class ImportHotelsAndStaff extends Importer
     /** Hotel yang menawarkan penjemputan (jawaban hotel, pertanyaan 8). */
     private const array PICKUP_HOTELS = [1, 2];
 
+    /** Jejaring media sosial di tabel hotel lama, beserta alamat profilnya untuk isian yang hanya berupa nama akun. */
+    private const array SOCIAL_PROFILES = [
+        'facebook' => 'https://www.facebook.com/%s',
+        'twitter' => 'https://x.com/%s',
+        'instagram' => 'https://www.instagram.com/%s/',
+        'youtube' => 'https://www.youtube.com/@%s',
+    ];
+
     /** Kolom hak akses lama → permission baru. */
     private const array PERMISSIONS = [
         'akses_event' => 'events.manage',
@@ -68,12 +76,26 @@ final class ImportHotelsAndStaff extends Importer
             $id = (int) $row->id;
             $social = [];
 
-            foreach (['facebook', 'twitter', 'instagram', 'youtube'] as $network) {
-                $url = $this->text($row->{'link_'.$network});
+            foreach (self::SOCIAL_PROFILES as $network => $profile) {
+                $value = $this->text($row->{'link_'.$network});
 
-                if ($url !== null) {
-                    $social[$network] = ['url' => $url, 'label' => $this->text($row->{$network})];
+                if ($value === null) {
+                    continue;
                 }
+
+                $url = $this->socialUrl($value, $profile);
+
+                if ($url === null) {
+                    $context->report->skip('hotels', 'tautan media sosial tanpa halaman profil dibuang');
+
+                    continue;
+                }
+
+                if ($url !== $value) {
+                    $context->report->skip('hotels', 'tautan media sosial berupa nama akun diubah menjadi alamat profil');
+                }
+
+                $social[$network] = ['url' => $url, 'label' => $this->text($row->{$network})];
             }
 
             $defaults = $extrabed->get($id);
@@ -88,7 +110,8 @@ final class ImportHotelsAndStaff extends Importer
                 'reservation_email' => $this->fit($context, 'hotels', 'reservation_email', $row->email_reservasi, 150),
                 'phone' => $this->fit($context, 'hotels', 'phone', $row->telepon_hotel, 30),
                 'mobile_phone' => $this->fit($context, 'hotels', 'mobile_phone', $row->handphone_hotel, 30),
-                'whatsapp_number' => $this->fit($context, 'hotels', 'whatsapp_number', $row->wa_pentugas, 30),
+                // Nomor WhatsApp petugas; internal, tidak ditampilkan di situs.
+                'staff_whatsapp_number' => $this->fit($context, 'hotels', 'staff_whatsapp_number', $row->wa_pentugas, 30),
                 'maps_url' => $this->text($row->link_maps),
                 'social_links' => $social === [] ? null : json_encode($social),
                 'extrabed_default_price' => $defaults === null ? null : $this->int($defaults->price),
@@ -119,6 +142,30 @@ final class ImportHotelsAndStaff extends Importer
         $this->upsert($context, 'hotel_domains', $domains, ['host']);
 
         return array_column($hotels, 'id');
+    }
+
+    /**
+     * Tautan media sosial yang bisa dipakai situs: alamat http(s) yang menunjuk halaman tertentu.
+     *
+     * Situs lama memasang isian apa adanya sebagai tautan. Isian yang hanya berupa nama akun, misalnya
+     * "@CorHotel", menjadi tautan rusak; isian itu diubah menjadi alamat profilnya. Alamat yang hanya menunjuk
+     * beranda jejaring, misalnya "https://www.facebook.com/", dan isian lain dibuang.
+     */
+    private function socialUrl(string $value, string $profile): ?string
+    {
+        if (preg_match('~^https?://~i', $value) === 1) {
+            $parts = parse_url($value);
+
+            if ($parts === false || ($parts['host'] ?? '') === '') {
+                return null;
+            }
+
+            return trim($parts['path'] ?? '', '/') === '' && ($parts['query'] ?? '') === '' ? null : $value;
+        }
+
+        $handle = ltrim($value, '@');
+
+        return preg_match('/^[A-Za-z0-9._-]+$/', $handle) === 1 ? sprintf($profile, $handle) : null;
     }
 
     private function countries(ImportContext $context): void

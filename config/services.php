@@ -49,4 +49,15 @@ return [
         'verify_url' => 'https://challenges.cloudflare.com/turnstile/v0/siteverify',
     ],
 
+    /*
+    | Login Google (Socialite). Satu alamat callback untuk ketujuh domain, di situs grup, sama dengan sistem
+    | lama (/google/callback); setelah itu member dikembalikan ke situs asalnya. Lokal memakai klien OAuth
+    | pengembangan dengan callback http://localhost:8010/google/callback.
+    */
+    'google' => [
+        'client_id' => env('GOOGLE_CLIENT_ID'),
+        'client_secret' => env('GOOGLE_CLIENT_SECRET'),
+        'redirect' => env('GOOGLE_REDIRECT_URI'),
+    ],
+
 ];

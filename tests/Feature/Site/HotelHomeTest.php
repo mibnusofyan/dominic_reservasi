@@ -9,6 +9,7 @@ use App\Domain\Hotel\Hotel;
 use App\Domain\Hotel\HotelContent;
 use App\Domain\Hotel\Slider;
 use App\Domain\Inventory\RoomRate;
+use Illuminate\Support\Facades\Storage;
 
 beforeEach(function (): void {
     config(['tenancy.landing_hosts' => ['dominicgroups.test']]);
@@ -42,12 +43,25 @@ it('menampilkan bagian beranda yang punya isi, dengan judul dari hotel atau judu
         ->assertSee('action="http://satu.dominicgroups.test/rooms"', false);
 });
 
-it('tetap tampil untuk hotel yang belum punya isi sama sekali', function (): void {
+it('tetap tampil untuk hotel yang belum punya isi sama sekali, dengan nama hotel di hero', function (): void {
     $this->get('http://satu.dominicgroups.test/')
         ->assertOk()
+        ->assertSee('sm:text-5xl">Hotel Satu</p>', false)
         ->assertSee('Cari kamar')
         ->assertDontSee('Galeri foto')
         ->assertDontSee('Kamar favorit kami');
+});
+
+it('menampilkan slider yang gambarnya hilang di atas foto hotel dari situs grup', function (): void {
+    Storage::fake('public');
+    $png = (string) base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', true);
+    $this->hotel->addMediaFromString($png)->usingFileName('depan-hotel.png')->toMediaCollection('landing');
+    Slider::query()->create(['hotel_id' => $this->hotel->id, 'title' => ['id' => 'Pesan kamar sekarang'], 'sort_order' => 1]);
+
+    $this->get('http://satu.dominicgroups.test/')
+        ->assertOk()
+        ->assertSeeInOrder(['data-slide', 'depan-hotel', 'Pesan kamar sekarang'], false)
+        ->assertSee('<meta property="og:image" content="http://satu.dominicgroups.test/storage/', false);
 });
 
 it('hanya menampilkan tiga kamar aktif pertama milik hotel itu sebagai kamar favorit', function (): void {

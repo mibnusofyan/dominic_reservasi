@@ -77,7 +77,7 @@ final class SiteLayoutComposer
     }
 
     /**
-     * Gambar bawaan untuk pratinjau tautan: foto slider pertama, atau logo hotel.
+     * Gambar bawaan untuk pratinjau tautan: foto slider pertama, foto hotel di situs grup, atau logo hotel.
      */
     private function image(?Hotel $hotel): ?string
     {
@@ -89,6 +89,6 @@ final class SiteLayoutComposer
 
         $slide = $hotel->sliders->map(fn ($slider) => $slider->imageUrl('image'))->filter()->first();
 
-        return StructuredData::absolute($slide ?? $hotel->imageUrl('logo'));
+        return StructuredData::absolute($slide ?? $hotel->imageUrl('landing') ?? $hotel->imageUrl('logo'));
     }
 }

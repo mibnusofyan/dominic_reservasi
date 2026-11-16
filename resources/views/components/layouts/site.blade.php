@@ -131,6 +131,10 @@
                         </summary>
                         <div class="absolute right-0 z-10 mt-3 w-64 rounded-sm border border-stone-200 bg-white py-2 shadow-lg">
                             <p class="truncate px-4 py-2 font-bold tracking-normal text-stone-600 normal-case">{{ $member->displayName() }}</p>
+                            <a href="{{ route('profile.edit') }}" @if (request()->routeIs('profile.edit')) aria-current="page" @endif
+                               @class(['block px-4 py-2 font-bold tracking-normal normal-case hover:bg-stone-50 hover:text-brand-600', 'text-brand-600' => request()->routeIs('profile.edit')])>
+                                {{ __('site.nav.profile') }}
+                            </a>
                             <form method="POST" action="{{ route('logout') }}">
                                 @csrf
                                 <button type="submit" class="block w-full px-4 py-2 text-left font-bold tracking-normal normal-case hover:bg-stone-50 hover:text-brand-600">
@@ -179,6 +183,8 @@
                     <p class="mt-3 text-xs font-black tracking-wide text-heading uppercase">{{ __('site.nav.account') }}</p>
                     @if ($member)
                         <p class="truncate py-2 pl-2 text-stone-600">{{ $member->displayName() }}</p>
+                        <a href="{{ route('profile.edit') }}" @if (request()->routeIs('profile.edit')) aria-current="page" @endif
+                           @class(['block py-2 pl-2 font-bold', 'text-brand-600' => request()->routeIs('profile.edit')])>{{ __('site.nav.profile') }}</a>
                         <form method="POST" action="{{ route('logout') }}">
                             @csrf
                             <button type="submit" class="block py-2 pl-2 font-bold">{{ __('site.nav.logout') }}</button>

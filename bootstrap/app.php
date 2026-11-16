@@ -30,6 +30,10 @@ return Application::configure(basePath: dirname(__DIR__))
         // Setiap request web ditentukan dulu hotelnya dari nama host.
         $middleware->web(prepend: [ResolveHotel::class], append: [SetLocale::class, PreventIndexing::class]);
 
+        // Berhenti berlangganan sekali klik dari aplikasi email (List-Unsubscribe-Post) tidak membawa token CSRF;
+        // alamatnya bertanda tangan, jadi tetap tidak bisa dipakai untuk member lain.
+        $middleware->preventRequestForgery(except: ['unsubscribe/*']);
+
         $isAdmin = static fn (Request $request): bool => $request->is('admin', 'admin/*');
 
         // Tamu yang membuka halaman terlindung, dan pengguna login yang membuka halaman login,

@@ -10,8 +10,10 @@ use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\Member\ForgotPasswordController;
 use App\Http\Controllers\Member\GoogleLoginController;
 use App\Http\Controllers\Member\LoginController;
+use App\Http\Controllers\Member\ProfileController;
 use App\Http\Controllers\Member\RegisterController;
 use App\Http\Controllers\Member\ResetPasswordController;
+use App\Http\Controllers\Member\UnsubscribeController;
 use App\Http\Controllers\Member\VerifyEmailController;
 use App\Http\Controllers\OfferController;
 use App\Http\Controllers\PrivacyPolicyController;
@@ -65,6 +67,26 @@ Route::get('email/verify/{id}/{hash}', [VerifyEmailController::class, 'verify'])
 Route::post('email/verification-notification', [VerifyEmailController::class, 'resend'])
     ->middleware(['auth:member', 'throttle:6,1'])
     ->name('verification.send');
+
+// Profil member yang sedang masuk. Tidak ada ID member di alamat, jadi tidak bisa dipakai untuk member lain.
+Route::middleware('auth:member')->group(function (): void {
+    Route::get('profile', [ProfileController::class, 'edit'])->name('profile.edit');
+    Route::put('profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::put('profile/password', [ProfileController::class, 'updatePassword'])
+        ->middleware('throttle:6,1')
+        ->name('profile.password');
+    Route::post('profile/email', [ProfileController::class, 'requestEmailChange'])
+        ->middleware('throttle:6,1')
+        ->name('profile.email');
+});
+Route::get('profile/email/confirm/{member}', [ProfileController::class, 'confirmEmailChange'])
+    ->middleware('throttle:6,1')
+    ->name('profile.email.confirm');
+
+// Berhenti menerima email promosi lewat tautan bertanda tangan.
+Route::get('unsubscribe', [UnsubscribeController::class, 'info'])->name('unsubscribe.info');
+Route::get('unsubscribe/{member}', [UnsubscribeController::class, 'show'])->name('unsubscribe.show');
+Route::post('unsubscribe/{member}', [UnsubscribeController::class, 'store'])->name('unsubscribe.store');
 
 // Halaman situs hotel. Di host situs grup, semuanya dijawab 404.
 Route::middleware(RequireHotel::class)->group(function (): void {

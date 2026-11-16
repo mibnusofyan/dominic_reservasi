@@ -26,6 +26,9 @@ use Illuminate\Support\Facades\URL;
  * @property string|null $legacy_password MD5 dari sistem lama; dikosongkan begitu member pertama kali masuk.
  * @property string|null $first_name
  * @property string|null $last_name
+ * @property string|null $phone
+ * @property int|null $country_id
+ * @property bool $accepts_marketing
  * @property Carbon|null $email_verified_at
  */
 class Member extends Authenticatable implements MustVerifyEmail
@@ -95,6 +98,15 @@ class Member extends Authenticatable implements MustVerifyEmail
         );
 
         $this->notify((new MemberVerifyEmail($url))->locale(app()->getLocale()));
+    }
+
+    /**
+     * Tautan bertanda tangan untuk berhenti menerima email promosi (matriks fitur B-11), untuk email massal
+     * yang dibuat kelak (D-05). Tidak kedaluwarsa, karena tautan di email lama tetap harus berfungsi.
+     */
+    public function unsubscribeUrl(): string
+    {
+        return URL::signedRoute('unsubscribe.show', ['member' => $this->getKey()]);
     }
 
     /**

@@ -11,8 +11,8 @@ use Illuminate\Support\Facades\Route;
 | sistem lama (routes/web.php dan routes/web_landing.php).
 |
 | Belum dialihkan karena halamannya dibuat di fase berikutnya, dan dialihkan bersama fasenya:
-| - akun member (Fase 4): profil, history, un-subscribe/{mail};
-| - booking (Fase 5): reservasi-checkout, detail-booking/{kode}, detail-booking-pay, invoice/booking/{kode}.
+| - booking (Fase 5): history, reservasi-checkout, detail-booking/{kode}, detail-booking-pay,
+|   invoice/booking/{kode}.
 |
 | Tidak dialihkan: events_api dan facilities_api (keluaran untuk aplikasi mobile lama, keputusan K-08).
 */
@@ -65,3 +65,11 @@ Route::permanentRedirect('facebook/callback', '/login');
 // halaman untuk meminta tautan baru.
 Route::permanentRedirect('reset/password/member', '/forgot-password');
 Route::get('reset/insert-new-form/{token}', fn () => redirect()->route('password.request', status: 301));
+
+// Profil member. Situs grup lama mengalihkan /profil ke profil di situs hotel; profil baru ada di semua host
+// dengan alamat /profile.
+Route::permanentRedirect('profil', '/profile');
+
+// Tautan berhenti berlangganan di email lama memuat alamat email, sehingga bisa dipakai untuk akun siapa pun.
+// Tautan itu kini membuka penjelasan cara berhenti berlangganan lewat profil, tanpa membawa alamat emailnya.
+Route::get('un-subscribe/{mail}', fn () => redirect()->route('unsubscribe.info', status: 301))->where('mail', '.*');

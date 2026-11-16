@@ -47,5 +47,8 @@ return [
         'country_id' => 'negara',
         'privacy' => 'persetujuan kebijakan privasi',
         'accepts_marketing' => 'pilihan email promosi',
+        'new_email' => 'email baru',
+        'email_password' => 'password saat ini',
+        'current_password' => 'password saat ini',
     ],
 ];

@@ -49,7 +49,7 @@ it('menampilkan kontak setiap hotel yang aktif', function (): void {
         ->assertOk()
         ->assertSee('Hotel Satu')
         ->assertSee('mailto:satu@example.test', false)
-        ->assertSee('tel:0281123456', false)
+        ->assertSee('tel:+62281123456', false)
         ->assertDontSee('Hotel Tutup');
 });
 

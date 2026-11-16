@@ -88,7 +88,8 @@ final class ImportHotelsAndStaff extends Importer
                 'reservation_email' => $this->fit($context, 'hotels', 'reservation_email', $row->email_reservasi, 150),
                 'phone' => $this->fit($context, 'hotels', 'phone', $row->telepon_hotel, 30),
                 'mobile_phone' => $this->fit($context, 'hotels', 'mobile_phone', $row->handphone_hotel, 30),
-                'whatsapp_number' => $this->fit($context, 'hotels', 'whatsapp_number', $row->wa_pentugas, 30),
+                // Nomor WhatsApp petugas; internal, tidak ditampilkan di situs.
+                'staff_whatsapp_number' => $this->fit($context, 'hotels', 'staff_whatsapp_number', $row->wa_pentugas, 30),
                 'maps_url' => $this->text($row->link_maps),
                 'social_links' => $social === [] ? null : json_encode($social),
                 'extrabed_default_price' => $defaults === null ? null : $this->int($defaults->price),

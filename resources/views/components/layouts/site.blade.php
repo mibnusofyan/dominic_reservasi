@@ -4,7 +4,12 @@
     $siteName = $siteHotel?->name ?? config('app.name');
     $logo = $siteHotel?->imageUrl('logo', 'thumb');
     $otherHotels = $siteHotels->reject(fn ($hotel) => $hotel->is($siteHotel));
-    $whatsapp = preg_replace('/\D+/', '', (string) $siteHotel?->whatsapp_number);
+    // Tombol WhatsApp memakai nomor ponsel hotel, seperti situs lama. Nomor WhatsApp petugas bersifat internal.
+    $whatsapp = \App\Support\PhoneNumber::whatsappUrl($siteHotel?->mobile_phone);
+    // Telepon kantor dan ponsel yang sama cukup ditulis sekali.
+    $phones = collect([$siteHotel?->phone, $siteHotel?->mobile_phone])
+        ->filter(fn ($phone) => \App\Support\PhoneNumber::international($phone) !== null)
+        ->unique(fn ($phone) => \App\Support\PhoneNumber::international($phone));
 
     // Urutan mengikuti situs lama: Beranda, Hotel, Kamar, Fasilitas, Paket, Promo, Event.
     $menu = [['label' => __('site.nav.home'), 'url' => route('home'), 'active' => request()->routeIs('home')]];
@@ -181,8 +186,8 @@
                 <div>
                     <h2 class="font-display text-sm font-bold tracking-wide text-heading uppercase">{{ __('site.footer.contact') }}</h2>
                     <ul class="mt-4 space-y-2">
-                        @foreach (array_filter([$siteHotel->phone, $siteHotel->mobile_phone]) as $phone)
-                            <li><a href="tel:{{ preg_replace('/[^\d+]/', '', $phone) }}" class="hover:text-brand-600">{{ $phone }}</a></li>
+                        @foreach ($phones as $phone)
+                            <li><a href="{{ \App\Support\PhoneNumber::telUri($phone) }}" class="hover:text-brand-600">{{ $phone }}</a></li>
                         @endforeach
                         @if ($siteHotel->email)
                             <li><a href="mailto:{{ $siteHotel->email }}" class="break-all hover:text-brand-600">{{ $siteHotel->email }}</a></li>
@@ -231,7 +236,7 @@
     </footer>
 
     @if ($whatsapp)
-        <a href="https://wa.me/{{ $whatsapp }}" rel="noopener noreferrer" target="_blank" aria-label="{{ __('site.whatsapp') }}"
+        <a href="{{ $whatsapp }}" rel="noopener noreferrer" target="_blank" aria-label="{{ __('site.whatsapp') }}"
            class="fixed right-5 bottom-5 z-40 flex size-14 items-center justify-center rounded-full bg-[#25d366] text-white shadow-lg transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-900">
             <svg class="size-7" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1-.2.2-.6.8-.8 1-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.3.1-.2 0-.3 0-.5l-.8-1.9c-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.5.1-.7.3-.2.3-.9.9-.9 2.200s1 2.500 1.100 2.700c.1.2 1.900 2.900 4.600 4 .6.300 1.100.400 1.500.500.600.200 1.200.200 1.700.100.500-.100 1.500-.600 1.700-1.200.200-.600.200-1.100.200-1.200-.100-.100-.300-.200-.500-.300Z"/></svg>
         </a>

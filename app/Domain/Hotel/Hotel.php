@@ -27,8 +27,8 @@ use Spatie\MediaLibrary\HasMedia;
  * @property string|null $address
  * @property string|null $email
  * @property string|null $phone
- * @property string|null $mobile_phone
- * @property string|null $whatsapp_number
+ * @property string|null $mobile_phone Juga nomor tombol WhatsApp situs, seperti di situs lama.
+ * @property string|null $staff_whatsapp_number Nomor WhatsApp petugas; internal, tidak ditampilkan di situs.
  * @property string|null $maps_url
  * @property array<string, array{url?: string, label?: string|null}>|null $social_links
  * @property bool $is_active

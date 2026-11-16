@@ -11,8 +11,8 @@ use Illuminate\Support\Facades\Route;
 | sistem lama (routes/web.php dan routes/web_landing.php).
 |
 | Belum dialihkan karena halamannya dibuat di fase berikutnya, dan dialihkan bersama fasenya:
-| - akun member (Fase 4): login-member, registrasi, profil, history, logout-member, password/member,
-|   insert-new-form/{token}, un-subscribe/{mail};
+| - akun member (Fase 4): registrasi, profil, history, password/member, insert-new-form/{token},
+|   un-subscribe/{mail};
 | - booking (Fase 5): reservasi-checkout, detail-booking/{kode}, detail-booking-pay, invoice/booking/{kode}.
 |
 | Tidak dialihkan: events_api dan facilities_api (keluaran untuk aplikasi mobile lama, keputusan K-08).
@@ -51,3 +51,8 @@ Route::middleware(RequireHotel::class)->group(function (): void {
 
 // Gambar lama berlaku di semua host, karena email lama memuat gambar dari situs grup maupun situs hotel.
 Route::get('assets/{path}', [LegacyRedirectController::class, 'image'])->where('path', '(?:images|thumbnail)/.+');
+
+// Masuk dan keluar member, di situs grup dan situs hotel. Keluar di situs baru memerlukan formulir (POST),
+// jadi alamat keluar lama hanya membawa ke beranda.
+Route::permanentRedirect('login-member', '/login');
+Route::permanentRedirect('logout-member', '/');

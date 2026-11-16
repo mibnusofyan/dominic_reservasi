@@ -7,6 +7,7 @@ use App\Http\Controllers\FacilityController;
 use App\Http\Controllers\GalleryController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LocaleController;
+use App\Http\Controllers\Member\LoginController;
 use App\Http\Controllers\OfferController;
 use App\Http\Controllers\PrivacyPolicyController;
 use App\Http\Controllers\RobotsController;
@@ -21,6 +22,14 @@ Route::get('lang/{locale}', LocaleController::class)->name('locale.switch');
 Route::get('privacy-policy', PrivacyPolicyController::class)->name('privacy');
 Route::get('robots.txt', RobotsController::class)->name('robots');
 Route::get('sitemap.xml', SitemapController::class)->name('sitemap');
+
+// Akun member, di semua host: situs grup dan semua situs hotel.
+Route::middleware('guest:member')->group(function (): void {
+    Route::get('login', [LoginController::class, 'create'])->name('login');
+    Route::post('login', [LoginController::class, 'store'])->name('login.store');
+});
+
+Route::post('logout', [LoginController::class, 'destroy'])->middleware('auth:member')->name('logout');
 
 // Halaman situs hotel. Di host situs grup, semuanya dijawab 404.
 Route::middleware(RequireHotel::class)->group(function (): void {

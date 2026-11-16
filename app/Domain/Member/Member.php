@@ -16,6 +16,8 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 /**
  * @property int $id
  * @property string|null $email
+ * @property string|null $password
+ * @property string|null $legacy_password MD5 dari sistem lama; dikosongkan begitu member pertama kali masuk.
  * @property string|null $first_name
  * @property string|null $last_name
  */
@@ -53,6 +55,16 @@ class Member extends Authenticatable
         return Attribute::make(
             set: static fn (?string $value): ?string => $value === null ? null : strtolower(trim($value)),
         );
+    }
+
+    /**
+     * Nama yang ditampilkan di situs: nama lengkap, atau email bila nama kosong.
+     */
+    public function displayName(): string
+    {
+        $name = trim(($this->first_name ?? '').' '.($this->last_name ?? ''));
+
+        return $name !== '' ? $name : (string) $this->email;
     }
 
     /**

@@ -10,6 +10,8 @@ use App\Domain\Catalog\Package;
 use App\Domain\Catalog\Promo;
 use App\Domain\Hotel\CurrentHotel;
 use App\Domain\Hotel\Hotel;
+use App\Support\PlainText;
+use App\Support\StructuredData;
 use Illuminate\View\View;
 
 /**
@@ -40,6 +42,9 @@ final class SiteLayoutComposer
                 ->orderBy('id')
                 ->get(),
             'siteLocales' => (array) config('site.locales'),
+            'siteIndexable' => (bool) config('site.indexable'),
+            'siteDescription' => $this->description($hotel),
+            'siteImage' => $this->image($hotel),
             // Menu fasilitas: kategori galeri utama yang punya foto, sendiri atau lewat subkategorinya.
             'siteGalleryCategories' => $hotel === null ? collect() : GalleryCategory::query()
                 ->where('hotel_id', $hotel->id)
@@ -53,5 +58,37 @@ final class SiteLayoutComposer
             'siteHasPromos' => $hotel !== null && Promo::query()->where('hotel_id', $hotel->id)->exists(),
             'siteHasEvents' => $hotel !== null && Event::query()->where('hotel_id', $hotel->id)->exists(),
         ];
+    }
+
+    /**
+     * Deskripsi bawaan untuk halaman yang tidak menyediakan deskripsinya sendiri.
+     */
+    private function description(?Hotel $hotel): string
+    {
+        if ($hotel === null) {
+            return __('site.meta.group');
+        }
+
+        $hotel->loadMissing('content');
+
+        return PlainText::excerpt($hotel->content?->translated('overview_description'), 155)
+            ?: PlainText::excerpt($hotel->description, 155)
+            ?: __('site.meta.hotel', ['hotel' => $hotel->name]);
+    }
+
+    /**
+     * Gambar bawaan untuk pratinjau tautan: foto slider pertama, atau logo hotel.
+     */
+    private function image(?Hotel $hotel): ?string
+    {
+        if ($hotel === null) {
+            return null;
+        }
+
+        $hotel->loadMissing('sliders.media');
+
+        $slide = $hotel->sliders->map(fn ($slider) => $slider->imageUrl('image'))->filter()->first();
+
+        return StructuredData::absolute($slide ?? $hotel->imageUrl('logo'));
     }
 }

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Middleware\PreventIndexing;
 use App\Http\Middleware\ResolveHotel;
 use App\Http\Middleware\SetLocale;
 use Illuminate\Foundation\Application;
@@ -20,11 +21,14 @@ return Application::configure(basePath: dirname(__DIR__))
                 ->prefix('admin')
                 ->name('admin.')
                 ->group(__DIR__.'/../routes/admin.php');
+
+            // Alamat situs lama, dialihkan permanen ke situs baru.
+            Route::middleware('web')->group(__DIR__.'/../routes/legacy.php');
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {
         // Setiap request web ditentukan dulu hotelnya dari nama host.
-        $middleware->web(prepend: [ResolveHotel::class], append: [SetLocale::class]);
+        $middleware->web(prepend: [ResolveHotel::class], append: [SetLocale::class, PreventIndexing::class]);
 
         $isAdmin = static fn (Request $request): bool => $request->is('admin', 'admin/*');
 

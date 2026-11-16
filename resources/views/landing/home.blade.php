@@ -1,4 +1,6 @@
 <x-layouts.site>
+    <x-site.json-ld :data="\App\Support\StructuredData::organization(config('app.name'), $siteHotels)" />
+
     <section class="mx-auto max-w-6xl px-4 py-16">
         <h1 class="section-title text-center">{{ __('site.home.our_hotels') }}</h1>
 

@@ -16,3 +16,7 @@
         @endforeach
     </ol>
 </nav>
+
+@if ($items !== [])
+    <x-site.json-ld :data="\App\Support\StructuredData::breadcrumbs($items)" />
+@endif

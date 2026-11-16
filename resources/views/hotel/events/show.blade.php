@@ -5,7 +5,8 @@
     $image = $event->imageSet('image')[0] ?? null;
 @endphp
 
-<x-layouts.site :title="$event->title" :description="PlainText::excerpt($event->content, 155) ?: null">
+<x-layouts.site :title="$event->title" :description="PlainText::excerpt($event->content, 155) ?: null"
+                :image="\App\Support\StructuredData::absolute($image['large'] ?? null)">
     <x-site.page-header :title="$event->title" :breadcrumbs="[__('site.events.title') => route('events.index'), $event->title => null]">
         <x-site.event-date :event="$event" class="mt-2" />
     </x-site.page-header>

@@ -23,6 +23,14 @@ use Spatie\MediaLibrary\HasMedia;
  * @property int $id
  * @property string $code
  * @property string $name
+ * @property string|null $description
+ * @property string|null $address
+ * @property string|null $email
+ * @property string|null $phone
+ * @property string|null $mobile_phone
+ * @property string|null $whatsapp_number
+ * @property string|null $maps_url
+ * @property array<string, array{url?: string, label?: string|null}>|null $social_links
  * @property bool $is_active
  */
 class Hotel extends Model implements HasMedia

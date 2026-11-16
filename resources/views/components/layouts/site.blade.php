@@ -1,4 +1,4 @@
-@props(['title' => null, 'description' => null])
+@props(['title' => null, 'description' => null, 'image' => null])
 
 @php
     $siteName = $siteHotel?->name ?? config('app.name');
@@ -46,9 +46,29 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ $title ? $title.' — '.$siteName : $siteName }}</title>
-    @if ($description)
-        <meta name="description" content="{{ $description }}">
+    @php
+        $metaDescription = $description ?: $siteDescription;
+        $metaImage = $image ?: $siteImage;
+        $canonical = \App\Support\Seo::canonicalUrl();
+    @endphp
+    <meta name="description" content="{{ $metaDescription }}">
+    <link rel="canonical" href="{{ $canonical }}">
+    @unless ($siteIndexable)
+        <meta name="robots" content="noindex, nofollow">
+    @endunless
+
+    {{-- Pratinjau saat tautan dibagikan di media sosial dan aplikasi pesan. --}}
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="{{ $siteName }}">
+    <meta property="og:title" content="{{ $title ?? $siteName }}">
+    <meta property="og:description" content="{{ $metaDescription }}">
+    <meta property="og:url" content="{{ $canonical }}">
+    <meta property="og:locale" content="{{ app()->getLocale() === 'en' ? 'en_US' : 'id_ID' }}">
+    @if ($metaImage)
+        <meta property="og:image" content="{{ $metaImage }}">
     @endif
+    <meta name="twitter:card" content="{{ $metaImage ? 'summary_large_image' : 'summary' }}">
+    @stack('head')
     @fonts
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>

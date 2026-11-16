@@ -1,4 +1,4 @@
-<x-layouts.site :title="__('site.rooms.title')">
+<x-layouts.site :title="__('site.rooms.title')" :description="__('site.rooms.meta_list', ['hotel' => $hotel->name])">
     <x-site.page-header :title="__('site.rooms.title')" :breadcrumbs="[__('site.rooms.title') => null]">
         <x-site.search-form :check-in="$checkIn" class="mt-6 shadow-none" />
     </x-site.page-header>

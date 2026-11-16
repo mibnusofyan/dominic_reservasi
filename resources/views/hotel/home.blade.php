@@ -10,9 +10,13 @@
 
     $slides = $sliders->filter(fn ($slider) => $slider->imageUrl('image') !== null)->values();
     $overviewImages = $content?->imageUrls('overview', 'thumb') ?? [];
+    $metaDescription = PlainText::excerpt($content?->translated('overview_description'), 155) ?: null;
+    $heroImage = \App\Support\StructuredData::absolute($slides->first()?->imageUrl('image'));
 @endphp
 
-<x-layouts.site :description="PlainText::excerpt($content?->translated('overview_description'), 155) ?: null">
+<x-layouts.site :description="$metaDescription">
+    <x-site.json-ld :data="\App\Support\StructuredData::hotel($hotel, $metaDescription, $heroImage)" />
+
     {{-- Slider beranda dengan formulir cari di bawahnya --}}
     <section class="relative bg-stone-900" aria-roledescription="carousel" aria-label="{{ __('site.home.slider') }}" data-slider>
         <div class="relative h-[55vh] min-h-80 overflow-hidden sm:h-[70vh]">

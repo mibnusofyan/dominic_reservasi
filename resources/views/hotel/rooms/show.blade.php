@@ -67,27 +67,26 @@
 
         <aside class="lg:col-span-1">
             <div class="rounded-sm border border-stone-200 bg-white p-6 shadow-sm lg:sticky lg:top-24">
-                @if ($discounted)
-                    <p class="text-sm text-stone-500">
-                        <span class="sr-only">{{ __('site.rooms.normal_price') }}</span>
-                        <s>{{ Money::rupiah($room->base_price) }}</s>
-                    </p>
+                @if ($availability === null)
+                    @if ($discounted)
+                        <p class="text-sm text-stone-500">
+                            <span class="sr-only">{{ __('site.rooms.normal_price') }}</span>
+                            <s>{{ Money::rupiah($room->base_price) }}</s>
+                        </p>
+                    @endif
+                    <p class="font-display text-3xl font-bold text-stone-800">{{ Money::rupiah($room->nightly_price) }}</p>
+                    <p class="text-sm text-stone-500">{{ __('site.rooms.per_night') }}</p>
+
+                    <p class="mt-4 text-sm text-stone-600">{{ __('site.rooms.price_for_night', ['date' => $checkIn->translatedFormat('j F Y')]) }}</p>
+                @else
+                    <x-site.stay-price :result="$availability" />
                 @endif
-                <p class="font-display text-3xl font-bold text-stone-800">{{ Money::rupiah($room->nightly_price) }}</p>
-                <p class="text-sm text-stone-500">{{ __('site.rooms.per_night') }}</p>
 
-                <p class="mt-4 text-sm text-stone-600">{{ __('site.rooms.price_for_night', ['date' => $checkIn->translatedFormat('j F Y')]) }}</p>
+                <h2 class="sr-only">{{ __('site.search.check') }}</h2>
+                <x-site.search-form :action="route('rooms.show', $room->urlKey())" :stay="$stay" :check-in="$checkIn"
+                                    :stacked="true" prefix="room" :submit="__('site.search.check')" class="mt-6 border-t border-stone-200 pt-5" />
 
-                <form method="GET" action="{{ route('rooms.show', $room->urlKey()) }}" class="mt-4 space-y-3">
-                    <div>
-                        <label for="room-check-in" class="block text-sm font-bold text-stone-700">{{ __('site.rooms.change_date') }}</label>
-                        <input id="room-check-in" name="check_in" type="date" value="{{ $checkIn->toDateString() }}" min="{{ today()->toDateString() }}" required
-                               class="mt-1 w-full rounded-sm border border-stone-300 bg-stone-50 px-3 py-2 text-sm">
-                    </div>
-                    <button type="submit" class="btn-brand w-full">{{ __('site.rooms.show_price') }}</button>
-                </form>
-
-                <p class="mt-4 text-xs leading-relaxed text-stone-500">{{ __('site.rooms.availability_note') }}</p>
+                <p class="mt-4 text-xs leading-relaxed text-stone-500">{{ __($availability === null ? 'site.rooms.availability_note' : 'site.search.recheck') }}</p>
             </div>
         </aside>
     </div>
@@ -96,7 +95,7 @@
         <x-site.section :title="__('site.rooms.other_rooms')" tone="grey">
             <ul class="grid gap-6 md:grid-cols-3">
                 @foreach ($otherRooms as $other)
-                    <li><x-site.room-card :room="$other" :check-in="$checkIn" /></li>
+                    <li><x-site.room-card :room="$other" :check-in="$checkIn" :stay="$stay" /></li>
                 @endforeach
             </ul>
         </x-site.section>

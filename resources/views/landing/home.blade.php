@@ -1,8 +1,17 @@
 <x-layouts.site>
     <x-site.json-ld :data="\App\Support\StructuredData::organization(config('app.name'), $siteHotels)" />
 
+    {{-- Pencarian kamar di semua hotel (matriks fitur C-02). --}}
+    <section class="border-b border-stone-200 bg-stone-100">
+        <div class="mx-auto max-w-6xl px-4 py-12">
+            <h1 class="section-title text-center">{{ __('site.search.all_hotels') }}</h1>
+            <p class="mx-auto mt-3 max-w-2xl text-center text-sm text-stone-600">{{ __('site.search.all_hotels_intro') }}</p>
+            <x-site.search-form :action="route('search')" class="mt-8" />
+        </div>
+    </section>
+
     <section class="mx-auto max-w-6xl px-4 py-16">
-        <h1 class="section-title text-center">{{ __('site.home.our_hotels') }}</h1>
+        <h2 class="section-title text-center">{{ __('site.home.our_hotels') }}</h2>
 
         <ul class="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             @foreach ($siteHotels as $hotel)

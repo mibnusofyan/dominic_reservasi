@@ -1,15 +1,19 @@
-@props(['room', 'heading' => 'h3', 'checkIn' => null])
+@props(['room', 'heading' => 'h3', 'checkIn' => null, 'stay' => null])
 
 @php
     use App\Support\CheckInDate;
     use App\Support\Money;
+    use App\Support\StaySearch;
 
     $image = $room->imageUrl('images', 'thumb');
     $discounted = $room->nightly_price < $room->base_price;
-    $url = route('rooms.show', array_filter([
-        'room' => $room->urlKey(),
-        'check_in' => $checkIn ? CheckInDate::queryValue($checkIn) : null,
-    ]));
+    // Pencarian yang sedang dibuka ikut dibawa ke detail kamar.
+    $url = $stay !== null
+        ? route('rooms.show', ['room' => $room->urlKey()] + StaySearch::query($stay))
+        : route('rooms.show', array_filter([
+            'room' => $room->urlKey(),
+            'check_in' => $checkIn ? CheckInDate::queryValue($checkIn) : null,
+        ]));
 @endphp
 
 {{-- Seluruh kartu bisa diklik lewat satu tautan di judul (pola "stretched link"). --}}

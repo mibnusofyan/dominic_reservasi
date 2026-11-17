@@ -19,6 +19,7 @@ use App\Http\Controllers\OfferController;
 use App\Http\Controllers\PrivacyPolicyController;
 use App\Http\Controllers\RobotsController;
 use App\Http\Controllers\RoomController;
+use App\Http\Controllers\SearchController;
 use App\Http\Controllers\SitemapController;
 use App\Http\Middleware\RequireHotel;
 use App\Support\UrlKey;
@@ -29,6 +30,9 @@ Route::get('lang/{locale}', LocaleController::class)->name('locale.switch');
 Route::get('privacy-policy', PrivacyPolicyController::class)->name('privacy');
 Route::get('robots.txt', RobotsController::class)->name('robots');
 Route::get('sitemap.xml', SitemapController::class)->name('sitemap');
+
+// Pencarian kamar di semua hotel, di semua host.
+Route::get('search', SearchController::class)->name('search');
 
 // Akun member, di semua host: situs grup dan semua situs hotel.
 Route::middleware('guest:member')->group(function (): void {

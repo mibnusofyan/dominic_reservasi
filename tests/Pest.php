@@ -19,6 +19,9 @@ pest()->extend(TestCase::class)
     ->use(RefreshDatabase::class)
     ->in('Feature');
 
+// Uji konkurensi memakai proses sungguhan, jadi datanya harus di-commit: tanpa RefreshDatabase.
+pest()->extend(TestCase::class)->in('Concurrency');
+
 /**
  * Membuat kamar untuk sebuah hotel; atribut tambahan menimpa bawaannya.
  *

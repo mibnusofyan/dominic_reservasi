@@ -1,48 +1,53 @@
-@props(['checkIn' => null])
+@props(['action' => null, 'stay' => null, 'checkIn' => null, 'stacked' => false, 'prefix' => 'search', 'submit' => null])
 
 @php
+    use App\Domain\Inventory\SearchOrder;
+    use App\Support\StaySearch;
+
     $today = today()->toDateString();
-    $selected = $checkIn?->toDateString() ?? $today;
+    $selected = ($stay?->checkIn ?? $checkIn)?->toDateString() ?? $today;
+    $values = [
+        'nights' => $stay?->nights ?? 1,
+        'guests' => $stay?->guests ?? StaySearch::DEFAULT_GUESTS,
+        'rooms' => $stay?->rooms ?? 1,
+    ];
+    $limits = [
+        'nights' => (int) config('booking.max_nights'),
+        'guests' => (int) config('booking.max_guests'),
+        'rooms' => (int) config('booking.max_rooms'),
+    ];
+    // Urutan hasil yang sedang dipilih ikut dibawa saat pencarian diubah.
+    $order = SearchOrder::fromQuery(request()->query('sort'));
+    $field = 'mt-1 w-full rounded-sm border border-stone-300 bg-stone-50 px-3 py-2 text-sm';
 @endphp
 
 {{--
-    Formulir cari kamar. Saat ini mengantar ke daftar kamar dengan harga tanggal yang dipilih;
-    pemeriksaan ketersediaan dan pemesanan ditambahkan bersama alur reservasi.
+    Formulir cari kamar: ke daftar kamar situs hotel (bawaan), ke pencarian semua hotel, atau ke detail kamar.
+    Hasilnya menampilkan ketersediaan dan harga untuk seluruh masa menginap.
 --}}
-<form method="GET" action="{{ route('rooms.index') }}"
-      {{ $attributes->class(['grid gap-4 rounded-sm bg-white p-5 shadow-lg sm:grid-cols-2 lg:grid-cols-5 lg:items-end']) }}>
+<form method="GET" action="{{ $action ?? route('rooms.index') }}"
+      {{ $attributes->class($stacked ? ['space-y-3'] : ['grid gap-4 rounded-sm bg-white p-5 shadow-lg sm:grid-cols-2 lg:grid-cols-5 lg:items-end']) }}>
     <div>
-        <label for="search-check-in" class="block text-sm font-bold text-stone-700">{{ __('site.search.check_in') }}</label>
-        <input id="search-check-in" name="check_in" type="date" value="{{ $selected }}" min="{{ $today }}" required
-               class="mt-1 w-full rounded-sm border border-stone-300 bg-stone-50 px-3 py-2 text-sm">
+        <label for="{{ $prefix }}-check-in" class="block text-sm font-bold text-stone-700">{{ __('site.search.check_in') }}</label>
+        <input id="{{ $prefix }}-check-in" name="check_in" type="date" value="{{ $selected }}" min="{{ $today }}" required class="{{ $field }}">
     </div>
 
-    <div>
-        <label for="search-nights" class="block text-sm font-bold text-stone-700">{{ __('site.search.nights') }}</label>
-        <select id="search-nights" name="nights" class="mt-1 w-full rounded-sm border border-stone-300 bg-stone-50 px-3 py-2 text-sm">
-            @foreach (range(1, config('booking.max_nights')) as $nights)
-                <option value="{{ $nights }}" @selected((int) request('nights', 1) === $nights)>{{ $nights }}</option>
-            @endforeach
-        </select>
-    </div>
+    @foreach (['nights', 'guests', 'rooms'] as $name)
+        <div>
+            <label for="{{ $prefix }}-{{ $name }}" class="block text-sm font-bold text-stone-700">{{ __('site.search.'.$name) }}</label>
+            <select id="{{ $prefix }}-{{ $name }}" name="{{ $name }}" class="{{ $field }}">
+                @foreach (range(1, $limits[$name]) as $number)
+                    <option value="{{ $number }}" @selected($values[$name] === $number)>{{ $number }}</option>
+                @endforeach
+            </select>
+        </div>
+    @endforeach
 
-    <div>
-        <label for="search-guests" class="block text-sm font-bold text-stone-700">{{ __('site.search.guests') }}</label>
-        <select id="search-guests" name="guests" class="mt-1 w-full rounded-sm border border-stone-300 bg-stone-50 px-3 py-2 text-sm">
-            @foreach (range(1, config('booking.max_guests')) as $guests)
-                <option value="{{ $guests }}" @selected((int) request('guests', 2) === $guests)>{{ $guests }}</option>
-            @endforeach
-        </select>
-    </div>
+    @if ($order !== SearchOrder::Recommended)
+        <input type="hidden" name="sort" value="{{ $order->value }}">
+    @endif
 
-    <div>
-        <label for="search-rooms" class="block text-sm font-bold text-stone-700">{{ __('site.search.rooms') }}</label>
-        <select id="search-rooms" name="rooms" class="mt-1 w-full rounded-sm border border-stone-300 bg-stone-50 px-3 py-2 text-sm">
-            @foreach (range(1, config('booking.max_rooms')) as $rooms)
-                <option value="{{ $rooms }}" @selected((int) request('rooms', 1) === $rooms)>{{ $rooms }}</option>
-            @endforeach
-        </select>
-    </div>
-
-    <button type="submit" class="btn-brand h-10 sm:col-span-2 lg:col-span-1">{{ __('site.search.submit') }}</button>
+    <button type="submit" @class(['btn-brand', 'w-full' => $stacked, 'h-10 sm:col-span-2 lg:col-span-1' => ! $stacked])>
+        {{ $submit ?? __('site.search.submit') }}
+    </button>
 </form>

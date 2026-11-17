@@ -33,6 +33,25 @@ final class RoomListing
     }
 
     /**
+     * Kamar aktif untuk pencarian ketersediaan: milik satu hotel, atau milik semua hotel aktif bila hotel tidak
+     * disebut. Urut menurut hotel, lalu urutan kamar. Harga dan sisa kamar dihitung oleh AvailabilitySearch.
+     *
+     * @return Collection<int, Room>
+     */
+    public function searchable(?Hotel $hotel = null): Collection
+    {
+        $query = Room::query()->where('is_active', true)->with(['media', 'roomType', 'hotel.domains']);
+
+        if ($hotel !== null) {
+            $query->where('hotel_id', $hotel->id);
+        } else {
+            $query->whereHas('hotel', fn (Builder $hotels) => $hotels->where('is_active', true));
+        }
+
+        return $query->orderBy('hotel_id')->orderBy('sort_order')->orderBy('id')->get();
+    }
+
+    /**
      * Satu kamar aktif milik hotel itu, atau null bila tidak ada, milik hotel lain, nonaktif, atau dihapus.
      */
     public function find(Hotel $hotel, int $roomId, CarbonInterface $night): ?Room

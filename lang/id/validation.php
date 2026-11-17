@@ -9,11 +9,18 @@ declare(strict_types=1);
 
 return [
     'accepted' => ':Attribute harus disetujui.',
+    'after_or_equal' => ':Attribute paling awal :date.',
+    'between' => [
+        'numeric' => ':Attribute harus antara :min dan :max.',
+        'string' => ':Attribute harus antara :min dan :max karakter.',
+    ],
     'boolean' => ':Attribute harus berupa ya atau tidak.',
     'confirmed' => 'Konfirmasi :attribute tidak cocok.',
     'current_password' => 'Password salah.',
+    'date_format' => ':Attribute harus berformat :format.',
     'different' => ':Attribute harus berbeda dari :other.',
     'email' => ':Attribute harus berupa alamat email yang benar.',
+    'enum' => ':Attribute yang dipilih tidak tersedia.',
     'exists' => ':Attribute yang dipilih tidak tersedia.',
     'in' => ':Attribute yang dipilih tidak tersedia.',
     'integer' => ':Attribute harus berupa bilangan bulat.',
@@ -50,5 +57,13 @@ return [
         'new_email' => 'email baru',
         'email_password' => 'password saat ini',
         'current_password' => 'password saat ini',
+        'guest_name' => 'nama tamu',
+        'special_request' => 'permintaan khusus',
+        'pickup_point' => 'penjemputan',
+        'check_in' => 'tanggal check-in',
+        'nights' => 'jumlah malam',
+        'guests' => 'jumlah tamu',
+        'rooms' => 'jumlah kamar',
+        'extrabeds' => 'jumlah extrabed',
     ],
 ];

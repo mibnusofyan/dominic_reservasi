@@ -12,4 +12,10 @@ return [
     'max_rooms' => 5,
     'max_guests' => 10,
 
+    // Extrabed per booking, sama dengan batas yang dikonfirmasi hotel untuk aplikasi mobile.
+    'max_extrabeds' => 5,
+
+    // Panjang catatan permintaan khusus (matriks fitur C-10).
+    'max_special_request' => 500,
+
 ];

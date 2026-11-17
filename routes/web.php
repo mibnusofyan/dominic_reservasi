@@ -2,8 +2,11 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\BookingController;
+use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\EventController;
 use App\Http\Controllers\FacilityController;
+use App\Http\Controllers\FakePaymentController;
 use App\Http\Controllers\GalleryController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LocaleController;
@@ -105,4 +108,15 @@ Route::middleware(RequireHotel::class)->group(function (): void {
 
     Route::get('events', [EventController::class, 'index'])->name('events.index');
     Route::get('events/{event}', [EventController::class, 'show'])->where('event', UrlKey::PATTERN)->name('events.show');
+
+    // Checkout dan status booking: hanya untuk member yang sedang masuk, dan hanya booking miliknya (C-04, C-13).
+    Route::middleware('auth:member')->group(function (): void {
+        Route::get('checkout', [CheckoutController::class, 'create'])->name('checkout.create');
+        Route::post('checkout', [CheckoutController::class, 'store'])->middleware('throttle:6,1')->name('checkout.store');
+        Route::get('bookings/{code}', [BookingController::class, 'show'])->name('bookings.show');
+
+        // Halaman bayar tiruan; hanya ada bila config/payment.php memakai pembayaran tiruan, dan tidak di produksi.
+        Route::get('payments/fake/{invoice}', [FakePaymentController::class, 'show'])->name('payments.fake.show');
+        Route::post('payments/fake/{invoice}', [FakePaymentController::class, 'store'])->name('payments.fake.store');
+    });
 });

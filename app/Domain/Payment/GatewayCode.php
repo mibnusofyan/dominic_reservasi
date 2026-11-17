@@ -10,4 +10,7 @@ namespace App\Domain\Payment;
 enum GatewayCode: string
 {
     case Doku = 'doku';
+
+    /** Pembayaran tiruan untuk lokal dan tes (config/payment.php); tidak pernah dipakai di produksi. */
+    case Fake = 'fake';
 }

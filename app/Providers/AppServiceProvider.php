@@ -7,6 +7,9 @@ namespace App\Providers;
 use App\Domain\Hotel\CurrentHotel;
 use App\Domain\Member\Member;
 use App\Domain\Member\MemberUserProvider;
+use App\Domain\Payment\FakePaymentGateway;
+use App\Domain\Payment\PaymentGateway;
+use App\Domain\Payment\UnconfiguredGateway;
 use App\Domain\Staff\Staff;
 use App\View\Composers\SiteLayoutComposer;
 use Illuminate\Contracts\Foundation\Application;
@@ -15,6 +18,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
+use LogicException;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -22,6 +26,20 @@ class AppServiceProvider extends ServiceProvider
     {
         // Satu objek per request, supaya hotel dari request sebelumnya tidak terbawa (antrean, Octane).
         $this->app->scoped(CurrentHotel::class);
+
+        // Penyedia pembayaran menurut config/payment.php. Pembayaran tiruan ditolak di produksi; sampai sambungan
+        // Doku dipasang, nilai lain membuat checkout menolak dengan pesan pembayaran belum tersedia.
+        $this->app->bind(PaymentGateway::class, static function (Application $app): PaymentGateway {
+            if (config('payment.gateway') !== 'fake') {
+                return new UnconfiguredGateway;
+            }
+
+            if ($app->isProduction()) {
+                throw new LogicException('Pembayaran tiruan tidak boleh dipakai di produksi.');
+            }
+
+            return new FakePaymentGateway;
+        });
     }
 
     public function boot(): void

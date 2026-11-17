@@ -2,8 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Domain\Booking\Booking;
-use App\Domain\Booking\BookingSource;
 use App\Domain\Booking\BookingStatus;
 use App\Domain\Catalog\Room;
 use App\Domain\Hotel\Hotel;
@@ -13,54 +11,12 @@ use App\Domain\Inventory\RoomAvailability;
 use App\Domain\Inventory\RoomRate;
 use App\Domain\Inventory\SearchOrder;
 use App\Domain\Inventory\Stay;
-use App\Domain\Member\Member;
 use Carbon\CarbonImmutable;
 
 beforeEach(function (): void {
     $this->hotel = Hotel::factory()->create();
     $this->checkIn = CarbonImmutable::today()->addDays(10);
 });
-
-/**
- * Harga malam berurutan mulai tanggal check-in.
- *
- * @param  list<int>  $prices
- */
-function ratesFrom(Room $room, CarbonImmutable $checkIn, array $prices, int $allotment = 5): void
-{
-    foreach ($prices as $offset => $price) {
-        RoomRate::query()->create(['room_id' => $room->id, 'date' => $checkIn->addDays($offset)->toDateString(), 'price' => $price, 'allotment' => $allotment]);
-    }
-}
-
-/**
- * Booking satu kamar untuk tanggal-tanggal tertentu.
- *
- * @param  list<string>  $dates
- */
-function bookNights(Room $room, array $dates, int $quantity, BookingStatus $status): Booking
-{
-    $booking = Booking::query()->create([
-        'code' => 'UJI-'.fake()->unique()->numerify('######'),
-        'hotel_id' => $room->hotel_id,
-        'member_id' => Member::factory()->create()->id,
-        'source' => BookingSource::Web,
-        'status' => $status,
-        'check_in_date' => $dates[0],
-        'check_out_date' => CarbonImmutable::parse($dates[array_key_last($dates)])->addDay()->toDateString(),
-        'guest_count' => 2,
-        'guest_name' => 'Tamu Uji',
-        'room_subtotal' => 0,
-        'total' => 0,
-    ]);
-    $line = $booking->rooms()->create(['room_id' => $room->id, 'room_name' => $room->name, 'bed_type' => $room->bed_type->value, 'quantity' => $quantity, 'subtotal' => 0]);
-
-    foreach ($dates as $date) {
-        $booking->nights()->create(['booking_room_id' => $line->id, 'room_id' => $room->id, 'date' => $date, 'quantity' => $quantity, 'unit_price' => 0]);
-    }
-
-    return $booking;
-}
 
 function searchOne(Room $room, Stay $stay): RoomAvailability
 {

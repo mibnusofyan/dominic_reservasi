@@ -14,9 +14,33 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Carbon;
 
 /**
  * Pesanan kamar. Tidak pernah dihapus; hanya berganti status.
+ *
+ * @property int $id
+ * @property string $code
+ * @property int $hotel_id
+ * @property int $member_id
+ * @property BookingSource $source
+ * @property BookingStatus $status
+ * @property Carbon $check_in_date
+ * @property Carbon $check_out_date
+ * @property int $guest_count
+ * @property string $guest_name
+ * @property string|null $guest_email
+ * @property string|null $guest_phone
+ * @property int $room_subtotal
+ * @property int $extrabed_quantity
+ * @property int $extrabed_total
+ * @property int $discount_total
+ * @property int $total room_subtotal + extrabed_total − discount_total
+ * @property int $payment_fee biaya admin; tagihan = total + payment_fee
+ * @property PickupPoint|null $pickup_point
+ * @property string|null $special_request
+ * @property Carbon|null $expires_at
+ * @property Carbon|null $paid_at
  */
 class Booking extends Model
 {

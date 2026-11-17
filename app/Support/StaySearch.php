@@ -27,10 +27,22 @@ final class StaySearch
 
         return new Stay(
             CheckInDate::fromQuery($request->query('check_in')),
-            self::number($request->query('nights'), (int) config('booking.max_nights'), 1),
-            self::number($request->query('rooms'), (int) config('booking.max_rooms'), 1),
-            self::number($request->query('guests'), (int) config('booking.max_guests'), self::DEFAULT_GUESTS),
+            self::number($request->query('nights'), 1, (int) config('booking.max_nights'), 1),
+            self::number($request->query('rooms'), 1, (int) config('booking.max_rooms'), 1),
+            self::number($request->query('guests'), 1, (int) config('booking.max_guests'), self::DEFAULT_GUESTS),
         );
+    }
+
+    /**
+     * Angka dari parameter alamat: bawaan bila tidak sah, dibatasi ke rentangnya bila di luar batas.
+     */
+    public static function number(mixed $value, int $min, int $max, int $default): int
+    {
+        if (! is_string($value) || preg_match('/^\d{1,3}$/', $value) !== 1) {
+            return $default;
+        }
+
+        return max($min, min($max, (int) $value));
     }
 
     /**
@@ -46,14 +58,5 @@ final class StaySearch
             'guests' => $stay->guests,
             'rooms' => $stay->rooms,
         ];
-    }
-
-    private static function number(mixed $value, int $max, int $default): int
-    {
-        if (! is_string($value) || preg_match('/^\d{1,3}$/', $value) !== 1) {
-            return $default;
-        }
-
-        return max(1, min($max, (int) $value));
     }
 }

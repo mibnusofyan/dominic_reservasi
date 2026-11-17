@@ -29,7 +29,7 @@ final class AvailabilitySearch
      */
     public function forRooms(Collection $rooms, Stay $stay): Collection
     {
-        $ids = $rooms->map(fn (Room $room): int => $room->id)->all();
+        $ids = $rooms->map(fn (Room $room): int => $room->id)->values()->all();
         $from = $stay->checkIn->toDateString();
         $to = $stay->lastNight()->toDateString();
 
@@ -41,21 +41,65 @@ final class AvailabilitySearch
                 $rates[$rate->room_id][$rate->date->toDateString()] = ['price' => $rate->price, 'allotment' => $rate->allotment];
             }
 
-            $rows = DB::table('booking_nights')
-                ->join('bookings', 'bookings.id', '=', 'booking_nights.booking_id')
-                ->whereIn('bookings.status', array_map(fn (BookingStatus $status): string => $status->value, BookingStatus::holdingInventory()))
-                ->whereIn('booking_nights.room_id', $ids)
-                ->whereBetween('booking_nights.date', [$from, $to])
-                ->groupBy('booking_nights.room_id', 'booking_nights.date')
-                ->selectRaw('booking_nights.room_id, booking_nights.date, SUM(booking_nights.quantity) AS sold')
-                ->get();
-
-            foreach ($rows as $row) {
-                $sold[(int) $row->room_id][substr((string) $row->date, 0, 10)] = (int) $row->sold;
-            }
+            $sold = $this->sold($ids, $from, $to);
         }
 
         return $rooms->toBase()->map(fn (Room $room): RoomAvailability => $this->evaluate($room, $stay, $rates[$room->id] ?? [], $sold[$room->id] ?? []));
+    }
+
+    public function forRoom(Room $room, Stay $stay): RoomAvailability
+    {
+        return $this->forRooms(collect([$room]), $stay)->firstOrFail();
+    }
+
+    /**
+     * Menilai satu kamar di dalam transaksi booking: baris harga semua malam dikunci lebih dulu, urut tanggal, baru
+     * jumlah terjual dihitung. Transaksinya harus READ COMMITTED (App\Support\ReadCommitted), supaya booking yang
+     * di-commit transaksi lain selama menunggu kunci ikut terhitung.
+     */
+    public function lockForBooking(Room $room, Stay $stay): RoomAvailability
+    {
+        $from = $stay->checkIn->toDateString();
+        $to = $stay->lastNight()->toDateString();
+
+        $rates = [];
+        $rows = RoomRate::query()
+            ->where('room_id', $room->id)
+            ->whereBetween('date', [$from, $to])
+            ->orderBy('date')
+            ->lockForUpdate()
+            ->get(['id', 'date', 'price', 'allotment']);
+
+        foreach ($rows as $rate) {
+            $rates[$rate->date->toDateString()] = ['price' => $rate->price, 'allotment' => $rate->allotment];
+        }
+
+        return $this->evaluate($room, $stay, $rates, $this->sold([$room->id], $from, $to)[$room->id] ?? []);
+    }
+
+    /**
+     * Jumlah kamar terjual per kamar per malam, dari booking yang masih memegang stok.
+     *
+     * @param  array<int, int>  $ids  ID kamar
+     * @return array<int, array<string, int>>
+     */
+    private function sold(array $ids, string $from, string $to): array
+    {
+        $rows = DB::table('booking_nights')
+            ->join('bookings', 'bookings.id', '=', 'booking_nights.booking_id')
+            ->whereIn('bookings.status', array_map(fn (BookingStatus $status): string => $status->value, BookingStatus::holdingInventory()))
+            ->whereIn('booking_nights.room_id', $ids)
+            ->whereBetween('booking_nights.date', [$from, $to])
+            ->groupBy('booking_nights.room_id', 'booking_nights.date')
+            ->selectRaw('booking_nights.room_id, booking_nights.date, SUM(booking_nights.quantity) AS sold')
+            ->get();
+
+        $sold = [];
+        foreach ($rows as $row) {
+            $sold[(int) $row->room_id][substr((string) $row->date, 0, 10)] = (int) $row->sold;
+        }
+
+        return $sold;
     }
 
     /**

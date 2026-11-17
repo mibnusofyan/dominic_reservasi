@@ -3,6 +3,7 @@
 @php
     use App\Domain\Inventory\AvailabilityStatus;
     use App\Support\Money;
+    use App\Support\StaySearch;
     use Carbon\CarbonImmutable;
 
     $stay = $result->stay;
@@ -39,6 +40,11 @@
             <dd class="text-stone-800">{{ Money::rupiah($subtotal) }}</dd>
         </div>
     </dl>
+
+    {{-- Checkout meminta member masuk lebih dulu, lalu kembali ke halaman checkout ini. --}}
+    <a href="{{ route('checkout.create', ['room' => $room->id] + StaySearch::query($stay)) }}" class="btn-brand mt-5 block w-full text-center">
+        {{ __('site.checkout.book') }}
+    </a>
 @else
     <p role="status" class="rounded-sm border border-stone-200 bg-stone-50 px-4 py-3 text-sm leading-relaxed text-stone-700">
         @if ($result->status === AvailabilityStatus::TooSmall)

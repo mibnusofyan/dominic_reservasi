@@ -59,6 +59,7 @@ final class CheckoutRequest extends FormRequest
                 },
             ],
             'expected_amount' => ['required', 'integer', 'min:0'],
+            'promo_code' => ['nullable', 'string', 'max:30'],
         ];
     }
 

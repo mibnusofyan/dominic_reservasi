@@ -10,6 +10,7 @@ use App\Domain\Inventory\ExtrabedRate;
 use App\Domain\Member\Member;
 use App\Domain\Payment\PaymentStatus;
 use Carbon\CarbonImmutable;
+use Database\Seeders\LoyaltyTierSeeder;
 
 beforeEach(function (): void {
     config(['tenancy.landing_hosts' => ['dominicgroups.test']]);
@@ -245,4 +246,74 @@ it('menjawab 404 untuk checkout tanpa pencarian atau dengan kamar hotel lain', f
 
     $this->actingAs($this->member, 'member')->get($this->base.'/checkout?room='.$this->room->id)->assertNotFound();
     $this->actingAs($this->member, 'member')->get(str_replace('room='.$this->room->id, 'room='.$foreign->id, checkoutUrl($this)))->assertNotFound();
+});
+
+// Potongan
+
+it('memakai kode promo di checkout lalu menyimpannya di booking', function (): void {
+    promoCode(['code' => 'HEMAT50']);
+
+    $this->actingAs($this->member, 'member')->get(checkoutUrl($this, ['promo' => 'hemat50']))
+        ->assertOk()
+        ->assertSee('value="HEMAT50"', false)
+        ->assertSee('Kode HEMAT50 dipakai: potongan Rp50.000.')
+        ->assertSeeInOrder(['Kamar (1 kamar, 2 malam)', 'Rp650.000', 'Potongan kode HEMAT50', '−Rp50.000', 'Total bayar', 'Rp600.000'])
+        ->assertSee('name="promo_code" value="HEMAT50"', false)
+        ->assertSee('name="expected_amount" value="600000"', false)
+        ->assertSee('href="'.e(checkoutUrl($this, ['extrabeds' => 0])).'"', false);
+
+    $this->actingAs($this->member, 'member')->post($this->base.'/checkout', checkoutForm($this, ['promo_code' => 'HEMAT50', 'expected_amount' => 600_000]));
+    $booking = Booking::query()->sole();
+
+    expect($booking->discount_total)->toBe(50_000);
+    $this->actingAs($this->member, 'member')->get($this->base.'/bookings/'.$booking->code)
+        ->assertSeeInOrder(['Potongan kode HEMAT50', '−Rp50.000', 'Total bayar', 'Rp600.000']);
+});
+
+it('menjelaskan kode promo yang tidak bisa dipakai tanpa mengubah total', function (): void {
+    promoCode(['code' => 'MINIMAL', 'min_spend' => 1_000_000]);
+
+    $this->actingAs($this->member, 'member')->get(checkoutUrl($this, ['promo' => 'salah']))
+        ->assertSee('Kode promo tidak ditemukan.')
+        ->assertSee('aria-invalid="true"', false)
+        ->assertSee('name="expected_amount" value="650000"', false)
+        ->assertDontSee('name="promo_code"', false)
+        ->assertSee('Hapus kode');
+
+    $this->actingAs($this->member, 'member')->get(checkoutUrl($this, ['promo' => 'minimal']))
+        ->assertSee('Kode promo ini berlaku untuk pesanan minimal Rp1.000.000.');
+});
+
+it('memberi potongan tamu berulang otomatis, dan kode promo hanya dipakai bila lebih besar', function (): void {
+    $this->seed(LoyaltyTierSeeder::class);
+    pastPaidStays($this->member, $this->room, 3);
+    promoCode(['code' => 'HEMAT20', 'discount_value' => 20_000]);
+    promoCode(['code' => 'HEMAT50']);
+
+    $this->actingAs($this->member, 'member')->get(checkoutUrl($this))
+        ->assertSee('Anda mendapat potongan tamu berulang 5% karena sudah 3 kali menginap.')
+        ->assertSeeInOrder(['Potongan tamu berulang 5%', '−Rp32.500', 'Total bayar', 'Rp617.500']);
+
+    $this->actingAs($this->member, 'member')->get(checkoutUrl($this, ['promo' => 'HEMAT20']))
+        ->assertSee('Potongan tamu berulang Anda lebih besar, jadi kode ini tidak dipakai.')
+        ->assertDontSee('name="promo_code"', false)
+        ->assertSee('name="expected_amount" value="617500"', false);
+
+    $this->actingAs($this->member, 'member')->get(checkoutUrl($this, ['promo' => 'HEMAT50']))
+        ->assertSee('Kode HEMAT50 dipakai: potongan Rp50.000.')
+        ->assertSee('name="expected_amount" value="600000"', false);
+});
+
+it('memberi tahu bila kode promo habis saat dipesan', function (): void {
+    $promo = promoCode(['code' => 'HEMAT50', 'quota' => 1]);
+    usePromo(bookNights($this->room, [$this->checkIn->addDays(5)->toDateString()], 1, BookingStatus::Pending), $promo);
+
+    $this->actingAs($this->member, 'member')->post($this->base.'/checkout', checkoutForm($this, ['promo_code' => 'HEMAT50', 'expected_amount' => 600_000]))
+        ->assertRedirect(checkoutUrl($this, ['extrabeds' => 0, 'promo' => 'HEMAT50']))
+        ->assertSessionHas('checkout_error', 'Kode promo tidak lagi bisa dipakai. Lihat keterangannya di bagian kode promo, lalu pesan lagi.');
+
+    $this->actingAs($this->member, 'member')->get(checkoutUrl($this, ['extrabeds' => 0, 'promo' => 'HEMAT50']))
+        ->assertSee('Kuota kode promo ini sudah habis.');
+
+    expect(Booking::query()->where('member_id', $this->member->id)->count())->toBe(0);
 });

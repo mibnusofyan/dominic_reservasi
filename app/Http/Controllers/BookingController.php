@@ -27,7 +27,7 @@ final class BookingController extends Controller
             ->where('code', $code)
             ->where('hotel_id', $currentHotel->require()->id)
             ->where('member_id', $member->id)
-            ->with(['rooms', 'payments'])
+            ->with(['rooms', 'payments', 'discounts.promoCode'])
             ->first();
 
         abort_if($booking === null, 404);

@@ -13,12 +13,14 @@ class DatabaseSeeder extends Seeder
         $this->call([
             CountrySeeder::class,
             HotelSeeder::class,
+            LoyaltyTierSeeder::class,
         ]);
 
         if (app()->environment('local')) {
             $this->call([
                 DevStaffSeeder::class,
                 DevMemberSeeder::class,
+                DevPromoCodeSeeder::class,
             ]);
         }
     }

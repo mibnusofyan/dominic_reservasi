@@ -25,7 +25,9 @@ use App\Domain\Payment\PaymentGateway;
 use App\Domain\Payment\PaymentStatus;
 use App\Domain\Payment\PaymentUnavailable;
 use App\Domain\Payment\UnconfiguredGateway;
+use App\Domain\Promotion\BookingDiscountType;
 use Carbon\CarbonImmutable;
+use Database\Seeders\LoyaltyTierSeeder;
 
 beforeEach(function (): void {
     $this->freezeSecond();
@@ -67,7 +69,8 @@ function bookingRequest(object $test, array $overrides = []): BookingRequest
         specialRequest: $overrides['request'] ?? null,
         guestName: 'Siti Aminah',
         guestPhone: '0812 3456 7890',
-        expectedAmount: $overrides['expected'] ?? app(Quoter::class)->quote($test->room, $stay, $extrabeds)->amountDue(),
+        expectedAmount: $overrides['expected'] ?? app(Quoter::class)->quote($test->room, $stay, $extrabeds, $test->member, $overrides['promo'] ?? null)->amountDue(),
+        promoCode: $overrides['promo'] ?? null,
     );
 }
 
@@ -285,4 +288,55 @@ it('mengubah booking dan tagihan yang lewat batas bayar menjadi kedaluwarsa, seh
         ->and(unitsLeft($this))->toBe(1);
 
     $this->artisan('schedule:list')->expectsOutputToContain('bookings:expire');
+});
+
+// Potongan
+
+it('menyimpan potongan kode promo di booking, dan kuotanya kembali bila booking kedaluwarsa', function (): void {
+    $promo = promoCode(['quota' => 1]);
+    $stay = new Stay($this->checkIn, 2, 1, 2);
+
+    $payment = app(PlaceBooking::class)->place($this->member, bookingRequest($this, ['promo' => 'HEMAT50']));
+    $booking = Booking::query()->with('discounts')->sole();
+
+    expect($booking->discount_total)->toBe(50_000)
+        ->and($booking->total)->toBe(600_000)
+        ->and($payment->amount)->toBe(600_000)
+        ->and($booking->discounts)->toHaveCount(1)
+        ->and($booking->discounts->first()?->type)->toBe(BookingDiscountType::PromoCode)
+        ->and($booking->discounts->first()?->promo_code_id)->toBe($promo->id)
+        ->and($booking->discounts->first()?->label)->toBe('Kode HEMAT50')
+        ->and($booking->discounts->first()?->amount)->toBe(50_000);
+
+    $other = Member::factory()->create();
+    expect(app(Quoter::class)->quote($this->room, $stay, 0, $other, 'HEMAT50')->promo->problem)->toBe('quota_reached');
+
+    $this->travel(31)->minutes();
+    $this->artisan('bookings:expire')->assertSuccessful();
+    expect(app(Quoter::class)->quote($this->room, $stay, 0, $other, 'HEMAT50')->promo->isValid())->toBeTrue();
+});
+
+it('menolak booking bila kode promo habis setelah rincian ditampilkan', function (): void {
+    promoCode(['quota' => 1]);
+    $request = bookingRequest($this, ['promo' => 'HEMAT50', 'expected' => 600_000]);
+
+    // Member lain lebih dulu memakai kuota terakhir.
+    app(PlaceBooking::class)->place(Member::factory()->create(), bookingRequest($this, ['promo' => 'HEMAT50', 'expected' => 600_000]));
+
+    expect(fn () => app(PlaceBooking::class)->place($this->member, $request))
+        ->toThrow(fn (BookingUnavailable $exception) => expect($exception->reason)->toBe('promo:quota_reached'));
+    expect(Booking::query()->count())->toBe(1);
+});
+
+it('menyimpan potongan tamu berulang di booking', function (): void {
+    $this->seed(LoyaltyTierSeeder::class);
+    pastPaidStays($this->member, roomFor(Hotel::factory()->create()), 3);
+
+    app(PlaceBooking::class)->place($this->member, bookingRequest($this, ['expected' => 617_500]));
+    $booking = Booking::query()->where('member_id', $this->member->id)->where('status', BookingStatus::Pending)->with('discounts')->sole();
+
+    expect($booking->discount_total)->toBe(32_500)
+        ->and($booking->discounts->sole()->type)->toBe(BookingDiscountType::Loyalty)
+        ->and($booking->discounts->sole()->promo_code_id)->toBeNull()
+        ->and($booking->discounts->sole()->label)->toBe('Tamu berulang 5%');
 });

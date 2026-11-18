@@ -69,12 +69,19 @@
                         <dd class="font-bold text-stone-800">{{ Money::rupiah($booking->extrabed_total) }}</dd>
                     </div>
                 @endif
-                @if ($booking->discount_total > 0)
+                @forelse ($booking->discounts as $discount)
                     <div class="flex justify-between gap-4 py-2">
-                        <dt class="text-stone-500">{{ __('site.booking.discount') }}</dt>
-                        <dd class="font-bold text-stone-800">−{{ Money::rupiah($booking->discount_total) }}</dd>
+                        <dt class="text-stone-500">{{ __('site.booking.discount_types.'.$discount->type->value, ['code' => $discount->promoCode?->code]) }}</dt>
+                        <dd class="font-bold text-stone-800">−{{ Money::rupiah($discount->amount) }}</dd>
                     </div>
-                @endif
+                @empty
+                    @if ($booking->discount_total > 0)
+                        <div class="flex justify-between gap-4 py-2">
+                            <dt class="text-stone-500">{{ __('site.booking.discount') }}</dt>
+                            <dd class="font-bold text-stone-800">−{{ Money::rupiah($booking->discount_total) }}</dd>
+                        </div>
+                    @endif
+                @endforelse
                 @if ($booking->payment_fee > 0)
                     <div class="flex justify-between gap-4 py-2">
                         <dt class="text-stone-500">{{ __('site.booking.fee') }}</dt>

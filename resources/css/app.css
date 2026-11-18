@@ -48,6 +48,10 @@
         @apply inline-flex items-center justify-center rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900;
     }
 
+    .admin-btn-danger {
+        @apply inline-flex items-center justify-center rounded-md bg-red-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700;
+    }
+
     .admin-link {
         @apply font-medium text-slate-900 underline decoration-slate-300 underline-offset-2 hover:decoration-slate-900;
     }

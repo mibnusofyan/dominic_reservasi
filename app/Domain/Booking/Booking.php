@@ -43,6 +43,8 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $expires_at
  * @property Carbon|null $paid_at
  * @property Carbon|null $review_invited_at kapan undangan ulasan dikirim; undangan dikirim sekali per booking
+ * @property Carbon|null $cancelled_at kapan staf membatalkan booking ini; alasannya di jejak status
+ * @property int|null $cancelled_by staf yang membatalkan
  */
 class Booking extends Model
 {

@@ -12,10 +12,17 @@ use Illuminate\Support\Facades\DB;
  * Perubahan status booking karena pembayaran. Setiap perubahan bersyarat pada status lama, jadi aman bila dua proses
  * (misalnya notifikasi Doku dan penjadwal kedaluwarsa) berjalan bersamaan. Stok tidak pernah disentuh: booking yang
  * tidak lagi menunggu atau lunas otomatis berhenti dihitung sebagai terjual.
+ *
+ * Urutan kunci di semua perubahan status sama: tagihan dulu, baru booking (lihat juga CancelBooking), jadi dua perubahan
+ * yang bersamaan pada booking yang sama berjalan satu per satu, tanpa saling menunggu. Setiap perubahan dicatat di
+ * jejak status booking dengan pelaku sistem.
  */
 final class SettleBooking
 {
-    public function __construct(private readonly BookingNotifier $notifier) {}
+    public function __construct(
+        private readonly BookingNotifier $notifier,
+        private readonly BookingHistory $history,
+    ) {}
 
     /**
      * Tagihan lunas dengan nominal yang sama persis: tagihan dan booking yang masih menunggu menjadi lunas.
@@ -29,25 +36,40 @@ final class SettleBooking
      */
     public function paid(Payment $payment, int $paidAmount, ?string $method = null): bool
     {
-        $settled = DB::transaction(function () use ($payment, $paidAmount, $method): bool {
+        $booking = DB::transaction(function () use ($payment, $paidAmount, $method): ?Booking {
             $locked = Payment::query()->whereKey($payment->id)->lockForUpdate()->first();
 
             if ($locked === null || $locked->status !== PaymentStatus::Pending || $paidAmount !== $locked->amount) {
-                return false;
+                return null;
             }
 
             $now = now();
             $locked->forceFill(['status' => PaymentStatus::Paid, 'paid_amount' => $paidAmount, 'method' => $method, 'paid_at' => $now])->save();
 
-            return Booking::query()->whereKey($locked->booking_id)->where('status', BookingStatus::Pending)
+            $changed = Booking::query()->whereKey($locked->booking_id)->where('status', BookingStatus::Pending)
                 ->update(['status' => BookingStatus::Paid, 'paid_at' => $now]) === 1;
+
+            if (! $changed) {
+                return null;
+            }
+
+            $booking = Booking::query()->findOrFail($locked->booking_id);
+            $this->history->record($booking, BookingEvent::Paid, properties: [
+                'invoice_number' => $locked->invoice_number,
+                'amount' => $paidAmount,
+                'method' => $method,
+            ]);
+
+            return $booking;
         });
 
-        if ($settled) {
-            $this->notifier->paid(Booking::query()->findOrFail($payment->booking_id));
+        if ($booking === null) {
+            return false;
         }
 
-        return $settled;
+        $this->notifier->paid($booking);
+
+        return true;
     }
 
     /**
@@ -58,7 +80,15 @@ final class SettleBooking
     {
         DB::transaction(function () use ($payment): void {
             Payment::query()->whereKey($payment->id)->where('status', PaymentStatus::Pending)->update(['status' => PaymentStatus::Failed]);
-            Booking::query()->whereKey($payment->booking_id)->where('status', BookingStatus::Pending)->update(['status' => BookingStatus::Failed]);
+
+            $changed = Booking::query()->whereKey($payment->booking_id)->where('status', BookingStatus::Pending)
+                ->update(['status' => BookingStatus::Failed]) === 1;
+
+            if ($changed) {
+                $this->history->record(Booking::query()->findOrFail($payment->booking_id), BookingEvent::Failed, properties: [
+                    'invoice_number' => $payment->invoice_number,
+                ]);
+            }
         });
     }
 
@@ -81,11 +111,14 @@ final class SettleBooking
 
         foreach ($bookings as $booking) {
             $changed = DB::transaction(function () use ($booking): bool {
+                Payment::query()->where('booking_id', $booking->id)->lockForUpdate()->get();
+
                 if (Booking::query()->whereKey($booking->id)->where('status', BookingStatus::Pending)->update(['status' => BookingStatus::Expired]) !== 1) {
                     return false;
                 }
 
                 Payment::query()->where('booking_id', $booking->id)->where('status', PaymentStatus::Pending)->update(['status' => PaymentStatus::Expired]);
+                $this->history->record($booking, BookingEvent::Expired);
 
                 return true;
             });

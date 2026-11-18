@@ -421,6 +421,13 @@ return [
             'action' => 'Tulis ulasan',
             'moderation' => 'Ulasan tampil di situs hotel setelah diperiksa staf hotel. Bila tidak ingin menulis ulasan, abaikan saja email ini.',
         ],
+        'cancelled' => [
+            'subject' => 'Booking :code dibatalkan oleh hotel',
+            'intro' => 'Booking Anda di :hotel dibatalkan oleh hotel.',
+            'refund' => 'Pengembalian dana untuk pembayaran yang sudah Anda lakukan diurus langsung oleh hotel.',
+            'action' => 'Lihat booking',
+            'contact' => 'Bila ada pertanyaan, hubungi hotel: :contact.',
+        ],
     ],
     'fake_payment' => [
         'title' => 'Pembayaran tiruan',

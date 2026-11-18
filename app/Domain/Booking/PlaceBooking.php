@@ -27,6 +27,7 @@ final class PlaceBooking
         private readonly PaymentGateway $gateway,
         private readonly SettleBooking $settle,
         private readonly BookingNotifier $notifier,
+        private readonly BookingHistory $history,
     ) {}
 
     /**
@@ -145,6 +146,11 @@ final class PlaceBooking
             'amount' => $quote->amountDue(),
             'status' => PaymentStatus::Pending,
             'expires_at' => $expiresAt,
+        ]);
+
+        $this->history->record($booking, BookingEvent::Created, $member, [
+            'invoice_number' => $payment->invoice_number,
+            'amount' => $payment->amount,
         ]);
 
         return [$booking, $payment];

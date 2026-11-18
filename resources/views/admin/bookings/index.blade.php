@@ -48,9 +48,15 @@
         </x-admin.filter-field>
     </x-admin.filters>
 
-    <p class="mt-5 text-sm text-slate-600" role="status">
-        {{ number_format($bookings->total(), 0, ',', '.') }} booking{{ $filter->isActive() ? ' cocok dengan filter' : '' }}
-    </p>
+    <div class="mt-5 flex flex-wrap items-center justify-between gap-3">
+        <p class="text-sm text-slate-600" role="status">
+            {{ number_format($bookings->total(), 0, ',', '.') }} booking{{ $filter->isActive() ? ' cocok dengan filter' : '' }}
+        </p>
+        @if ($bookings->total() > 0)
+            {{-- Ekspor mengikuti filter yang sedang dipakai, dan memuat semua baris, bukan hanya halaman ini (E-06). --}}
+            <a href="{{ route('admin.bookings.export', \Illuminate\Support\Arr::except(request()->query(), ['page'])) }}" class="admin-btn-secondary">Ekspor Excel</a>
+        @endif
+    </div>
 
     @if ($bookings->isEmpty())
         <x-admin.empty class="mt-3">

@@ -24,6 +24,7 @@ use Illuminate\Support\Carbon;
  * @property int $hotel_id
  * @property int $member_id
  * @property BookingSource $source
+ * @property string|null $locale bahasa saat memesan, untuk email; kosong untuk booking lama
  * @property BookingStatus $status
  * @property Carbon $check_in_date
  * @property Carbon $check_out_date

@@ -25,7 +25,9 @@ use Spatie\MediaLibrary\HasMedia;
  * @property string $name
  * @property string|null $description
  * @property string|null $address
- * @property string|null $email
+ * @property string|null $email Email umum hotel, ditampilkan ke tamu.
+ * @property string|null $reservation_email Alamat staf reservasi; internal, tidak ditampilkan. Bisa berisi beberapa
+ *                                          alamat yang dipisah koma, seperti di situs lama.
  * @property string|null $phone
  * @property string|null $mobile_phone Juga nomor tombol WhatsApp situs, seperti di situs lama.
  * @property string|null $staff_whatsapp_number Nomor WhatsApp petugas; internal, tidak ditampilkan di situs.
@@ -139,6 +141,31 @@ class Hotel extends Model implements HasMedia
         $port = (int) $request->getPort();
 
         return $request->getScheme().'://'.$domain->host.(in_array($port, [80, 443], true) ? '' : ':'.$port);
+    }
+
+    /**
+     * Alamat penerima email booking untuk staf hotel: setiap alamat sah di kolom reservation_email (dipisah koma,
+     * titik koma, atau spasi), tanpa yang ganda. Bila tidak ada yang sah, email umum hotel.
+     *
+     * @return list<string>
+     */
+    public function reservationRecipients(): array
+    {
+        foreach ([$this->reservation_email, $this->email] as $field) {
+            $addresses = [];
+
+            foreach (preg_split('/[\s,;]+/', (string) $field, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $address) {
+                if (filter_var($address, FILTER_VALIDATE_EMAIL) !== false) {
+                    $addresses[mb_strtolower($address)] ??= $address;
+                }
+            }
+
+            if ($addresses !== []) {
+                return array_values($addresses);
+            }
+        }
+
+        return [];
     }
 
     protected static function newFactory(): HotelFactory

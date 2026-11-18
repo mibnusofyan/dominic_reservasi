@@ -9,6 +9,7 @@ use App\Http\Controllers\FacilityController;
 use App\Http\Controllers\FakePaymentController;
 use App\Http\Controllers\GalleryController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\Member\ForgotPasswordController;
 use App\Http\Controllers\Member\GoogleLoginController;
@@ -78,6 +79,8 @@ Route::post('email/verification-notification', [VerifyEmailController::class, 'r
 // Profil member yang sedang masuk. Tidak ada ID member di alamat, jadi tidak bisa dipakai untuk member lain.
 Route::middleware('auth:member')->group(function (): void {
     Route::get('profile', [ProfileController::class, 'edit'])->name('profile.edit');
+    // Riwayat booking di semua hotel; setiap booking ditautkan ke situs hotelnya.
+    Route::get('bookings', [BookingController::class, 'index'])->name('bookings.index');
     Route::put('profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::put('profile/password', [ProfileController::class, 'updatePassword'])
         ->middleware('throttle:6,1')
@@ -119,4 +122,7 @@ Route::middleware(RequireHotel::class)->group(function (): void {
         Route::get('payments/fake/{invoice}', [FakePaymentController::class, 'show'])->name('payments.fake.show');
         Route::post('payments/fake/{invoice}', [FakePaymentController::class, 'store'])->name('payments.fake.store');
     });
+
+    // Invoice PDF lewat alamat bertanda tangan, bisa dibuka dari email tanpa masuk. Tanda tangannya atas path saja.
+    Route::get('invoices/{code}', InvoiceController::class)->middleware('signed:relative')->name('invoices.show');
 });

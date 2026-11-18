@@ -15,17 +15,21 @@ use Illuminate\Support\Facades\DB;
  */
 final class SettleBooking
 {
+    public function __construct(private readonly BookingNotifier $notifier) {}
+
     /**
      * Tagihan lunas dengan nominal yang sama persis: tagihan dan booking yang masih menunggu menjadi lunas.
      *
      * Tagihan yang sudah kedaluwarsa atau gagal, dan nominal yang berbeda, tidak mengubah apa pun; penanganannya
      * bagian dari rekonsiliasi Doku.
      *
+     * Email konfirmasi ke tamu dan hotel dikirim setelah transaksi selesai, hanya bila booking benar-benar menjadi lunas.
+     *
      * @return bool true bila booking menjadi lunas
      */
     public function paid(Payment $payment, int $paidAmount, ?string $method = null): bool
     {
-        return DB::transaction(function () use ($payment, $paidAmount, $method): bool {
+        $settled = DB::transaction(function () use ($payment, $paidAmount, $method): bool {
             $locked = Payment::query()->whereKey($payment->id)->lockForUpdate()->first();
 
             if ($locked === null || $locked->status !== PaymentStatus::Pending || $paidAmount !== $locked->amount) {
@@ -38,6 +42,12 @@ final class SettleBooking
             return Booking::query()->whereKey($locked->booking_id)->where('status', BookingStatus::Pending)
                 ->update(['status' => BookingStatus::Paid, 'paid_at' => $now]) === 1;
         });
+
+        if ($settled) {
+            $this->notifier->paid(Booking::query()->findOrFail($payment->booking_id));
+        }
+
+        return $settled;
     }
 
     /**
@@ -54,26 +64,38 @@ final class SettleBooking
 
     /**
      * Booking yang lewat batas bayar menjadi kedaluwarsa, beserta tagihannya yang masih menunggu (matriks fitur C-16).
+     * Setiap booking diubah dengan syarat statusnya masih menunggu, jadi booking yang baru saja lunas tidak ikut
+     * kedaluwarsa, dan hanya booking yang benar-benar berubah yang dikirimi email.
      *
      * @return int jumlah booking yang kedaluwarsa
      */
     public function expireOverdue(): int
     {
-        $ids = Booking::query()
+        $bookings = Booking::query()
             ->where('status', BookingStatus::Pending)
             ->where('expires_at', '<=', now())
-            ->pluck('id')
-            ->all();
+            ->orderBy('id')
+            ->get();
 
-        if ($ids === []) {
-            return 0;
+        $expired = 0;
+
+        foreach ($bookings as $booking) {
+            $changed = DB::transaction(function () use ($booking): bool {
+                if (Booking::query()->whereKey($booking->id)->where('status', BookingStatus::Pending)->update(['status' => BookingStatus::Expired]) !== 1) {
+                    return false;
+                }
+
+                Payment::query()->where('booking_id', $booking->id)->where('status', PaymentStatus::Pending)->update(['status' => PaymentStatus::Expired]);
+
+                return true;
+            });
+
+            if ($changed) {
+                $expired++;
+                $this->notifier->expired($booking->refresh());
+            }
         }
 
-        return DB::transaction(function () use ($ids): int {
-            $expired = Booking::query()->whereIn('id', $ids)->where('status', BookingStatus::Pending)->update(['status' => BookingStatus::Expired]);
-            Payment::query()->whereIn('booking_id', $ids)->where('status', PaymentStatus::Pending)->update(['status' => PaymentStatus::Expired]);
-
-            return $expired;
-        });
+        return $expired;
     }
 }

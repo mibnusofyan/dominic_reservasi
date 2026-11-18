@@ -7,10 +7,11 @@ use App\Domain\Catalog\Room;
 use App\Domain\Hotel\Hotel;
 use App\Domain\Inventory\AvailabilitySearch;
 use App\Domain\Inventory\AvailabilityStatus;
-use App\Domain\Inventory\CalendarNight;
+use App\Domain\Inventory\NightlyRates;
+use App\Domain\Inventory\RateSheets;
 use App\Domain\Inventory\RoomRate;
+use App\Domain\Inventory\RoomRateSheet;
 use App\Domain\Inventory\Stay;
-use App\Domain\Inventory\UpdateRoomRates;
 use App\Domain\Staff\Staff;
 use Carbon\CarbonImmutable;
 use Spatie\Activitylog\Models\Activity;
@@ -38,22 +39,6 @@ beforeEach(function (): void {
 function rateRow(Room $room, string $date, int $price, int $allotment): RoomRate
 {
     return RoomRate::query()->create(['room_id' => $room->id, 'date' => $date, 'price' => $price, 'allotment' => $allotment]);
-}
-
-/**
- * Ringkasan malam di kalender: [harga, jatah, terjual, sisa, keadaan, lewat] per tanggal.
- *
- * @param  list<CalendarNight>  $nights
- * @return array<string, array{?int, ?int, int, int, string, bool}>
- */
-function calendarNights(array $nights): array
-{
-    $summary = [];
-    foreach ($nights as $night) {
-        $summary[$night->date->toDateString()] = [$night->price, $night->allotment, $night->sold, $night->left(), $night->state()->value, $night->past];
-    }
-
-    return $summary;
 }
 
 it('menampilkan harga, jatah, terjual, dan sisa setiap malam dalam sebulan', function (): void {
@@ -110,7 +95,7 @@ it('mengubah harga dan jatah satu malam, lalu mencatat nilai lama dan barunya', 
     $rate = RoomRate::query()->where('room_id', $this->room->id)->sole();
     expect([$rate->price, $rate->allotment])->toBe([350_000, 4]);
 
-    $entry = Activity::query()->inLog(UpdateRoomRates::LOG)->sole();
+    $entry = Activity::query()->inLog(RoomRateSheet::LOG)->sole();
     expect($entry->causer?->is($this->staff))->toBeTrue()
         ->and($entry->subject?->is($this->room))->toBeTrue()
         ->and($entry->description)->toBe('Harga dan jatah diubah untuk 1 malam')
@@ -130,11 +115,11 @@ it('mengubah harga dan jatah satu malam, lalu mencatat nilai lama dan barunya', 
     // Nilai yang sama tidak dicatat lagi.
     $this->actingAs($this->staff, 'staff')->post($this->rates, $form)
         ->assertSessionHas('status', 'Tidak ada yang berubah: nilai malam yang dipilih sudah sama.');
-    expect(Activity::query()->inLog(UpdateRoomRates::LOG)->count())->toBe(1);
+    expect(Activity::query()->inLog(RoomRateSheet::LOG)->count())->toBe(1);
 
     // Formulir mengirim harga yang sudah terisi; ringkasannya hanya menyebut yang berubah.
     $this->actingAs($this->staff, 'staff')->post($this->rates, ['allotment' => '6'] + $form);
-    expect(Activity::query()->inLog(UpdateRoomRates::LOG)->latest('id')->first()?->description)->toBe('Jatah diubah untuk 1 malam');
+    expect(Activity::query()->inLog(RoomRateSheet::LOG)->latest('id')->first()?->description)->toBe('Jatah diubah untuk 1 malam');
 
     // Malam tanpa tarif dibuat; jatah yang dikosongkan diisi 0.
     $this->actingAs($this->staff, 'staff')->post($this->rates, ['room' => $this->room->id, 'date' => '2026-12-20', 'price' => '400000', 'allotment' => '']);
@@ -164,7 +149,7 @@ it('mengubah banyak malam menurut rentang dan hari, tanpa menyentuh isian yang d
         '2026-12-26' => [450_000, 0],
     ]);
 
-    $entry = Activity::query()->inLog(UpdateRoomRates::LOG)->sole();
+    $entry = Activity::query()->inLog(RoomRateSheet::LOG)->sole();
     expect($entry->getProperty('range'))->toBe(['from' => '2026-12-14', 'to' => '2026-12-27'])
         ->and($entry->getProperty('weekdays'))->toBe([5, 6])
         ->and($entry->getProperty('changes'))->toHaveCount(4);
@@ -206,7 +191,7 @@ it('menolak isian yang tidak sah', function (): void {
         ->assertSessionHasErrorsIn('bulk', ['days' => 'Tidak ada malam di rentang itu yang jatuh pada hari yang dipilih.']);
 
     expect(RoomRate::query()->count())->toBe(0)
-        ->and(Activity::query()->inLog(UpdateRoomRates::LOG)->count())->toBe(0);
+        ->and(Activity::query()->inLog(RoomRateSheet::LOG)->count())->toBe(0);
 
     // Tepat 366 malam masih boleh: Senin saja, 52 malam.
     $bulk(['from' => '2026-12-12', 'to' => '2027-12-12', 'days' => [1], 'price' => '1'])
@@ -215,21 +200,22 @@ it('menolak isian yang tidak sah', function (): void {
 });
 
 it('menjaga aturannya juga bila layanan dipanggil langsung', function (): void {
-    $rates = app(UpdateRoomRates::class);
+    $rates = app(NightlyRates::class);
+    $sheet = app(RateSheets::class)->room($this->room);
     $night = CarbonImmutable::parse('2026-12-12');
-    $tooMany = array_map(fn (int $i): CarbonImmutable => $night->addDays($i), range(0, UpdateRoomRates::MAX_NIGHTS));
+    $tooMany = array_map(fn (int $i): CarbonImmutable => $night->addDays($i), range(0, NightlyRates::MAX_NIGHTS));
 
-    expect(fn () => $rates->apply($this->room, [CarbonImmutable::parse('2026-12-09'), $night], 1, null, $this->staff))
+    expect(fn () => $rates->apply($sheet, [CarbonImmutable::parse('2026-12-09'), $night], 1, null, $this->staff))
         ->toThrow(InvalidArgumentException::class, 'Malam yang sudah lewat tidak bisa diubah.')
-        ->and(fn () => $rates->apply($this->room, [$night], null, null, $this->staff))->toThrow(InvalidArgumentException::class, 'Isi harga, jatah, atau keduanya.')
-        ->and(fn () => $rates->apply($this->room, [], 1, null, $this->staff))->toThrow(InvalidArgumentException::class)
-        ->and(fn () => $rates->apply($this->room, $tooMany, 1, null, $this->staff))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => $rates->apply($sheet, [$night], null, null, $this->staff))->toThrow(InvalidArgumentException::class, 'Isi harga, jatah, atau keduanya.')
+        ->and(fn () => $rates->apply($sheet, [], 1, null, $this->staff))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => $rates->apply($sheet, $tooMany, 1, null, $this->staff))->toThrow(InvalidArgumentException::class)
         ->and(RoomRate::query()->count())->toBe(0);
 
     // Pelakunya staf yang diberikan, walau tidak ada yang sedang masuk.
-    $result = $rates->apply($this->room, [$night, $night], 250_000, null, $this->staff);
+    $result = $rates->apply($sheet, [$night, $night], 250_000, null, $this->staff);
     expect([$result->changed, $result->unchanged, $result->belowSold])->toBe([1, 0, 0])
-        ->and(Activity::query()->inLog(UpdateRoomRates::LOG)->sole()->causer?->is($this->staff))->toBeTrue();
+        ->and(Activity::query()->inLog(RoomRateSheet::LOG)->sole()->causer?->is($this->staff))->toBeTrue();
 });
 
 it('memperingatkan bila jatah menjadi lebih kecil dari kamar yang sudah terjual', function (): void {

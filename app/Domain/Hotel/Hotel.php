@@ -34,6 +34,9 @@ use Spatie\MediaLibrary\HasMedia;
  * @property string|null $maps_url
  * @property array<string, array{url?: string, label?: string|null}>|null $social_links
  * @property bool $is_active
+ * @property int|null $extrabed_default_price Harga extrabed bawaan dari sistem lama; hanya keterangan di kalender
+ *                                            extrabed, karena setiap malam kini harus punya tarifnya sendiri.
+ * @property int|null $extrabed_default_allotment Jatah extrabed bawaan dari sistem lama, juga hanya keterangan.
  */
 class Hotel extends Model implements HasMedia
 {

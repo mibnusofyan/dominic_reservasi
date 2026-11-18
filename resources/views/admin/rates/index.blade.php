@@ -1,6 +1,6 @@
 @php
     use App\Domain\Inventory\NightState;
-    use App\Domain\Inventory\UpdateRoomRates;
+    use App\Domain\Inventory\NightlyRates;
     use App\Domain\Staff\Staff;
     use App\Http\Admin\Controllers\RateController;
     use App\Support\Money;
@@ -14,28 +14,47 @@
     $bulkOld = old('form') === 'bulk';
     $nightOld = old('form') === 'night';
     $bulkErrors = $errors->getBag('bulk');
+    $monthKey = $month->format('Y-m');
+    $unit = $extrabeds ? 'extrabed' : 'kamar';
+    $tabs = [
+        'Kamar' => [! $extrabeds, ['month' => $monthKey] + ($room !== null ? ['room' => $room->id] : [])],
+        'Extrabed' => [$extrabeds, ['sheet' => RateController::EXTRABED, 'month' => $monthKey]],
+    ];
 @endphp
 
-{{-- Kalender harga dan jatah kamar per malam (matriks fitur E-13, K-09). --}}
+{{-- Kalender harga dan jatah per malam, untuk kamar dan extrabed hotel aktif (matriks fitur E-13, E-14, K-09). --}}
 <x-layouts.admin title="Harga & jatah">
-    @if ($room === null)
+    <nav aria-label="Jenis tarif" class="mb-4 flex gap-2">
+        @foreach ($tabs as $label => [$current, $params])
+            <a href="{{ route('admin.rates.index', $params) }}" @if ($current) aria-current="page" @endif @class([
+                'rounded-md px-3 py-1.5 text-sm font-medium',
+                'bg-slate-900 text-white' => $current,
+                'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50' => ! $current,
+            ])>{{ $label }}</a>
+        @endforeach
+    </nav>
+
+    @if ($target === null)
         <x-admin.empty>Hotel ini belum punya kamar.</x-admin.empty>
     @else
         @php
-            $monthKey = $month->format('Y-m');
-            $here = ['room' => $room->id, 'month' => $monthKey];
+            $here = $target + ['month' => $monthKey];
             // Kolom kosong sebelum tanggal 1, dengan minggu dimulai hari Senin.
             $offset = $month->dayOfWeekIso - 1;
         @endphp
 
         <form method="GET" action="{{ route('admin.rates.index') }}" class="flex flex-wrap items-end gap-3 rounded-lg border border-slate-200 bg-white p-4">
-            <x-admin.filter-field label="Kamar" for="room" class="min-w-56">
-                <select id="room" name="room" class="admin-input">
-                    @foreach ($rooms as $option)
-                        <option value="{{ $option->id }}" @selected($option->is($room))>{{ $option->name }}{{ $option->is_active ? '' : ' (nonaktif)' }}</option>
-                    @endforeach
-                </select>
-            </x-admin.filter-field>
+            @if ($extrabeds)
+                <input type="hidden" name="sheet" value="{{ RateController::EXTRABED }}">
+            @else
+                <x-admin.filter-field label="Kamar" for="room" class="min-w-56">
+                    <select id="room" name="room" class="admin-input">
+                        @foreach ($rooms as $option)
+                            <option value="{{ $option->id }}" @selected($option->is($room))>{{ $option->name }}{{ $option->is_active ? '' : ' (nonaktif)' }}</option>
+                        @endforeach
+                    </select>
+                </x-admin.filter-field>
+            @endif
             <x-admin.filter-field label="Bulan" for="month">
                 <input id="month" name="month" type="month" value="{{ $monthKey }}" class="admin-input">
             </x-admin.filter-field>
@@ -43,18 +62,24 @@
         </form>
 
         <div class="mt-5 flex flex-wrap items-center justify-between gap-3">
-            <a href="{{ route('admin.rates.index', ['room' => $room->id, 'month' => $month->subMonth()->format('Y-m')]) }}" class="admin-btn-secondary gap-1.5">
+            <a href="{{ route('admin.rates.index', $target + ['month' => $month->subMonth()->format('Y-m')]) }}" class="admin-btn-secondary gap-1.5">
                 <span aria-hidden="true">‹</span> {{ $month->subMonth()->translatedFormat('F Y') }}
             </a>
-            <h2 class="text-base font-semibold text-slate-900">{{ $room->name }}, {{ $month->translatedFormat('F Y') }}</h2>
-            <a href="{{ route('admin.rates.index', ['room' => $room->id, 'month' => $month->addMonth()->format('Y-m')]) }}" class="admin-btn-secondary gap-1.5">
+            <h2 class="text-base font-semibold text-slate-900">{{ $extrabeds ? 'Extrabed' : $room->name }}, {{ $month->translatedFormat('F Y') }}</h2>
+            <a href="{{ route('admin.rates.index', $target + ['month' => $month->addMonth()->format('Y-m')]) }}" class="admin-btn-secondary gap-1.5">
                 {{ $month->addMonth()->translatedFormat('F Y') }} <span aria-hidden="true">›</span>
             </a>
         </div>
 
         <p class="mt-3 text-sm text-slate-600">
-            Jatah adalah jumlah kamar yang dijual untuk malam itu. Terjual dihitung dari booking yang menunggu bayar atau lunas, dan
-            sisa = jatah − terjual. Harga 0 berarti malam itu tidak dijual.
+            @if ($extrabeds)
+                Jatah adalah jumlah extrabed yang dijual untuk malam itu, untuk semua kamar hotel ini. Terjual dihitung dari booking
+                yang menunggu bayar atau lunas dan menginap pada malam itu, dan sisa = jatah − terjual. Extrabed hanya bisa dipesan
+                bila setiap malam masa menginap punya harga dan sisanya cukup; harga 0 berarti malam itu tidak dijual.
+            @else
+                Jatah adalah jumlah kamar yang dijual untuk malam itu. Terjual dihitung dari booking yang menunggu bayar atau lunas, dan
+                sisa = jatah − terjual. Harga 0 berarti malam itu tidak dijual.
+            @endif
         </p>
 
         <ol class="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-7" aria-label="Kalender {{ $month->translatedFormat('F Y') }}">
@@ -98,18 +123,20 @@
 
         @if ($editing !== null)
             <x-admin.card :title="'Ubah malam '.$editing->date->translatedFormat('l, j F Y')" id="ubah" class="mt-4 scroll-mt-4">
-                <p>Terjual {{ $editing->sold }} kamar. Isian yang dikosongkan tidak diubah.</p>
+                <p>Terjual {{ $editing->sold }} {{ $unit }}. Isian yang dikosongkan tidak diubah.</p>
                 <form method="POST" action="{{ route('admin.rates.update') }}" class="mt-3 flex flex-wrap items-end gap-3">
                     @csrf
                     <input type="hidden" name="form" value="night">
-                    <input type="hidden" name="room" value="{{ $room->id }}">
+                    @foreach ($target as $name => $value)
+                        <input type="hidden" name="{{ $name }}" value="{{ $value }}">
+                    @endforeach
                     <input type="hidden" name="date" value="{{ $editing->date->toDateString() }}">
                     <x-admin.filter-field label="Harga (Rp)" for="night-price">
-                        <input id="night-price" name="price" type="number" min="0" max="{{ UpdateRoomRates::MAX_PRICE }}" step="1"
+                        <input id="night-price" name="price" type="number" min="0" max="{{ NightlyRates::MAX_PRICE }}" step="1"
                                value="{{ $nightOld ? old('price') : $editing->price }}" class="admin-input w-40">
                     </x-admin.filter-field>
-                    <x-admin.filter-field label="Jatah (kamar)" for="night-allotment">
-                        <input id="night-allotment" name="allotment" type="number" min="0" max="{{ UpdateRoomRates::MAX_ALLOTMENT }}" step="1"
+                    <x-admin.filter-field :label="'Jatah ('.$unit.')'" for="night-allotment">
+                        <input id="night-allotment" name="allotment" type="number" min="0" max="{{ NightlyRates::MAX_ALLOTMENT }}" step="1"
                                value="{{ $nightOld ? old('allotment') : $editing->allotment }}" class="admin-input w-28">
                     </x-admin.filter-field>
                     <button type="submit" class="admin-btn">Simpan</button>
@@ -127,7 +154,9 @@
             <form method="POST" action="{{ route('admin.rates.bulk') }}" class="space-y-4">
                 @csrf
                 <input type="hidden" name="form" value="bulk">
-                <input type="hidden" name="room" value="{{ $room->id }}">
+                @foreach ($target as $name => $value)
+                    <input type="hidden" name="{{ $name }}" value="{{ $value }}">
+                @endforeach
                 <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                     <x-admin.filter-field label="Dari tanggal" for="bulk-from">
                         <input id="bulk-from" name="from" type="date" min="{{ today()->toDateString() }}" required
@@ -138,11 +167,11 @@
                                value="{{ $bulkOld ? old('to') : '' }}" class="admin-input">
                     </x-admin.filter-field>
                     <x-admin.filter-field label="Harga (Rp)" for="bulk-price">
-                        <input id="bulk-price" name="price" type="number" min="0" max="{{ UpdateRoomRates::MAX_PRICE }}" step="1"
+                        <input id="bulk-price" name="price" type="number" min="0" max="{{ NightlyRates::MAX_PRICE }}" step="1"
                                value="{{ $bulkOld ? old('price') : '' }}" class="admin-input">
                     </x-admin.filter-field>
-                    <x-admin.filter-field label="Jatah (kamar)" for="bulk-allotment">
-                        <input id="bulk-allotment" name="allotment" type="number" min="0" max="{{ UpdateRoomRates::MAX_ALLOTMENT }}" step="1"
+                    <x-admin.filter-field :label="'Jatah ('.$unit.')'" for="bulk-allotment">
+                        <input id="bulk-allotment" name="allotment" type="number" min="0" max="{{ NightlyRates::MAX_ALLOTMENT }}" step="1"
                                value="{{ $bulkOld ? old('allotment') : '' }}" class="admin-input">
                     </x-admin.filter-field>
                 </div>
@@ -160,8 +189,14 @@
                 </fieldset>
                 <p class="text-xs text-slate-500">
                     Isian harga atau jatah yang dikosongkan tidak diubah. Malam yang belum punya tarif dibuat, dan isiannya yang
-                    dikosongkan diisi 0. Paling panjang {{ UpdateRoomRates::MAX_NIGHTS }} malam sekaligus.
+                    dikosongkan diisi 0. Paling panjang {{ NightlyRates::MAX_NIGHTS }} malam sekaligus.
                 </p>
+                @if ($extrabeds && ($hotel->extrabed_default_price !== null || $hotel->extrabed_default_allotment !== null))
+                    <p class="text-xs text-slate-500">
+                        Bawaan hotel dari sistem lama: harga {{ $hotel->extrabed_default_price === null ? '—' : Money::rupiah($hotel->extrabed_default_price) }},
+                        jatah {{ $hotel->extrabed_default_allotment ?? '—' }}. Bawaan ini tidak dipakai otomatis; setiap malam perlu tarifnya sendiri.
+                    </p>
+                @endif
                 @foreach (['from', 'to', 'days', 'price', 'allotment'] as $field)
                     @if ($bulkErrors->has($field))
                         <p class="text-sm text-red-700">{{ $bulkErrors->first($field) }}</p>
@@ -174,7 +209,7 @@
         {{-- Jejak perubahan harga dan jatah (matriks fitur E-26). --}}
         <x-admin.card title="Riwayat perubahan" class="mt-4">
             @if ($history->isEmpty())
-                <p>Belum ada perubahan yang dicatat untuk kamar ini.</p>
+                <p>Belum ada perubahan yang dicatat untuk {{ $extrabeds ? 'extrabed hotel ini' : 'kamar ini' }}.</p>
             @else
                 <ol class="space-y-3">
                     @foreach ($history as $entry)

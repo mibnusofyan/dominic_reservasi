@@ -50,6 +50,14 @@ function roomFor(Hotel $hotel, array $attributes = []): Room
 }
 
 /**
+ * Membuat tipe kamar untuk sebuah hotel.
+ */
+function roomTypeFor(Hotel $hotel, string $name, int $sortOrder = 0): RoomType
+{
+    return RoomType::query()->create(['hotel_id' => $hotel->id, 'name' => $name, 'sort_order' => $sortOrder]);
+}
+
+/**
  * Harga dan jatah kamar untuk malam-malam berurutan mulai tanggal tertentu.
  *
  * @param  list<int>  $prices

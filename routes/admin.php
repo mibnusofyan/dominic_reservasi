@@ -9,6 +9,8 @@ use App\Http\Admin\Controllers\ForgotPasswordController;
 use App\Http\Admin\Controllers\LoginController;
 use App\Http\Admin\Controllers\RateController;
 use App\Http\Admin\Controllers\ResetPasswordController;
+use App\Http\Admin\Controllers\RoomController;
+use App\Http\Admin\Controllers\RoomTypeController;
 use App\Http\Admin\Middleware\ShareAdminContext;
 use Illuminate\Support\Facades\Route;
 
@@ -45,8 +47,22 @@ Route::middleware(['auth:staff', ShareAdminContext::class])->group(function (): 
         Route::post('bookings/{code}/cancel', [BookingController::class, 'cancel'])->name('bookings.cancel');
     });
 
-    // Harga dan jatah kamar per malam (matriks fitur E-13), untuk staf yang punya hak kamar.
+    // Kamar, tipe kamar, serta harga dan jatah per malam (matriks fitur E-11 sampai E-14), untuk staf yang punya hak kamar.
     Route::middleware('can:rooms.manage')->group(function (): void {
+        Route::get('rooms', [RoomController::class, 'index'])->name('rooms.index');
+        Route::get('rooms/create', [RoomController::class, 'create'])->name('rooms.create');
+        Route::post('rooms', [RoomController::class, 'store'])->name('rooms.store');
+        Route::get('rooms/{room}/edit', [RoomController::class, 'edit'])->whereNumber('room')->name('rooms.edit');
+        Route::put('rooms/{room}', [RoomController::class, 'update'])->whereNumber('room')->name('rooms.update');
+        Route::post('rooms/{room}/move', [RoomController::class, 'move'])->whereNumber('room')->name('rooms.move');
+        Route::delete('rooms/{room}', [RoomController::class, 'destroy'])->whereNumber('room')->name('rooms.destroy');
+
+        Route::get('room-types', [RoomTypeController::class, 'index'])->name('room-types.index');
+        Route::post('room-types', [RoomTypeController::class, 'store'])->name('room-types.store');
+        Route::put('room-types/{roomType}', [RoomTypeController::class, 'update'])->whereNumber('roomType')->name('room-types.update');
+        Route::post('room-types/{roomType}/move', [RoomTypeController::class, 'move'])->whereNumber('roomType')->name('room-types.move');
+        Route::delete('room-types/{roomType}', [RoomTypeController::class, 'destroy'])->whereNumber('roomType')->name('room-types.destroy');
+
         Route::get('rates', [RateController::class, 'index'])->name('rates.index');
         Route::post('rates', [RateController::class, 'update'])->name('rates.update');
         Route::post('rates/bulk', [RateController::class, 'bulk'])->name('rates.bulk');

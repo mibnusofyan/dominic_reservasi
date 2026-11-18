@@ -13,6 +13,9 @@
         $adminStaff->can('rooms.manage')
             ? ['label' => 'Harga & jatah', 'url' => route('admin.rates.index'), 'active' => request()->routeIs('admin.rates.*')]
             : null,
+        $adminStaff->can('hotels.manage')
+            ? ['label' => 'Konten beranda', 'url' => route('admin.home-content.edit'), 'active' => request()->routeIs('admin.home-content.*', 'admin.sliders.*')]
+            : null,
     ]));
 @endphp
 

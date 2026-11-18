@@ -6,6 +6,8 @@ use App\Domain\Catalog\Room;
 use App\Domain\Hotel\Hotel;
 use App\Domain\Staff\Staff;
 use App\Support\Gallery;
+use Illuminate\Console\Scheduling\Event;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
@@ -154,4 +156,20 @@ it('hanya untuk gambar kamar hotel aktif, oleh staf yang punya hak kamar', funct
     $plain->hotels()->attach($this->hotel);
     $this->actingAs($plain, 'staff')->post($this->images, ['images' => [UploadedFile::fake()->image('x.jpg', 10, 10)]])->assertForbidden();
     expect(imageNames($this->room))->toBe([]);
+});
+
+it('membersihkan folder gambar yatim setiap malam, tanpa menyentuh gambar yang dipakai', function (): void {
+    $kept = roomImage($this->room, 'dipakai');
+    // Berkas turunan yang ditulis pekerja antrean setelah gambarnya dihapus.
+    Storage::disk('public')->put('99999/conversions/yatim-large.webp', 'x');
+
+    $event = collect(app(Schedule::class)->events())->first(fn (Event $event): bool => str_contains((string) $event->command, 'media-library:clean'));
+    expect($event?->expression)->toBe('30 3 * * *')
+        ->and((string) $event?->command)->toContain('--force');
+
+    $this->artisan('media-library:clean --force')->assertSuccessful();
+
+    Storage::disk('public')->assertMissing('99999/conversions/yatim-large.webp');
+    Storage::disk('public')->assertExists($kept->getPathRelativeToRoot());
+    Storage::disk('public')->assertExists($kept->getPathRelativeToRoot('thumb'));
 });

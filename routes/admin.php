@@ -6,12 +6,14 @@ use App\Http\Admin\Controllers\ActiveHotelController;
 use App\Http\Admin\Controllers\BookingController;
 use App\Http\Admin\Controllers\DashboardController;
 use App\Http\Admin\Controllers\ForgotPasswordController;
+use App\Http\Admin\Controllers\HomeContentController;
 use App\Http\Admin\Controllers\LoginController;
 use App\Http\Admin\Controllers\RateController;
 use App\Http\Admin\Controllers\ResetPasswordController;
 use App\Http\Admin\Controllers\RoomController;
 use App\Http\Admin\Controllers\RoomImageController;
 use App\Http\Admin\Controllers\RoomTypeController;
+use App\Http\Admin\Controllers\SliderController;
 use App\Http\Admin\Middleware\ShareAdminContext;
 use Illuminate\Support\Facades\Route;
 
@@ -70,5 +72,22 @@ Route::middleware(['auth:staff', ShareAdminContext::class])->group(function (): 
         Route::get('rates', [RateController::class, 'index'])->name('rates.index');
         Route::post('rates', [RateController::class, 'update'])->name('rates.update');
         Route::post('rates/bulk', [RateController::class, 'bulk'])->name('rates.bulk');
+    });
+
+    // Konten beranda situs hotel: slider, overview, dan judul bagian (matriks fitur E-15), untuk staf yang punya hak
+    // hotel; di sistem lama ketiganya dilindungi hak "akses hotel".
+    Route::middleware('can:hotels.manage')->group(function (): void {
+        Route::get('home-content', [HomeContentController::class, 'edit'])->name('home-content.edit');
+        Route::put('home-content', [HomeContentController::class, 'update'])->name('home-content.update');
+        Route::post('home-content/images', [HomeContentController::class, 'storeImage'])->name('home-content.images.store');
+        Route::post('home-content/images/{image}/move', [HomeContentController::class, 'moveImage'])->whereNumber('image')->name('home-content.images.move');
+        Route::delete('home-content/images/{image}', [HomeContentController::class, 'destroyImage'])->whereNumber('image')->name('home-content.images.destroy');
+
+        Route::get('sliders/create', [SliderController::class, 'create'])->name('sliders.create');
+        Route::post('sliders', [SliderController::class, 'store'])->name('sliders.store');
+        Route::get('sliders/{slider}/edit', [SliderController::class, 'edit'])->whereNumber('slider')->name('sliders.edit');
+        Route::put('sliders/{slider}', [SliderController::class, 'update'])->whereNumber('slider')->name('sliders.update');
+        Route::post('sliders/{slider}/move', [SliderController::class, 'move'])->whereNumber('slider')->name('sliders.move');
+        Route::delete('sliders/{slider}', [SliderController::class, 'destroy'])->whereNumber('slider')->name('sliders.destroy');
     });
 });

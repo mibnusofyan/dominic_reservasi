@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Http\Admin\Controllers\ActiveHotelController;
+use App\Http\Admin\Controllers\BookingController;
 use App\Http\Admin\Controllers\DashboardController;
 use App\Http\Admin\Controllers\ForgotPasswordController;
 use App\Http\Admin\Controllers\LoginController;
@@ -33,4 +34,10 @@ Route::middleware(['auth:staff', ShareAdminContext::class])->group(function (): 
     Route::get('/', DashboardController::class)->name('dashboard');
     Route::put('active-hotel', [ActiveHotelController::class, 'update'])->name('active-hotel.update');
     Route::post('logout', [LoginController::class, 'destroy'])->name('logout');
+
+    // Booking hotel aktif (matriks fitur E-05, E-27), untuk staf yang punya hak booking.
+    Route::middleware('can:bookings.manage')->group(function (): void {
+        Route::get('bookings', [BookingController::class, 'index'])->name('bookings.index');
+        Route::get('bookings/{code}', [BookingController::class, 'show'])->name('bookings.show');
+    });
 });

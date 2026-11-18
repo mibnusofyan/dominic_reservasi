@@ -16,6 +16,7 @@ use App\Domain\Hotel\Hotel;
 use App\Domain\Inventory\ExtrabedStock;
 use App\Domain\Member\Member;
 use App\Domain\Payment\PaymentUnavailable;
+use App\Domain\Promotion\PromoCode;
 use App\Http\Requests\CheckoutRequest;
 use App\Support\StaySearch;
 use Illuminate\Contracts\View\View;
@@ -55,7 +56,8 @@ final class CheckoutController extends Controller
             'extrabeds' => $extrabeds,
             'extrabedOffer' => $extrabedOffer,
             'maxExtrabeds' => $maxExtrabeds,
-            'quote' => $quoter->quote($room, $stay, $extrabeds),
+            // Kode promo diperiksa lewat parameter "promo", seperti jumlah extrabed, sehingga rinciannya dihitung ulang.
+            'quote' => $quoter->quote($room, $stay, $extrabeds, $member, $request->query('promo')),
             'member' => $member,
         ]);
     }
@@ -66,7 +68,8 @@ final class CheckoutController extends Controller
         $room = $this->room($hotel, (string) $request->validated('room'));
         $stay = $request->stay();
         $extrabeds = (int) $request->validated('extrabeds');
-        $back = route('checkout.create', ['room' => $room->id] + StaySearch::query($stay) + ['extrabeds' => $extrabeds]);
+        $promoCode = PromoCode::normalize($request->validated('promo_code'));
+        $back = route('checkout.create', ['room' => $room->id] + StaySearch::query($stay) + ['extrabeds' => $extrabeds] + array_filter(['promo' => $promoCode]));
 
         /** @var Member $member */
         $member = $request->user('member');
@@ -90,11 +93,17 @@ final class CheckoutController extends Controller
                 guestName: (string) $request->validated('guest_name'),
                 guestPhone: $phone,
                 expectedAmount: (int) $request->validated('expected_amount'),
+                promoCode: $promoCode,
             ));
         } catch (PriceChanged) {
             return redirect()->to($back)->withInput()->with('checkout_error', __('site.checkout.price_changed'));
         } catch (BookingUnavailable $exception) {
-            return redirect()->to($back)->withInput()->with('checkout_error', __('site.checkout.unavailable.'.$exception->reason));
+            // Alasan kode promo ditolak tampil di bawah kolom kode promo, yang dihitung ulang di halaman checkout.
+            $message = str_starts_with($exception->reason, 'promo:')
+                ? __('site.checkout.promo_rejected')
+                : __('site.checkout.unavailable.'.$exception->reason);
+
+            return redirect()->to($back)->withInput()->with('checkout_error', $message);
         } catch (PaymentUnavailable) {
             return redirect()->to($back)->withInput()->with('checkout_error', __('site.checkout.payment_unavailable'));
         }

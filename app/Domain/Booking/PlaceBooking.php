@@ -43,10 +43,15 @@ final class PlaceBooking
 
         /** @var array{Booking, Payment} $written */
         $written = ReadCommitted::transaction(function () use ($member, $request): array {
-            $quote = $this->quoter->lockAndQuote($request->room, $request->stay, $request->extrabeds);
+            $quote = $this->quoter->lockAndQuote($request->room, $request->stay, $request->extrabeds, $member, $request->promoCode);
 
             if (($problem = $quote->problem()) !== null) {
                 throw new BookingUnavailable($problem);
+            }
+
+            // Kode promo yang tadinya diterima bisa habis kuotanya atau berakhir sebelum tamu menekan tombol pesan.
+            if ($quote->promo->requested() && ! $quote->promo->isValid()) {
+                throw new BookingUnavailable('promo:'.$quote->promo->problem);
             }
 
             if ($quote->amountDue() !== $request->expectedAmount) {
@@ -118,6 +123,16 @@ final class PlaceBooking
                 'date' => $date,
                 'quantity' => $stay->rooms,
                 'unit_price' => $price,
+            ]);
+        }
+
+        // Kuota kode promo terpakai dihitung dari baris ini selama booking masih menunggu atau lunas.
+        if ($quote->discount !== null) {
+            $booking->discounts()->create([
+                'type' => $quote->discount->type,
+                'promo_code_id' => $quote->discount->promo?->id,
+                'label' => $quote->discount->label,
+                'amount' => $quote->discount->amount,
             ]);
         }
 

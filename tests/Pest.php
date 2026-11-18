@@ -11,6 +11,9 @@ use App\Domain\Catalog\RoomType;
 use App\Domain\Hotel\Hotel;
 use App\Domain\Inventory\RoomRate;
 use App\Domain\Member\Member;
+use App\Domain\Promotion\BookingDiscountType;
+use App\Domain\Promotion\PromoCode;
+use App\Domain\Promotion\PromoDiscountType;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -62,12 +65,12 @@ function ratesFrom(Room $room, CarbonImmutable $from, array $prices, int $allotm
  *
  * @param  list<string>  $dates
  */
-function bookNights(Room $room, array $dates, int $quantity, BookingStatus $status, int $extrabeds = 0): Booking
+function bookNights(Room $room, array $dates, int $quantity, BookingStatus $status, int $extrabeds = 0, ?Member $member = null): Booking
 {
     $booking = Booking::query()->create([
         'code' => 'UJI-'.fake()->unique()->numerify('######'),
         'hotel_id' => $room->hotel_id,
-        'member_id' => Member::factory()->create()->id,
+        'member_id' => ($member ?? Member::factory()->create())->id,
         'source' => BookingSource::Web,
         'status' => $status,
         'check_in_date' => $dates[0],
@@ -85,4 +88,40 @@ function bookNights(Room $room, array $dates, int $quantity, BookingStatus $stat
     }
 
     return $booking;
+}
+
+/**
+ * Riwayat menginap lunas yang tanggal check-out-nya sudah lewat, untuk diskon tamu berulang.
+ */
+function pastPaidStays(Member $member, Room $room, int $count): void
+{
+    foreach (range(1, $count) as $number) {
+        bookNights($room, [today()->subDays(30 * $number)->toDateString()], 1, BookingStatus::Paid, member: $member);
+    }
+}
+
+/**
+ * Kode promo yang sedang berlaku; atribut tambahan menimpa bawaannya (potongan Rp50.000, semua hotel).
+ *
+ * @param  array<string, mixed>  $attributes
+ */
+function promoCode(array $attributes = []): PromoCode
+{
+    return PromoCode::query()->create($attributes + [
+        'code' => 'HEMAT50',
+        'discount_type' => PromoDiscountType::Fixed,
+        'discount_value' => 50_000,
+        'starts_on' => today()->subMonth()->toDateString(),
+        'ends_on' => today()->addMonths(2)->toDateString(),
+        'per_member_limit' => 1,
+        'is_active' => true,
+    ]);
+}
+
+/**
+ * Menandai sebuah booking memakai kode promo, seperti yang ditulis PlaceBooking.
+ */
+function usePromo(Booking $booking, PromoCode $promo, int $amount = 50_000): void
+{
+    $booking->discounts()->create(['type' => BookingDiscountType::PromoCode, 'promo_code_id' => $promo->id, 'label' => 'Kode '.$promo->code, 'amount' => $amount]);
 }

@@ -1,5 +1,6 @@
 @php
     use App\Domain\Booking\PickupPoint;
+    use App\Domain\Promotion\BookingDiscountType;
     use App\Support\Money;
     use App\Support\StaySearch;
     use Carbon\CarbonImmutable;
@@ -11,6 +12,9 @@
     $problem = $quote->problem();
     $roomProblem = $quote->room->isAvailable() ? null : $problem;
     $stayQuery = StaySearch::query($stay);
+    $baseQuery = ['room' => $room->id] + $stayQuery + ['extrabeds' => $extrabeds];
+    $promo = $quote->promo;
+    $discount = $quote->discount;
     $roomUrl = route('rooms.show', ['room' => $room->urlKey()] + $stayQuery);
     $nights = trans_choice('site.search.nights_count', $stay->nights, ['count' => $stay->nights]);
     // Kesalahan isian tersembunyi (misalnya tanggal yang sudah lewat) ditampilkan di atas formulir.
@@ -60,6 +64,9 @@
                                 @foreach ($stayQuery as $name => $value)
                                     <input type="hidden" name="{{ $name }}" value="{{ $value }}">
                                 @endforeach
+                                @if ($promo->code !== null)
+                                    <input type="hidden" name="promo" value="{{ $promo->code }}">
+                                @endif
                                 <div>
                                     <label for="extrabeds" class="block text-sm font-bold text-stone-700">{{ __('site.checkout.extrabed_count') }}</label>
                                     <select id="extrabeds" name="extrabeds" class="{{ $input }} w-28">
@@ -78,6 +85,43 @@
                     </section>
                 @endif
 
+                {{-- Kode promo diperiksa lewat alamat, lalu rincian dihitung ulang (matriks fitur C-08). --}}
+                <section aria-labelledby="promo" class="{{ $card }}">
+                    <h2 id="promo" class="{{ $title }}">{{ __('site.checkout.promo') }}</h2>
+                    <form method="GET" action="{{ route('checkout.create') }}" class="mt-4 flex flex-wrap items-end gap-3">
+                        @foreach ($baseQuery as $name => $value)
+                            <input type="hidden" name="{{ $name }}" value="{{ $value }}">
+                        @endforeach
+                        <div class="min-w-0 flex-1">
+                            <label for="promo-code" class="block text-sm font-bold text-stone-700">{{ __('site.checkout.promo_code') }}</label>
+                            <input id="promo-code" name="promo" type="text" value="{{ $promo->code }}" maxlength="30" autocomplete="off"
+                                   @if ($promo->requested()) aria-describedby="promo-status" @endif
+                                   @if ($promo->requested() && ! $promo->isValid()) aria-invalid="true" @endif
+                                   class="{{ $input }} uppercase">
+                        </div>
+                        <button type="submit" class="rounded-sm border border-stone-300 px-4 py-2 text-sm font-bold text-stone-700 hover:border-brand-600 hover:text-brand-600">
+                            {{ __('site.checkout.promo_apply') }}
+                        </button>
+                    </form>
+                    @if ($promo->requested())
+                        <p id="promo-status" role="status" @class(['mt-2 text-sm', 'text-red-700' => ! $promo->isValid(), 'text-green-800' => $promo->isValid()])>
+                            @if (! $promo->isValid())
+                                {{ __('site.checkout.promo_problem.'.$promo->problem, ['amount' => Money::rupiah((int) $promo->promo?->min_spend)]) }}
+                            @elseif ($discount?->type === BookingDiscountType::PromoCode)
+                                {{ __('site.checkout.promo_applied', ['code' => $promo->code, 'amount' => Money::rupiah($discount->amount)]) }}
+                            @else
+                                {{ __('site.checkout.promo_not_better') }}
+                            @endif
+                        </p>
+                        <a href="{{ route('checkout.create', $baseQuery) }}" class="mt-2 inline-block text-sm text-brand-600 hover:underline">{{ __('site.checkout.promo_remove') }}</a>
+                    @endif
+                    @if ($discount?->type === BookingDiscountType::Loyalty)
+                        <p class="mt-3 text-sm leading-relaxed text-green-800">
+                            {{ __('site.checkout.loyalty_applied', ['percent' => $discount->percent, 'count' => $quote->loyalty->paidStays]) }}
+                        </p>
+                    @endif
+                </section>
+
                 @if ($problem !== null)
                     <p role="status" class="rounded-sm border border-stone-200 bg-stone-50 px-4 py-3 text-sm text-stone-700">{{ __('site.checkout.unavailable.'.$problem) }}</p>
                 @else
@@ -89,6 +133,10 @@
                         @endforeach
                         <input type="hidden" name="extrabeds" value="{{ $extrabeds }}">
                         <input type="hidden" name="expected_amount" value="{{ $quote->amountDue() }}">
+                        {{-- Hanya kode yang dipakai; bila potongan tamu berulang lebih besar, kodenya tidak dikirim. --}}
+                        @if ($discount?->type === BookingDiscountType::PromoCode)
+                            <input type="hidden" name="promo_code" value="{{ $promo->code }}">
+                        @endif
 
                         <section aria-labelledby="tamu" class="{{ $card }} space-y-5">
                             <h2 id="tamu" class="{{ $title }}">{{ __('site.checkout.guest') }}</h2>
@@ -183,6 +231,16 @@
                             <div class="flex justify-between gap-4 py-2">
                                 <dt class="text-stone-700">{{ __('site.checkout.extrabed_line', ['count' => $quote->extrabed->quantity, 'nights' => $nights]) }}</dt>
                                 <dd class="font-bold text-stone-800">{{ Money::rupiah($quote->extrabedTotal()) }}</dd>
+                            </div>
+                        @endif
+                        @if ($discount !== null)
+                            <div class="flex justify-between gap-4 py-2">
+                                <dt class="text-stone-700">
+                                    {{ $discount->type === BookingDiscountType::PromoCode
+                                        ? __('site.checkout.discount_promo', ['code' => $promo->code])
+                                        : __('site.checkout.discount_loyalty', ['percent' => $discount->percent]) }}
+                                </dt>
+                                <dd class="font-bold text-green-800">−{{ Money::rupiah($discount->amount) }}</dd>
                             </div>
                         @endif
                         @if ($quote->fee() > 0)

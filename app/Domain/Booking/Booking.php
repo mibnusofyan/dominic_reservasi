@@ -42,6 +42,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $special_request
  * @property Carbon|null $expires_at
  * @property Carbon|null $paid_at
+ * @property Carbon|null $review_invited_at kapan undangan ulasan dikirim; undangan dikirim sekali per booking
  */
 class Booking extends Model
 {
@@ -127,5 +128,14 @@ class Booking extends Model
     public function canceller(): BelongsTo
     {
         return $this->belongsTo(Staff::class, 'cancelled_by')->withTrashed();
+    }
+
+    /**
+     * Ulasan boleh ditulis untuk booking lunas yang tanggal check-out-nya sudah lewat (RANCANGAN-SKEMA.md §3.8), sama
+     * dengan menginap yang dihitung untuk diskon tamu berulang.
+     */
+    public function isReviewable(): bool
+    {
+        return $this->status === BookingStatus::Paid && $this->check_out_date->lt(today());
     }
 }

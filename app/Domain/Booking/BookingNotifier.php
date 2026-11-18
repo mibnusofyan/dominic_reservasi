@@ -9,14 +9,15 @@ use App\Notifications\BookingConfirmed;
 use App\Notifications\BookingExpired;
 use App\Notifications\BookingPaidForHotel;
 use App\Notifications\BookingPlaced;
+use App\Notifications\ReviewInvitation;
 use App\Support\StaySearch;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\URL;
 
 /**
- * Email booking lewat antrean (RENCANA-REWRITE.md Fase 5): ke tamu saat booking dibuat, lunas, dan kedaluwarsa; ke hotel
- * saat lunas. Email ke tamu memakai bahasa saat memesan. Tautannya mengarah ke situs hotel booking itu, karena email
- * lunas dan kedaluwarsa dikirim dari proses yang tidak tahu situs mana yang sedang dibuka.
+ * Email booking lewat antrean (RENCANA-REWRITE.md Fase 5): ke tamu saat booking dibuat, lunas, dan kedaluwarsa, lalu
+ * undangan ulasan setelah menginap; ke hotel saat lunas. Email ke tamu memakai bahasa saat memesan. Tautannya mengarah ke
+ * situs hotel booking itu, karena sebagian besar email dikirim dari proses yang tidak tahu situs mana yang sedang dibuka.
  */
 final class BookingNotifier
 {
@@ -57,6 +58,25 @@ final class BookingNotifier
         $booking->member->notify(
             (new BookingExpired($booking, $this->hotelUrl($booking).route('rooms.index', StaySearch::query($stay), false)))->locale($this->locale($booking)),
         );
+    }
+
+    /**
+     * Undangan ulasan setelah menginap (matriks fitur D-07), dengan tautan ke formulir ulasan.
+     */
+    public function reviewInvitation(Booking $booking): void
+    {
+        $booking->loadMissing(['member', 'hotel.domains', 'rooms']);
+
+        $booking->member->notify((new ReviewInvitation($booking, $this->reviewUrl($booking)))->locale($this->locale($booking)));
+    }
+
+    /**
+     * Formulir ulasan lewat tautan bertanda tangan, seperti invoice: bisa dibuka dari email tanpa masuk, dan hanya untuk
+     * booking itu.
+     */
+    public function reviewUrl(Booking $booking): string
+    {
+        return $this->hotelUrl($booking).URL::signedRoute('reviews.create', ['code' => $booking->code], absolute: false);
     }
 
     /**

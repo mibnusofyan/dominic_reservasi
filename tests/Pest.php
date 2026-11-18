@@ -6,6 +6,8 @@ use App\Domain\Booking\Booking;
 use App\Domain\Booking\BookingSource;
 use App\Domain\Booking\BookingStatus;
 use App\Domain\Catalog\BedType;
+use App\Domain\Catalog\GalleryCategory;
+use App\Domain\Catalog\GalleryItem;
 use App\Domain\Catalog\Room;
 use App\Domain\Catalog\RoomType;
 use App\Domain\Hotel\Hotel;
@@ -17,6 +19,8 @@ use App\Domain\Promotion\PromoCode;
 use App\Domain\Promotion\PromoDiscountType;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 pest()->extend(TestCase::class)
@@ -149,4 +153,25 @@ function calendarNights(array $nights): array
     }
 
     return $summary;
+}
+
+/**
+ * Membuat kategori galeri; tanpa induk berarti kategori utama.
+ */
+function galleryCategory(Hotel $hotel, string $name, int $order, ?GalleryCategory $parent = null): GalleryCategory
+{
+    return GalleryCategory::query()->create(['hotel_id' => $hotel->id, 'parent_id' => $parent?->id, 'name' => $name, 'sort_order' => $order]);
+}
+
+/**
+ * Membuat foto galeri, bila perlu beserta gambar palsu yang namanya diambil dari judul.
+ */
+function galleryPhoto(GalleryCategory $category, string $title, int $order, bool $image = true): GalleryItem
+{
+    $photo = GalleryItem::query()->create(['hotel_id' => $category->hotel_id, 'gallery_category_id' => $category->id, 'title' => $title, 'sort_order' => $order]);
+    if ($image) {
+        $photo->addMedia(UploadedFile::fake()->image(Str::slug($title).'.jpg', 40, 30))->toMediaCollection('image');
+    }
+
+    return $photo;
 }

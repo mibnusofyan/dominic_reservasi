@@ -38,7 +38,7 @@ class DevStaffSeeder extends Seeder
         // tanpa hak super admin.
         Permission::findOrCreate('bookings.manage', 'staff');
         Permission::findOrCreate('rooms.manage', 'staff');
-        $permissions = ['bookings.manage', 'rooms.manage', 'hotels.manage', 'facilities.manage', 'packages.manage', 'promos.manage', 'events.manage'];
+        $permissions = ['bookings.manage', 'rooms.manage', 'hotels.manage', 'facilities.manage', 'packages.manage', 'promos.manage', 'events.manage', 'gallery.manage'];
         foreach ($permissions as $permission) {
             Permission::findOrCreate($permission, 'staff');
         }

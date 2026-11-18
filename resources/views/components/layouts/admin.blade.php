@@ -25,6 +25,9 @@
         $adminStaff->can('promos.manage')
             ? ['label' => 'Promo', 'url' => route('admin.promos.index'), 'active' => request()->routeIs('admin.promos.*')]
             : null,
+        $adminStaff->can('gallery.manage')
+            ? ['label' => 'Galeri', 'url' => route('admin.gallery.index'), 'active' => request()->routeIs('admin.gallery.*')]
+            : null,
         $adminStaff->can('events.manage')
             ? ['label' => 'Event', 'url' => route('admin.events.index'), 'active' => request()->routeIs('admin.events.*')]
             : null,

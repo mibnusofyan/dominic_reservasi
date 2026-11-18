@@ -1,21 +1,26 @@
-@props(['images', 'upload', 'moveRoute', 'deleteRoute', 'params', 'label'])
+@props([
+    'images', 'upload', 'moveRoute', 'deleteRoute', 'params', 'label',
+    'max' => \App\Support\Gallery::MAX_IMAGES,
+    'cover' => true,
+    'note' => 'Gambar pertama menjadi sampul di situs.',
+])
 
 @php
     use App\Support\Gallery;
 
     $bag = $errors->getBag('images');
     $messages = collect($bag->messages())->filter(fn ($list, $key) => str_starts_with($key, 'images'))->flatten()->unique();
-    $spaceLeft = max(0, Gallery::MAX_IMAGES - $images->count());
+    $spaceLeft = max(0, $max - $images->count());
     $types = implode(',', array_map(fn (string $mime): string => 'image/'.$mime, Gallery::MIMES));
 @endphp
 
-{{-- Gambar sebuah model di panel admin (App\Support\Gallery): daftar menurut urutan tampil dengan sampul di depan,
-     tombol naik dan turun, hapus dengan konfirmasi, dan unggah beberapa berkas sekaligus. --}}
+{{-- Gambar sebuah model di panel admin (App\Support\Gallery): daftar menurut urutan tampil, bila perlu dengan sampul di
+     depan, tombol naik dan turun, hapus dengan konfirmasi, dan unggah beberapa berkas sekaligus. --}}
 <div {{ $attributes }}>
     @if ($images->isEmpty())
-        <p>Belum ada gambar. Gambar pertama yang diunggah menjadi sampul di situs.</p>
+        <p>Belum ada gambar. {{ $note }}</p>
     @else
-        <p>Gambar pertama menjadi sampul di situs. Ubah urutannya dengan tombol naik dan turun.</p>
+        <p>{{ $note }} Ubah urutannya dengan tombol naik dan turun.</p>
         <ol class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
             @foreach ($images as $image)
                 @php
@@ -25,7 +30,7 @@
                 <li class="rounded-md border border-slate-200 p-2">
                     <div class="relative">
                         <img src="{{ $source }}" alt="{{ ucfirst($name) }}" loading="lazy" class="aspect-[4/3] w-full rounded object-cover">
-                        @if ($loop->first)
+                        @if ($cover && $loop->first)
                             <x-admin.badge tone="green" class="absolute top-1 left-1">Sampul</x-admin.badge>
                         @endif
                     </div>
@@ -55,7 +60,7 @@
                    class="block w-full text-sm text-slate-700 file:mr-3 file:rounded-md file:border-0 file:bg-slate-900 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-white">
             <p id="images-hint" class="text-xs text-slate-500">
                 JPEG, PNG, atau WebP, paling besar {{ Gallery::MAX_KILOBYTES / 1024 }} MB dan {{ Gallery::MAX_SIDE }} × {{ Gallery::MAX_SIDE }} piksel
-                per gambar. Masih bisa ditambah {{ $spaceLeft }} gambar (paling banyak {{ Gallery::MAX_IMAGES }}).
+                per gambar. Masih bisa ditambah {{ $spaceLeft }} gambar (paling banyak {{ $max }}).
             </p>
             @if ($messages->isNotEmpty())
                 <div id="images-error" class="space-y-1">
@@ -67,6 +72,6 @@
             <button type="submit" class="admin-btn">Unggah</button>
         </form>
     @else
-        <p class="mt-4 text-sm text-slate-600">Sudah ada {{ Gallery::MAX_IMAGES }} gambar, batas paling banyak. Hapus gambar lama dulu sebelum menambah.</p>
+        <p class="mt-4 text-sm text-slate-600">Sudah ada {{ $max }} gambar, batas paling banyak. Hapus gambar lama dulu sebelum menambah.</p>
     @endif
 </div>

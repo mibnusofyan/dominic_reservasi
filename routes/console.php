@@ -16,3 +16,8 @@ Schedule::command('bookings:expire')->everyMinute()->withoutOverlapping();
 
 // Undangan ulasan sehari setelah tanggal check-out (matriks fitur D-07), dikirim pagi hari waktu hotel.
 Schedule::command('reviews:invite')->dailyAt('10:00')->withoutOverlapping();
+
+// Folder gambar yang tidak lagi punya baris media dihapus setiap malam. Folder seperti itu muncul bila staf mengganti
+// atau menghapus gambar saat ukuran turunannya masih dibuat antrean: pekerja antrean menulis berkasnya setelah
+// foldernya terhapus. Disk media (public) hanya berisi folder media, jadi tidak ada berkas lain yang ikut terhapus.
+Schedule::command('media-library:clean --force')->dailyAt('03:30')->withoutOverlapping();

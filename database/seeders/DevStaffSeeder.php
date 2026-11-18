@@ -14,7 +14,7 @@ use Spatie\Permission\Models\Role;
  * "local"; di staging dan produksi, staf berasal dari perintah impor dan mengatur password sendiri.
  *
  * Login lokal: admin@dominic.test (super admin) dan staf@dominic.test (hanya hotel 1 dan 2, dengan
- * hak booking), keduanya dengan password "password".
+ * hak booking, kamar, dan hotel), keduanya dengan password "password".
  */
 class DevStaffSeeder extends Seeder
 {
@@ -34,10 +34,12 @@ class DevStaffSeeder extends Seeder
         );
         $staff->hotels()->sync([1, 2]);
 
-        // Staf biasa dengan hak booking dan kamar, untuk mencoba modulnya dan batas hotel (TL-07) tanpa hak super admin.
+        // Staf biasa dengan hak booking, kamar, dan hotel (konten beranda), untuk mencoba modulnya dan batas hotel (TL-07)
+        // tanpa hak super admin.
         Permission::findOrCreate('bookings.manage', 'staff');
         Permission::findOrCreate('rooms.manage', 'staff');
-        Role::findOrCreate('staf-hotel', 'staff')->syncPermissions(['bookings.manage', 'rooms.manage']);
+        Permission::findOrCreate('hotels.manage', 'staff');
+        Role::findOrCreate('staf-hotel', 'staff')->syncPermissions(['bookings.manage', 'rooms.manage', 'hotels.manage']);
         $staff->syncRoles(['staf-hotel']);
     }
 }

@@ -43,15 +43,26 @@ final class Gallery
      * Aturan validasi unggahan untuk isian "images", dengan sisa tempat di koleksi itu.
      *
      * @param  HasMedia&Model  $model
+     * @param  int  $limit  jumlah gambar paling banyak di koleksi itu
      * @return array<string, list<string>>
      */
-    public static function rules(HasMedia $model, string $collection): array
+    public static function rules(HasMedia $model, string $collection, int $limit = self::MAX_IMAGES): array
     {
         return [
-            'images' => ['required', 'array', 'min:1', 'max:'.self::spaceLeft($model, $collection)],
-            'images.*' => ['required', 'file', 'image', 'mimes:'.implode(',', self::MIMES), 'max:'.self::MAX_KILOBYTES,
-                'dimensions:max_width='.self::MAX_SIDE.',max_height='.self::MAX_SIDE],
+            'images' => ['required', 'array', 'min:1', 'max:'.self::spaceLeft($model, $collection, $limit)],
+            'images.*' => self::fileRules(),
         ];
+    }
+
+    /**
+     * Aturan untuk satu berkas gambar, juga untuk isian satu gambar seperti gambar slider.
+     *
+     * @return list<string>
+     */
+    public static function fileRules(): array
+    {
+        return ['file', 'image', 'mimes:'.implode(',', self::MIMES), 'max:'.self::MAX_KILOBYTES,
+            'dimensions:max_width='.self::MAX_SIDE.',max_height='.self::MAX_SIDE];
     }
 
     /**
@@ -60,18 +71,31 @@ final class Gallery
      * @param  HasMedia&Model  $model
      * @return array<string, string>
      */
-    public static function messages(HasMedia $model, string $collection): array
+    public static function messages(HasMedia $model, string $collection, int $limit = self::MAX_IMAGES): array
     {
         $count = self::query($model, $collection)->count();
 
         return [
             'images.required' => 'Pilih paling sedikit satu gambar.',
-            'images.max' => 'Paling banyak '.self::MAX_IMAGES.' gambar; sekarang sudah ada '.$count.', jadi tambahkan paling banyak :max gambar lagi.',
-            'images.*.uploaded' => 'Salah satu gambar gagal diunggah. Ukurannya mungkin melebihi batas server.',
-            'images.*.image' => 'Berkas itu bukan gambar.',
-            'images.*.mimes' => 'Gambar harus berformat JPEG, PNG, atau WebP.',
-            'images.*.max' => 'Setiap gambar paling besar '.(self::MAX_KILOBYTES / 1024).' MB.',
-            'images.*.dimensions' => 'Setiap gambar paling besar '.self::MAX_SIDE.' × '.self::MAX_SIDE.' piksel.',
+            'images.max' => 'Paling banyak '.$limit.' gambar; sekarang sudah ada '.$count.', jadi tambahkan paling banyak :max gambar lagi.',
+            'images.*.required' => 'Pilih paling sedikit satu gambar.',
+            ...self::fileMessages('images.*'),
+        ];
+    }
+
+    /**
+     * Pesan validasi untuk satu berkas gambar di isian $field.
+     *
+     * @return array<string, string>
+     */
+    public static function fileMessages(string $field): array
+    {
+        return [
+            $field.'.uploaded' => 'Gambar gagal diunggah. Ukurannya mungkin melebihi batas server.',
+            $field.'.image' => 'Berkas itu bukan gambar.',
+            $field.'.mimes' => 'Gambar harus berformat JPEG, PNG, atau WebP.',
+            $field.'.max' => 'Setiap gambar paling besar '.(self::MAX_KILOBYTES / 1024).' MB.',
+            $field.'.dimensions' => 'Setiap gambar paling besar '.self::MAX_SIDE.' × '.self::MAX_SIDE.' piksel.',
         ];
     }
 
@@ -80,9 +104,9 @@ final class Gallery
      *
      * @param  HasMedia&Model  $model
      */
-    public static function spaceLeft(HasMedia $model, string $collection): int
+    public static function spaceLeft(HasMedia $model, string $collection, int $limit = self::MAX_IMAGES): int
     {
-        return max(0, self::MAX_IMAGES - self::query($model, $collection)->count());
+        return max(0, $limit - self::query($model, $collection)->count());
     }
 
     /**

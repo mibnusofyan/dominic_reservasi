@@ -4,15 +4,21 @@ declare(strict_types=1);
 
 use App\Domain\Booking\Booking;
 use App\Domain\Booking\BookingStatus;
+use App\Domain\Catalog\Room;
 use App\Domain\Hotel\Hotel;
+use App\Domain\Inventory\RoomRate;
+use App\Domain\Inventory\UpdateRoomRates;
 use App\Domain\Member\Member;
+use App\Domain\Staff\Staff;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Spatie\Activitylog\Models\Activity;
 
 /*
  * Uji konkurensi dengan proses PHP sungguhan (RANCANGAN-SKEMA.md §3.5; syarat selesai Fase 5). Beberapa pekerja
- * (tests/Support/booking_worker.php) memesan kamar terakhir bersamaan. Kunci baris hanya teruji antar-koneksi, jadi
- * datanya di-commit, tidak dibungkus transaksi seperti tes lain, dan dihapus sebelum serta sesudah setiap tes.
+ * (tests/Support/booking_worker.php) memesan kamar terakhir bersamaan, dan pekerja tarif (tests/Support/rate_worker.php)
+ * mengubah harga dan jatah pada saat yang sama. Kunci baris hanya teruji antar-koneksi, jadi datanya di-commit, tidak
+ * dibungkus transaksi seperti tes lain, dan dihapus sebelum serta sesudah setiap tes.
  */
 
 const CONCURRENCY_HOTEL_CODE = 'KONKUR';
@@ -47,20 +53,34 @@ function removeConcurrencyData(): void
     DB::table('booking_rooms')->whereIn('booking_id', $bookingIds)->delete();
     DB::table('bookings')->whereIn('id', $bookingIds)->delete();
     DB::table('room_rates')->whereIn('room_id', $roomIds)->delete();
+    DB::table('activity_log')->where('subject_type', Room::class)->whereIn('subject_id', $roomIds)->delete();
     DB::table('rooms')->whereIn('id', $roomIds)->delete();
     DB::table('room_types')->whereIn('hotel_id', $hotelIds)->delete();
     DB::table('hotel_domains')->whereIn('hotel_id', $hotelIds)->delete();
     DB::table('hotels')->whereIn('id', $hotelIds)->delete();
     DB::table('members')->where('email', 'like', 'konkurensi-%@uji.test')->delete();
+    DB::table('staff')->where('email', 'like', 'konkurensi-%@uji.test')->delete();
 }
 
 /**
- * Menjalankan pekerja bersamaan: semua menyiapkan Laravel dan isian booking dulu, lalu dimulai serentak.
+ * Menjalankan pekerja booking bersamaan.
  *
- * @param  list<list<string>>  $jobs
+ * @param  list<list<string>>  $jobs  argumen setiap pekerja
  * @return list<array<string, mixed>>
  */
 function runBookingWorkers(array $jobs): array
+{
+    return runWorkers(array_map(fn (array $job): array => ['booking_worker.php', ...$job], $jobs));
+}
+
+/**
+ * Menjalankan pekerja bersamaan: semua menyiapkan Laravel dan isiannya dulu, lalu dimulai serentak.
+ *
+ * @param  list<list<string>>  $jobs  nama berkas pekerja di tests/Support, lalu argumennya
+ * @param  (Closure(): void)|null  $whileRunning  dijalankan proses tes setelah pekerja dimulai, sebelum hasilnya dibaca
+ * @return list<array<string, mixed>>
+ */
+function runWorkers(array $jobs, ?Closure $whileRunning = null): array
 {
     $startFile = sys_get_temp_dir().DIRECTORY_SEPARATOR.'booking-start-'.bin2hex(random_bytes(6));
     $env = array_merge(getenv(), [
@@ -74,8 +94,9 @@ function runBookingWorkers(array $jobs): array
     ]);
 
     $workers = [];
-    foreach ($jobs as $job) {
-        $process = proc_open([PHP_BINARY, base_path('tests/Support/booking_worker.php'), ...$job, $startFile],
+    foreach ($jobs as $arguments) {
+        $worker = array_shift($arguments);
+        $process = proc_open([PHP_BINARY, base_path('tests/Support/'.$worker), ...$arguments, $startFile],
             [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, base_path(), $env);
         expect($process)->toBeResource();
         $workers[] = ['process' => $process, 'stdout' => $pipes[1], 'stderr' => $pipes[2], 'early' => ''];
@@ -90,6 +111,9 @@ function runBookingWorkers(array $jobs): array
     }
 
     touch($startFile);
+    if ($whileRunning !== null) {
+        $whileRunning();
+    }
 
     $results = [];
     foreach ($workers as $worker) {
@@ -104,6 +128,24 @@ function runBookingWorkers(array $jobs): array
     unlink($startFile);
 
     return $results;
+}
+
+/**
+ * Menunggu sampai koneksi lain sedang menjalankan SELECT ... FOR UPDATE, yaitu menunggu kunci yang dipegang proses tes.
+ * Tanpa hak PROCESS, pengguna database tetap melihat koneksinya sendiri di PROCESSLIST, termasuk koneksi pekerja.
+ */
+function waitForLockingRead(): void
+{
+    $deadline = microtime(true) + 10;
+    while (microtime(true) < $deadline) {
+        $waiting = DB::selectOne("select count(*) as total from information_schema.PROCESSLIST where ID <> CONNECTION_ID() and INFO like '%for update%'");
+        if ($waiting->total > 0) {
+            return;
+        }
+        usleep(20_000);
+    }
+
+    throw new RuntimeException('Pekerja tidak sampai menunggu kunci baris tarif.');
 }
 
 it('menjual kamar terakhir tepat satu kali kepada booking yang datang bersamaan', function (): void {
@@ -148,4 +190,80 @@ it('memakai kuota terakhir kode promo tepat satu kali, walau kamarnya berbeda', 
     }
 
     expect(DB::table('booking_discounts')->where('promo_code_id', $promo->id)->count())->toBe(1);
+});
+
+it('menerima perubahan tarif bersamaan pada malam yang belum punya tarif, satu per satu', function (): void {
+    // Malam kosong: kunci FOR UPDATE pada baris yang belum ada mengunci celah indeks, dan dua penyisipan yang saling
+    // menunggu celah itu berakhir deadlock. Transaksinya diulang, jadi semua staf berhasil.
+    $from = $this->checkIn->addDays(10);
+    $to = $from->addDays(6);
+    $jobs = collect(range(1, 3))->map(function (int $number) use ($from, $to): array {
+        $staff = Staff::factory()->create(['email' => "konkurensi-staf-{$number}@uji.test"]);
+
+        return ['rate_worker.php', (string) $staff->id, (string) $this->room->id, $from->toDateString(), $to->toDateString(), (string) (400_000 + $number * 10_000), '2'];
+    })->all();
+
+    $results = runWorkers($jobs);
+
+    expect($results)->toBe(array_fill(0, 3, ['result' => 'updated', 'changed' => 7, 'unchanged' => 0, 'below_sold' => 0]), 'Hasil pekerja: '.json_encode($results));
+    $rates = RoomRate::query()->where('room_id', $this->room->id)->whereBetween('date', [$from->toDateString(), $to->toDateString()])->get();
+    // Setiap perubahan utuh: semua malam memakai harga staf yang terakhir.
+    expect($rates)->toHaveCount(7)
+        ->and($rates->pluck('price')->unique()->values()->all())->toHaveCount(1)
+        ->and(Activity::query()->inLog(UpdateRoomRates::LOG)->where('subject_id', $this->room->id)->count())->toBe(3);
+    // Hanya staf pertama yang membuat malam itu; yang lain mencatat harga sebelumnya.
+    $created = Activity::query()->inLog(UpdateRoomRates::LOG)->where('subject_id', $this->room->id)->get()
+        ->filter(fn (Activity $entry): bool => collect($entry->getProperty('changes'))->every(fn (array $change): bool => $change['from'] === null));
+    expect($created)->toHaveCount(1);
+});
+
+it('menghitung kamar terjual dengan benar saat jatah ditutup bersamaan dengan booking kamar terakhir', function (): void {
+    $staff = Staff::factory()->create(['email' => 'konkurensi-staf@uji.test']);
+    $checkOut = $this->checkIn->addDay();
+    $jobs = [
+        ...$this->members->take(2)->map(fn (Member $member): array => [
+            'booking_worker.php', (string) $member->id, (string) $this->room->id, $this->checkIn->toDateString(), '2', '600000', '-',
+        ])->values()->all(),
+        ['rate_worker.php', (string) $staff->id, (string) $this->room->id, $this->checkIn->toDateString(), $checkOut->toDateString(), '-', '0'],
+    ];
+
+    $results = runWorkers($jobs);
+    $booked = array_values(array_filter($results, fn (array $result): bool => $result['result'] === 'booked'));
+    $update = $results[2];
+
+    // Booking yang masuk lebih dulu tetap berlaku dan staf diberi tahu; sesudah jatah ditutup, booking ditolak. Dalam
+    // praktik pekerja tarif hampir selalu lebih dulu; urutan sebaliknya diuji pasti di tes berikutnya.
+    expect($booked)->toHaveCount($update['below_sold'] === 2 ? 1 : 0, 'Hasil pekerja: '.json_encode($results))
+        ->and($update)->toMatchArray(['result' => 'updated', 'changed' => 2]);
+    foreach (array_slice($results, 0, 2) as $result) {
+        if ($result['result'] !== 'booked') {
+            expect($result)->toBe(['result' => 'unavailable', 'reason' => 'sold_out']);
+        }
+    }
+    expect(Booking::query()->where('hotel_id', $this->hotel->id)->count())->toBe(count($booked));
+});
+
+it('menghitung booking yang selesai selama perubahan jatah menunggu kunci baris tarif', function (): void {
+    // Proses tes berperan sebagai booking yang sedang berjalan: memegang kunci baris tarif, lalu menyelesaikan booking
+    // kamar terakhir setelah pekerja tarif mulai menunggu kunci itu. Kamar terjual harus dihitung sesudah kunci
+    // didapat; bila dihitung lebih dulu, potret data REPEATABLE READ tidak memuat booking ini dan staf tidak diberi tahu.
+    $staff = Staff::factory()->create(['email' => 'konkurensi-staf@uji.test']);
+    $nights = [$this->checkIn->toDateString(), $this->checkIn->addDay()->toDateString()];
+
+    DB::beginTransaction();
+    try {
+        RoomRate::query()->where('room_id', $this->room->id)->whereIn('date', $nights)->orderBy('date')->lockForUpdate()->get();
+        $job = ['rate_worker.php', (string) $staff->id, (string) $this->room->id, $nights[0], $nights[1], '-', '0'];
+        $results = runWorkers([$job], function () use ($nights): void {
+            waitForLockingRead();
+            bookNights($this->room, $nights, 1, BookingStatus::Paid, member: $this->members->first());
+            DB::commit();
+        });
+    } finally {
+        if (DB::transactionLevel() > 0) {
+            DB::rollBack();
+        }
+    }
+
+    expect($results)->toBe([['result' => 'updated', 'changed' => 2, 'unchanged' => 0, 'below_sold' => 2]]);
 });

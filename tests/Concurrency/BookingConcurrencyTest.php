@@ -6,8 +6,9 @@ use App\Domain\Booking\Booking;
 use App\Domain\Booking\BookingStatus;
 use App\Domain\Catalog\Room;
 use App\Domain\Hotel\Hotel;
+use App\Domain\Inventory\ExtrabedRate;
 use App\Domain\Inventory\RoomRate;
-use App\Domain\Inventory\UpdateRoomRates;
+use App\Domain\Inventory\RoomRateSheet;
 use App\Domain\Member\Member;
 use App\Domain\Staff\Staff;
 use Carbon\CarbonImmutable;
@@ -54,6 +55,8 @@ function removeConcurrencyData(): void
     DB::table('bookings')->whereIn('id', $bookingIds)->delete();
     DB::table('room_rates')->whereIn('room_id', $roomIds)->delete();
     DB::table('activity_log')->where('subject_type', Room::class)->whereIn('subject_id', $roomIds)->delete();
+    DB::table('activity_log')->where('subject_type', Hotel::class)->whereIn('subject_id', $hotelIds)->delete();
+    DB::table('extrabed_rates')->whereIn('hotel_id', $hotelIds)->delete();
     DB::table('rooms')->whereIn('id', $roomIds)->delete();
     DB::table('room_types')->whereIn('hotel_id', $hotelIds)->delete();
     DB::table('hotel_domains')->whereIn('hotel_id', $hotelIds)->delete();
@@ -200,7 +203,7 @@ it('menerima perubahan tarif bersamaan pada malam yang belum punya tarif, satu p
     $jobs = collect(range(1, 3))->map(function (int $number) use ($from, $to): array {
         $staff = Staff::factory()->create(['email' => "konkurensi-staf-{$number}@uji.test"]);
 
-        return ['rate_worker.php', (string) $staff->id, (string) $this->room->id, $from->toDateString(), $to->toDateString(), (string) (400_000 + $number * 10_000), '2'];
+        return ['rate_worker.php', 'room:'.$this->room->id, (string) $staff->id, $from->toDateString(), $to->toDateString(), (string) (400_000 + $number * 10_000), '2'];
     })->all();
 
     $results = runWorkers($jobs);
@@ -210,9 +213,9 @@ it('menerima perubahan tarif bersamaan pada malam yang belum punya tarif, satu p
     // Setiap perubahan utuh: semua malam memakai harga staf yang terakhir.
     expect($rates)->toHaveCount(7)
         ->and($rates->pluck('price')->unique()->values()->all())->toHaveCount(1)
-        ->and(Activity::query()->inLog(UpdateRoomRates::LOG)->where('subject_id', $this->room->id)->count())->toBe(3);
+        ->and(Activity::query()->inLog(RoomRateSheet::LOG)->where('subject_id', $this->room->id)->count())->toBe(3);
     // Hanya staf pertama yang membuat malam itu; yang lain mencatat harga sebelumnya.
-    $created = Activity::query()->inLog(UpdateRoomRates::LOG)->where('subject_id', $this->room->id)->get()
+    $created = Activity::query()->inLog(RoomRateSheet::LOG)->where('subject_id', $this->room->id)->get()
         ->filter(fn (Activity $entry): bool => collect($entry->getProperty('changes'))->every(fn (array $change): bool => $change['from'] === null));
     expect($created)->toHaveCount(1);
 });
@@ -224,7 +227,7 @@ it('menghitung kamar terjual dengan benar saat jatah ditutup bersamaan dengan bo
         ...$this->members->take(2)->map(fn (Member $member): array => [
             'booking_worker.php', (string) $member->id, (string) $this->room->id, $this->checkIn->toDateString(), '2', '600000', '-',
         ])->values()->all(),
-        ['rate_worker.php', (string) $staff->id, (string) $this->room->id, $this->checkIn->toDateString(), $checkOut->toDateString(), '-', '0'],
+        ['rate_worker.php', 'room:'.$this->room->id, (string) $staff->id, $this->checkIn->toDateString(), $checkOut->toDateString(), '-', '0'],
     ];
 
     $results = runWorkers($jobs);
@@ -253,10 +256,37 @@ it('menghitung booking yang selesai selama perubahan jatah menunggu kunci baris 
     DB::beginTransaction();
     try {
         RoomRate::query()->where('room_id', $this->room->id)->whereIn('date', $nights)->orderBy('date')->lockForUpdate()->get();
-        $job = ['rate_worker.php', (string) $staff->id, (string) $this->room->id, $nights[0], $nights[1], '-', '0'];
+        $job = ['rate_worker.php', 'room:'.$this->room->id, (string) $staff->id, $nights[0], $nights[1], '-', '0'];
         $results = runWorkers([$job], function () use ($nights): void {
             waitForLockingRead();
             bookNights($this->room, $nights, 1, BookingStatus::Paid, member: $this->members->first());
+            DB::commit();
+        });
+    } finally {
+        if (DB::transactionLevel() > 0) {
+            DB::rollBack();
+        }
+    }
+
+    expect($results)->toBe([['result' => 'updated', 'changed' => 2, 'unchanged' => 0, 'below_sold' => 2]]);
+});
+
+it('menghitung extrabed yang terjual selama perubahan jatah extrabed menunggu kunci', function (): void {
+    // Sama dengan tes sebelumnya, untuk lembar tarif extrabed hotel: booking dengan dua extrabed selesai selama pekerja
+    // tarif menunggu kunci baris extrabed_rates, jadi jatah 1 berada di bawah yang sudah terjual pada kedua malam.
+    $staff = Staff::factory()->create(['email' => 'konkurensi-staf@uji.test']);
+    $nights = [$this->checkIn->toDateString(), $this->checkIn->addDay()->toDateString()];
+    foreach ($nights as $night) {
+        ExtrabedRate::query()->create(['hotel_id' => $this->hotel->id, 'date' => $night, 'price' => 150_000, 'allotment' => 2]);
+    }
+
+    DB::beginTransaction();
+    try {
+        ExtrabedRate::query()->where('hotel_id', $this->hotel->id)->whereIn('date', $nights)->orderBy('date')->lockForUpdate()->get();
+        $job = ['rate_worker.php', 'extrabed:'.$this->hotel->id, (string) $staff->id, $nights[0], $nights[1], '-', '1'];
+        $results = runWorkers([$job], function () use ($nights): void {
+            waitForLockingRead();
+            bookNights($this->room, $nights, 1, BookingStatus::Paid, extrabeds: 2, member: $this->members->first());
             DB::commit();
         });
     } finally {

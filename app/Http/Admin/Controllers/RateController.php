@@ -6,9 +6,13 @@ namespace App\Http\Admin\Controllers;
 
 use App\Domain\Catalog\Room;
 use App\Domain\Hotel\Hotel;
+use App\Domain\Inventory\ExtrabedRateSheet;
+use App\Domain\Inventory\NightlyRates;
 use App\Domain\Inventory\RateCalendar;
+use App\Domain\Inventory\RateSheet;
+use App\Domain\Inventory\RateSheets;
 use App\Domain\Inventory\RateUpdate;
-use App\Domain\Inventory\UpdateRoomRates;
+use App\Domain\Inventory\RoomRateSheet;
 use App\Domain\Staff\ActiveHotel;
 use App\Domain\Staff\Staff;
 use App\Http\Controllers\Controller;
@@ -21,8 +25,9 @@ use Illuminate\Http\Request;
 use Throwable;
 
 /**
- * Kalender harga dan jatah kamar hotel aktif (matriks fitur E-13, K-09): staf mengisi harga dan jatah per malam, satu
- * malam atau banyak malam sekaligus, dan melihat terjual serta sisanya. Hanya kamar hotel aktif (TL-07); hak aksesnya
+ * Kalender harga dan jatah hotel aktif (matriks fitur E-13, E-14, K-09): staf mengisi harga dan jatah per malam untuk
+ * setiap kamar dan untuk extrabed hotel, satu malam atau banyak malam sekaligus, dan melihat terjual serta sisanya.
+ * Lembar extrabed dipilih dengan sheet=extrabed, lembar kamar dengan room=ID. Hanya hotel aktif (TL-07); hak aksesnya
  * permission rooms.manage (routes/admin.php).
  */
 final class RateController extends Controller
@@ -30,34 +35,46 @@ final class RateController extends Controller
     /** Hari dalam seminggu menurut ISO 8601, Senin = 1. */
     public const array WEEKDAYS = [1 => 'Sen', 2 => 'Sel', 3 => 'Rab', 4 => 'Kam', 5 => 'Jum', 6 => 'Sab', 7 => 'Min'];
 
-    public function __construct(private readonly ActiveHotel $activeHotel) {}
+    public const string EXTRABED = 'extrabed';
 
-    public function index(Request $request, RateCalendar $calendar, UpdateRoomRates $rates): View
+    public function __construct(private readonly ActiveHotel $activeHotel, private readonly RateSheets $sheets) {}
+
+    public function index(Request $request, RateCalendar $calendar, NightlyRates $rates): View
     {
-        $rooms = $this->rooms($this->hotel($request));
+        $hotel = $this->hotel($request);
+        $rooms = $this->rooms($hotel);
+        $extrabeds = $request->query('sheet') === self::EXTRABED;
         // Tanpa pilihan, kamar aktif pertama; kamar nonaktif tetap bisa dipilih.
-        $room = $rooms->firstWhere('id', (int) $request->query('room')) ?? $rooms->firstWhere('is_active', true) ?? $rooms->first();
+        $room = $extrabeds ? null : ($rooms->firstWhere('id', (int) $request->query('room')) ?? $rooms->firstWhere('is_active', true) ?? $rooms->first());
+        $sheet = match (true) {
+            $extrabeds => $this->sheets->extrabeds($hotel),
+            $room !== null => $this->sheets->room($room),
+            default => null,
+        };
         $month = self::month($request->query('month'));
-        $nights = $room !== null ? $calendar->month($room, $month) : [];
+        $nights = $sheet !== null ? $calendar->month($sheet, $month) : [];
         $editDate = self::date($request->query('date'));
 
         return view('admin.rates.index', [
+            'hotel' => $hotel,
             'rooms' => $rooms,
             'room' => $room,
+            'extrabeds' => $extrabeds,
+            'target' => $sheet !== null ? self::target($sheet) : null,
             'month' => $month,
             'nights' => $nights,
             // Malam yang sedang diubah, hanya bila ada di bulan ini dan belum lewat.
             'editing' => collect($nights)->first(fn ($night): bool => ! $night->past && $night->date->toDateString() === $editDate?->toDateString()),
-            'history' => $room !== null ? $rates->history($room) : collect(),
+            'history' => $sheet !== null ? $rates->history($sheet) : collect(),
         ]);
     }
 
     /**
      * Mengubah harga dan jatah satu malam.
      */
-    public function update(Request $request, UpdateRoomRates $rates): RedirectResponse
+    public function update(Request $request, NightlyRates $rates): RedirectResponse
     {
-        $room = $this->room($request);
+        $sheet = $this->sheet($request);
         self::normalizeNumbers($request);
 
         $data = $request->validate([
@@ -66,18 +83,18 @@ final class RateController extends Controller
         ], self::messages());
 
         $date = CarbonImmutable::createFromFormat('!Y-m-d', $data['date']);
-        $result = $rates->apply($room, [$date], self::value($data, 'price'), self::value($data, 'allotment'), $this->staff($request));
+        $result = $rates->apply($sheet, [$date], self::value($data, 'price'), self::value($data, 'allotment'), $this->staff($request));
 
-        return $this->back($room, $date, $result);
+        return $this->back($sheet, $date, $result);
     }
 
     /**
      * Mengubah harga dan/atau jatah banyak malam sekaligus: rentang tanggal dan hari dalam seminggu, seperti di sistem
      * lama. Baris yang belum ada dibuat.
      */
-    public function bulk(Request $request, UpdateRoomRates $rates): RedirectResponse
+    public function bulk(Request $request, NightlyRates $rates): RedirectResponse
     {
-        $room = $this->room($request);
+        $sheet = $this->sheet($request);
         self::normalizeNumbers($request);
 
         // Galat formulir ini terpisah (bag "bulk") dari formulir satu malam, yang memakai nama isian yang sama.
@@ -92,8 +109,8 @@ final class RateController extends Controller
         $from = CarbonImmutable::createFromFormat('!Y-m-d', $data['from']);
         $to = CarbonImmutable::createFromFormat('!Y-m-d', $data['to']);
 
-        if ($from->diffInDays($to) + 1 > UpdateRoomRates::MAX_NIGHTS) {
-            return back()->withInput()->withErrors(['to' => 'Rentang paling panjang '.UpdateRoomRates::MAX_NIGHTS.' malam.'], 'bulk');
+        if ($from->diffInDays($to) + 1 > NightlyRates::MAX_NIGHTS) {
+            return back()->withInput()->withErrors(['to' => 'Rentang paling panjang '.NightlyRates::MAX_NIGHTS.' malam.'], 'bulk');
         }
 
         $days = array_values(array_unique(array_map('intval', $data['days'])));
@@ -109,15 +126,15 @@ final class RateController extends Controller
         }
 
         sort($days);
-        $result = $rates->apply($room, $nights, self::value($data, 'price'), self::value($data, 'allotment'), $this->staff($request), [
+        $result = $rates->apply($sheet, $nights, self::value($data, 'price'), self::value($data, 'allotment'), $this->staff($request), [
             'range' => ['from' => $from->toDateString(), 'to' => $to->toDateString()],
             'weekdays' => $days,
         ]);
 
-        return $this->back($room, $from, $result);
+        return $this->back($sheet, $from, $result);
     }
 
-    private function back(Room $room, CarbonImmutable $month, RateUpdate $result): RedirectResponse
+    private function back(RateSheet $sheet, CarbonImmutable $month, RateUpdate $result): RedirectResponse
     {
         $message = match (true) {
             $result->changed === 0 => 'Tidak ada yang berubah: nilai malam yang dipilih sudah sama.',
@@ -125,11 +142,22 @@ final class RateController extends Controller
             default => 'Diubah untuk '.$result->changed.' malam.',
         };
 
-        $redirect = redirect()->route('admin.rates.index', ['room' => $room->id, 'month' => $month->format('Y-m')])->with('status', $message);
+        $redirect = redirect()->route('admin.rates.index', self::target($sheet) + ['month' => $month->format('Y-m')])->with('status', $message);
+        $unit = $sheet instanceof ExtrabedRateSheet ? 'extrabed' : 'kamar';
 
         return $result->belowSold > 0
-            ? $redirect->with('warning', 'Pada '.$result->belowSold.' malam, jatah lebih kecil dari kamar yang sudah terjual. Booking yang ada tetap berlaku, dan sisanya 0.')
+            ? $redirect->with('warning', 'Pada '.$result->belowSold.' malam, jatah lebih kecil dari '.$unit.' yang sudah terjual. Booking yang ada tetap berlaku, dan sisanya 0.')
             : $redirect;
+    }
+
+    /**
+     * Isian alamat dan formulir yang menunjuk lembar tarif ini.
+     *
+     * @return array<string, int|string>
+     */
+    private static function target(RateSheet $sheet): array
+    {
+        return $sheet instanceof RoomRateSheet ? ['room' => $sheet->room->id] : ['sheet' => self::EXTRABED];
     }
 
     /**
@@ -138,8 +166,8 @@ final class RateController extends Controller
     private static function valueRules(): array
     {
         return [
-            'price' => ['nullable', 'integer', 'min:0', 'max:'.UpdateRoomRates::MAX_PRICE, 'required_without:allotment'],
-            'allotment' => ['nullable', 'integer', 'min:0', 'max:'.UpdateRoomRates::MAX_ALLOTMENT],
+            'price' => ['nullable', 'integer', 'min:0', 'max:'.NightlyRates::MAX_PRICE, 'required_without:allotment'],
+            'allotment' => ['nullable', 'integer', 'min:0', 'max:'.NightlyRates::MAX_ALLOTMENT],
         ];
     }
 
@@ -180,12 +208,20 @@ final class RateController extends Controller
         return $value === null || $value === '' ? null : (int) $value;
     }
 
-    private function room(Request $request): Room
+    /**
+     * Lembar tarif yang diubah: extrabed hotel aktif, atau kamar hotel aktif (404 untuk kamar hotel lain).
+     */
+    private function sheet(Request $request): RateSheet
     {
-        $room = $this->rooms($this->hotel($request))->firstWhere('id', (int) $request->input('room'));
+        $hotel = $this->hotel($request);
+        if ($request->input('sheet') === self::EXTRABED) {
+            return $this->sheets->extrabeds($hotel);
+        }
+
+        $room = $this->rooms($hotel)->firstWhere('id', (int) $request->input('room'));
         abort_if($room === null, 404);
 
-        return $room;
+        return $this->sheets->room($room);
     }
 
     /**

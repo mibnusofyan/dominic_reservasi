@@ -4,31 +4,27 @@ declare(strict_types=1);
 
 namespace App\Domain\Inventory;
 
-use App\Domain\Catalog\Room;
 use Carbon\CarbonImmutable;
 
 /**
- * Harga, jatah, terjual, dan sisa satu kamar untuk setiap malam dalam sebulan, untuk kalender harga di panel admin
- * (matriks fitur E-13). Terjual dihitung sama dengan pencarian kamar (SoldRooms).
+ * Harga, jatah, terjual, dan sisa setiap malam dalam sebulan, untuk kalender harga kamar dan extrabed di panel admin
+ * (matriks fitur E-13, E-14). Terjual dihitung oleh lembar tarifnya, sama dengan pencarian kamar dan checkout.
  */
 final class RateCalendar
 {
-    public function __construct(private readonly SoldRooms $soldRooms) {}
-
     /**
      * @return list<CalendarNight> urut tanggal, dari tanggal 1 sampai akhir bulan
      */
-    public function month(Room $room, CarbonImmutable $month): array
+    public function month(RateSheet $sheet, CarbonImmutable $month): array
     {
         $first = $month->startOfMonth();
         $last = $month->endOfMonth()->startOfDay();
 
-        $rates = RoomRate::query()
-            ->where('room_id', $room->id)
+        $rates = $sheet->rates()
             ->whereBetween('date', [$first->toDateString(), $last->toDateString()])
             ->get(['date', 'price', 'allotment'])
-            ->keyBy(fn (RoomRate $rate): string => $rate->date->toDateString());
-        $sold = $this->soldRooms->between([$room->id], $first->toDateString(), $last->toDateString())[$room->id] ?? [];
+            ->keyBy(fn (NightlyRate $rate): string => $rate->date->toDateString());
+        $sold = $sheet->sold($first->toDateString(), $last->toDateString());
         $today = today()->toDateString();
 
         $nights = [];

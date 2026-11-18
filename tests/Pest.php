@@ -9,6 +9,7 @@ use App\Domain\Catalog\BedType;
 use App\Domain\Catalog\Room;
 use App\Domain\Catalog\RoomType;
 use App\Domain\Hotel\Hotel;
+use App\Domain\Inventory\CalendarNight;
 use App\Domain\Inventory\RoomRate;
 use App\Domain\Member\Member;
 use App\Domain\Promotion\BookingDiscountType;
@@ -124,4 +125,20 @@ function promoCode(array $attributes = []): PromoCode
 function usePromo(Booking $booking, PromoCode $promo, int $amount = 50_000): void
 {
     $booking->discounts()->create(['type' => BookingDiscountType::PromoCode, 'promo_code_id' => $promo->id, 'label' => 'Kode '.$promo->code, 'amount' => $amount]);
+}
+
+/**
+ * Ringkasan malam di kalender: [harga, jatah, terjual, sisa, keadaan, lewat] per tanggal.
+ *
+ * @param  list<CalendarNight>  $nights
+ * @return array<string, array{?int, ?int, int, int, string, bool}>
+ */
+function calendarNights(array $nights): array
+{
+    $summary = [];
+    foreach ($nights as $night) {
+        $summary[$night->date->toDateString()] = [$night->price, $night->allotment, $night->sold, $night->left(), $night->state()->value, $night->past];
+    }
+
+    return $summary;
 }

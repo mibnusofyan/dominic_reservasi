@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Domain\Inventory;
 
-use App\Domain\Catalog\Room;
 use App\Domain\Staff\Staff;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
@@ -13,31 +12,28 @@ use InvalidArgumentException;
 use Spatie\Activitylog\Models\Activity;
 
 /**
- * Perubahan harga dan jatah kamar per malam oleh staf (matriks fitur E-13; K-09: staf mengisi jatah, sistem menghitung
- * terjual dan sisa). Nilai yang kosong tidak diubah, dan malam yang belum punya baris tarif dibuat dengan nilai yang
- * kosong diisi 0: harga 0 berarti belum dijual, jatah 0 berarti habis. Malam yang sudah lewat tidak bisa diubah.
+ * Perubahan harga dan jatah per malam oleh staf, untuk kamar (matriks fitur E-13) maupun extrabed (E-14). K-09: staf
+ * mengisi jatah, sistem menghitung terjual dan sisa. Nilai yang kosong tidak diubah, dan malam yang belum punya baris
+ * tarif dibuat dengan nilai yang kosong diisi 0: harga 0 berarti belum dijual, jatah 0 berarti habis. Malam yang sudah
+ * lewat tidak bisa diubah.
  *
- * Baris tarif dikunci urut tanggal, sama dengan urutan kunci saat booking dibuat, jadi perubahan jatah yang bersamaan
- * dengan booking kamar terakhir berjalan satu per satu tanpa saling menunggu. Setiap perubahan dicatat di jejak audit
- * (matriks fitur E-26), dengan nilai lama dan baru setiap malam.
+ * Baris tarif dikunci urut tanggal, sama dengan urutan kunci saat booking dibuat (tarif kamar, lalu tarif extrabed),
+ * jadi perubahan jatah yang bersamaan dengan booking kamar atau extrabed terakhir berjalan bergiliran. Setiap perubahan
+ * dicatat di jejak audit (matriks fitur E-26), dengan nilai lama dan baru setiap malam.
  */
-final class UpdateRoomRates
+final class NightlyRates
 {
-    public const string LOG = 'rates';
-
     public const int MAX_NIGHTS = 366;
 
     public const int MAX_PRICE = 100_000_000;
 
     public const int MAX_ALLOTMENT = 999;
 
-    public function __construct(private readonly SoldRooms $soldRooms) {}
-
     /**
      * @param  list<CarbonImmutable>  $nights  malam yang diubah, hari ini atau sesudahnya
      * @param  array<string, mixed>  $context  keterangan tambahan untuk jejak, misalnya rentang dan hari pada ubah massal
      */
-    public function apply(Room $room, array $nights, ?int $price, ?int $allotment, Staff $staff, array $context = []): RateUpdate
+    public function apply(RateSheet $sheet, array $nights, ?int $price, ?int $allotment, Staff $staff, array $context = []): RateUpdate
     {
         $dates = collect($nights)->map(fn (CarbonImmutable $night): string => $night->toDateString())->unique()->sort()->values()->all();
 
@@ -54,14 +50,13 @@ final class UpdateRoomRates
         // Untuk malam yang belum punya baris tarif, FOR UPDATE mengunci celah indeksnya. Dua perubahan bersamaan pada malam
         // kosong yang sama lalu saling menunggu saat menyisipkan, dan MariaDB membatalkan salah satunya (deadlock). Yang
         // dibatalkan diulang dari awal; pada ulangan barisnya sudah ada, jadi nilai lamanya tercatat benar di jejak.
-        return DB::transaction(function () use ($room, $dates, $price, $allotment, $staff, $context): RateUpdate {
-            $existing = RoomRate::query()
-                ->where('room_id', $room->id)
+        return DB::transaction(function () use ($sheet, $dates, $price, $allotment, $staff, $context): RateUpdate {
+            $existing = $sheet->rates()
                 ->whereIn('date', $dates)
                 ->orderBy('date')
                 ->lockForUpdate()
                 ->get(['id', 'date', 'price', 'allotment'])
-                ->keyBy(fn (RoomRate $rate): string => $rate->date->toDateString());
+                ->keyBy(fn (NightlyRate $rate): string => $rate->date->toDateString());
 
             $now = now();
             $rows = [];
@@ -76,7 +71,7 @@ final class UpdateRoomRates
                     continue;
                 }
 
-                $rows[] = ['room_id' => $room->id, 'date' => $date, 'price' => $newPrice, 'allotment' => $newAllotment, 'created_at' => $now, 'updated_at' => $now];
+                $rows[] = $sheet->owner() + ['date' => $date, 'price' => $newPrice, 'allotment' => $newAllotment, 'created_at' => $now, 'updated_at' => $now];
                 $changes[] = [
                     'date' => $date,
                     'from' => $old === null ? null : ['price' => $old->price, 'allotment' => $old->allotment],
@@ -85,17 +80,17 @@ final class UpdateRoomRates
             }
 
             if ($changes !== []) {
-                RoomRate::query()->upsert($rows, ['room_id', 'date'], ['price', 'allotment', 'updated_at']);
+                $sheet->rates()->getModel()->newQuery()->upsert($rows, [...array_keys($sheet->owner()), 'date'], ['price', 'allotment', 'updated_at']);
 
-                activity(self::LOG)
-                    ->performedOn($room)
+                activity($sheet->logName())
+                    ->performedOn($sheet->subject())
                     ->causedBy($staff)
                     ->event('updated')
                     ->withProperties($context + ['price' => $price, 'allotment' => $allotment, 'changes' => $changes])
                     ->log(self::describe($changes));
             }
 
-            $sold = $this->soldRooms->between([$room->id], $dates[0], $dates[count($dates) - 1])[$room->id] ?? [];
+            $sold = $sheet->sold($dates[0], $dates[count($dates) - 1]);
             $finalAllotment = fn (string $date): int => $allotment ?? $existing->get($date)->allotment ?? 0;
             $belowSold = count(array_filter($dates, fn (string $date): bool => ($sold[$date] ?? 0) > $finalAllotment($date)));
 
@@ -104,13 +99,13 @@ final class UpdateRoomRates
     }
 
     /**
-     * Riwayat perubahan harga dan jatah sebuah kamar, terbaru lebih dulu.
+     * Riwayat perubahan harga dan jatah sebuah lembar tarif, terbaru lebih dulu.
      *
      * @return Collection<int, Activity>
      */
-    public function history(Room $room, int $limit = 20): Collection
+    public function history(RateSheet $sheet, int $limit = 20): Collection
     {
-        return Activity::query()->inLog(self::LOG)->forSubject($room)->with('causer')->latest('id')->limit($limit)->get();
+        return Activity::query()->inLog($sheet->logName())->forSubject($sheet->subject())->with('causer')->latest('id')->limit($limit)->get();
     }
 
     /**

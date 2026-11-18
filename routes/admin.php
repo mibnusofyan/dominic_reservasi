@@ -5,9 +5,13 @@ declare(strict_types=1);
 use App\Http\Admin\Controllers\ActiveHotelController;
 use App\Http\Admin\Controllers\BookingController;
 use App\Http\Admin\Controllers\DashboardController;
+use App\Http\Admin\Controllers\EventController;
+use App\Http\Admin\Controllers\FacilityController;
 use App\Http\Admin\Controllers\ForgotPasswordController;
 use App\Http\Admin\Controllers\HomeContentController;
 use App\Http\Admin\Controllers\LoginController;
+use App\Http\Admin\Controllers\PackageController;
+use App\Http\Admin\Controllers\PromoController;
 use App\Http\Admin\Controllers\RateController;
 use App\Http\Admin\Controllers\ResetPasswordController;
 use App\Http\Admin\Controllers\RoomController;
@@ -89,5 +93,28 @@ Route::middleware(['auth:staff', ShareAdminContext::class])->group(function (): 
         Route::put('sliders/{slider}', [SliderController::class, 'update'])->whereNumber('slider')->name('sliders.update');
         Route::post('sliders/{slider}/move', [SliderController::class, 'move'])->whereNumber('slider')->name('sliders.move');
         Route::delete('sliders/{slider}', [SliderController::class, 'destroy'])->whereNumber('slider')->name('sliders.destroy');
+    });
+
+    // Fasilitas, paket, dan promo (matriks fitur E-16), masing-masing untuk staf yang punya hak modulnya.
+    foreach (['facilities' => FacilityController::class, 'packages' => PackageController::class, 'promos' => PromoController::class] as $module => $controller) {
+        Route::middleware('can:'.$module.'.manage')->prefix($module)->name($module.'.')->group(function () use ($controller): void {
+            Route::get('/', [$controller, 'index'])->name('index');
+            Route::get('create', [$controller, 'create'])->name('create');
+            Route::post('/', [$controller, 'store'])->name('store');
+            Route::get('{item}/edit', [$controller, 'edit'])->whereNumber('item')->name('edit');
+            Route::put('{item}', [$controller, 'update'])->whereNumber('item')->name('update');
+            Route::post('{item}/move', [$controller, 'move'])->whereNumber('item')->name('move');
+            Route::delete('{item}', [$controller, 'destroy'])->whereNumber('item')->name('destroy');
+        });
+    }
+
+    // Event dan berita (matriks fitur E-16), untuk staf yang punya hak event.
+    Route::middleware('can:events.manage')->group(function (): void {
+        Route::get('events', [EventController::class, 'index'])->name('events.index');
+        Route::get('events/create', [EventController::class, 'create'])->name('events.create');
+        Route::post('events', [EventController::class, 'store'])->name('events.store');
+        Route::get('events/{event}/edit', [EventController::class, 'edit'])->whereNumber('event')->name('events.edit');
+        Route::put('events/{event}', [EventController::class, 'update'])->whereNumber('event')->name('events.update');
+        Route::delete('events/{event}', [EventController::class, 'destroy'])->whereNumber('event')->name('events.destroy');
     });
 });

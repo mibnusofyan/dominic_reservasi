@@ -170,6 +170,36 @@ final class Gallery
     }
 
     /**
+     * Mengganti gambar tunggal sebuah koleksi, seperti gambar slider atau fasilitas: gambar baru ditambahkan dulu, lalu
+     * gambar lama dihapus beserta berkasnya.
+     *
+     * @param  HasMedia&Model  $model
+     */
+    public static function replace(HasMedia $model, string $collection, UploadedFile $file): Media
+    {
+        $new = $model->addMedia($file)->toMediaCollection($collection);
+        foreach (self::images($model, $collection) as $old) {
+            if (! $old->is($new)) {
+                self::delete($old);
+            }
+        }
+
+        return $new;
+    }
+
+    /**
+     * Menghapus semua gambar sebuah koleksi beserta berkasnya.
+     *
+     * @param  HasMedia&Model  $model
+     */
+    public static function clear(HasMedia $model, string $collection): void
+    {
+        foreach (self::images($model, $collection) as $media) {
+            self::delete($media);
+        }
+    }
+
+    /**
      * @param  HasMedia&Model  $model
      * @return Builder<Media>
      */

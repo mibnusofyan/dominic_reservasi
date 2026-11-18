@@ -16,6 +16,18 @@
         $adminStaff->can('hotels.manage')
             ? ['label' => 'Konten beranda', 'url' => route('admin.home-content.edit'), 'active' => request()->routeIs('admin.home-content.*', 'admin.sliders.*')]
             : null,
+        $adminStaff->can('facilities.manage')
+            ? ['label' => 'Fasilitas', 'url' => route('admin.facilities.index'), 'active' => request()->routeIs('admin.facilities.*')]
+            : null,
+        $adminStaff->can('packages.manage')
+            ? ['label' => 'Paket', 'url' => route('admin.packages.index'), 'active' => request()->routeIs('admin.packages.*')]
+            : null,
+        $adminStaff->can('promos.manage')
+            ? ['label' => 'Promo', 'url' => route('admin.promos.index'), 'active' => request()->routeIs('admin.promos.*')]
+            : null,
+        $adminStaff->can('events.manage')
+            ? ['label' => 'Event', 'url' => route('admin.events.index'), 'active' => request()->routeIs('admin.events.*')]
+            : null,
     ]));
 @endphp
 

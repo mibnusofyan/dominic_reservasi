@@ -10,6 +10,7 @@ declare(strict_types=1);
 return [
     'accepted' => ':Attribute harus disetujui.',
     'after_or_equal' => ':Attribute paling awal :date.',
+    'array' => ':Attribute harus berupa daftar pilihan.',
     'between' => [
         'numeric' => ':Attribute harus antara :min dan :max.',
         'string' => ':Attribute harus antara :min dan :max karakter.',
@@ -31,6 +32,7 @@ return [
     'min' => [
         'numeric' => ':Attribute paling kecil :min.',
         'string' => ':Attribute paling sedikit :min karakter.',
+        'array' => ':Attribute paling sedikit :min pilihan.',
     ],
     'password' => [
         'letters' => ':Attribute harus memuat setidaknya satu huruf.',
@@ -68,5 +70,11 @@ return [
         'rating' => 'penilaian',
         'comment' => 'komentar',
         'reason' => 'alasan pembatalan',
+        'price' => 'harga',
+        'allotment' => 'jatah',
+        'date' => 'tanggal',
+        'from' => 'tanggal awal',
+        'to' => 'tanggal akhir',
+        'days' => 'hari',
     ],
 ];

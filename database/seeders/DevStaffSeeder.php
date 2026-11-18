@@ -34,9 +34,10 @@ class DevStaffSeeder extends Seeder
         );
         $staff->hotels()->sync([1, 2]);
 
-        // Staf biasa dengan hak booking, untuk mencoba modul booking dan batas hotel (TL-07) tanpa hak super admin.
+        // Staf biasa dengan hak booking dan kamar, untuk mencoba modulnya dan batas hotel (TL-07) tanpa hak super admin.
         Permission::findOrCreate('bookings.manage', 'staff');
-        Role::findOrCreate('staf-hotel', 'staff')->syncPermissions(['bookings.manage']);
+        Permission::findOrCreate('rooms.manage', 'staff');
+        Role::findOrCreate('staf-hotel', 'staff')->syncPermissions(['bookings.manage', 'rooms.manage']);
         $staff->syncRoles(['staf-hotel']);
     }
 }

@@ -7,6 +7,9 @@
         $adminStaff->can('bookings.manage')
             ? ['label' => 'Booking', 'url' => route('admin.bookings.index'), 'active' => request()->routeIs('admin.bookings.*')]
             : null,
+        $adminStaff->can('rooms.manage')
+            ? ['label' => 'Harga & jatah', 'url' => route('admin.rates.index'), 'active' => request()->routeIs('admin.rates.*')]
+            : null,
     ]));
 @endphp
 

@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 namespace App\Domain\Inventory;
 
-use App\Domain\Booking\BookingStatus;
 use App\Domain\Catalog\Room;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Ketersediaan dan harga kamar untuk satu masa menginap (matriks fitur C-01 dan C-02; RANCANGAN-SKEMA.md §3.5).
@@ -23,6 +21,8 @@ use Illuminate\Support\Facades\DB;
  */
 final class AvailabilitySearch
 {
+    public function __construct(private readonly SoldRooms $soldRooms) {}
+
     /**
      * @param  Collection<int, Room>  $rooms
      * @return Collection<int, RoomAvailability> dengan urutan yang sama seperti $rooms
@@ -41,7 +41,7 @@ final class AvailabilitySearch
                 $rates[$rate->room_id][$rate->date->toDateString()] = ['price' => $rate->price, 'allotment' => $rate->allotment];
             }
 
-            $sold = $this->sold($ids, $from, $to);
+            $sold = $this->soldRooms->between($ids, $from, $to);
         }
 
         return $rooms->toBase()->map(fn (Room $room): RoomAvailability => $this->evaluate($room, $stay, $rates[$room->id] ?? [], $sold[$room->id] ?? []));
@@ -74,32 +74,7 @@ final class AvailabilitySearch
             $rates[$rate->date->toDateString()] = ['price' => $rate->price, 'allotment' => $rate->allotment];
         }
 
-        return $this->evaluate($room, $stay, $rates, $this->sold([$room->id], $from, $to)[$room->id] ?? []);
-    }
-
-    /**
-     * Jumlah kamar terjual per kamar per malam, dari booking yang masih memegang stok.
-     *
-     * @param  array<int, int>  $ids  ID kamar
-     * @return array<int, array<string, int>>
-     */
-    private function sold(array $ids, string $from, string $to): array
-    {
-        $rows = DB::table('booking_nights')
-            ->join('bookings', 'bookings.id', '=', 'booking_nights.booking_id')
-            ->whereIn('bookings.status', array_map(fn (BookingStatus $status): string => $status->value, BookingStatus::holdingInventory()))
-            ->whereIn('booking_nights.room_id', $ids)
-            ->whereBetween('booking_nights.date', [$from, $to])
-            ->groupBy('booking_nights.room_id', 'booking_nights.date')
-            ->selectRaw('booking_nights.room_id, booking_nights.date, SUM(booking_nights.quantity) AS sold')
-            ->get();
-
-        $sold = [];
-        foreach ($rows as $row) {
-            $sold[(int) $row->room_id][substr((string) $row->date, 0, 10)] = (int) $row->sold;
-        }
-
-        return $sold;
+        return $this->evaluate($room, $stay, $rates, $this->soldRooms->between([$room->id], $from, $to)[$room->id] ?? []);
     }
 
     /**

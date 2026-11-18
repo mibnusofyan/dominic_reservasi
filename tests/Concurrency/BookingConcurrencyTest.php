@@ -17,6 +17,8 @@ use Illuminate\Support\Facades\DB;
 
 const CONCURRENCY_HOTEL_CODE = 'KONKUR';
 
+const CONCURRENCY_PROMO_CODE = 'KONKUR50';
+
 beforeEach(function (): void {
     $this->artisan('migrate', ['--force' => true]);
     removeConcurrencyData();
@@ -39,6 +41,8 @@ function removeConcurrencyData(): void
     $roomIds = DB::table('rooms')->whereIn('hotel_id', $hotelIds)->pluck('id');
 
     DB::table('payments')->whereIn('booking_id', $bookingIds)->delete();
+    DB::table('booking_discounts')->whereIn('booking_id', $bookingIds)->delete();
+    DB::table('promo_codes')->where('code', CONCURRENCY_PROMO_CODE)->delete();
     DB::table('booking_nights')->whereIn('booking_id', $bookingIds)->delete();
     DB::table('booking_rooms')->whereIn('booking_id', $bookingIds)->delete();
     DB::table('bookings')->whereIn('id', $bookingIds)->delete();
@@ -104,7 +108,7 @@ function runBookingWorkers(array $jobs): array
 
 it('menjual kamar terakhir tepat satu kali kepada booking yang datang bersamaan', function (): void {
     $jobs = $this->members
-        ->map(fn (Member $member): array => [(string) $member->id, (string) $this->room->id, $this->checkIn->toDateString(), '2', '600000'])
+        ->map(fn (Member $member): array => [(string) $member->id, (string) $this->room->id, $this->checkIn->toDateString(), '2', '600000', '-'])
         ->values()
         ->all();
 
@@ -121,4 +125,27 @@ it('menjual kamar terakhir tepat satu kali kepada booking yang datang bersamaan'
     $booking = Booking::query()->where('hotel_id', $this->hotel->id)->sole();
     expect($booking->code)->toBe($booked[0]['code'])
         ->and($booking->status)->toBe(BookingStatus::Pending);
+});
+
+it('memakai kuota terakhir kode promo tepat satu kali, walau kamarnya berbeda', function (): void {
+    // Setiap pekerja memesan kamarnya sendiri, jadi yang diperebutkan hanya kuota kode promo dan kunci barisnya.
+    $promo = promoCode(['code' => CONCURRENCY_PROMO_CODE, 'quota' => 1]);
+    $jobs = $this->members->values()->map(function (Member $member, int $index): array {
+        $room = roomFor($this->hotel, ['name' => 'Kamar Promo '.($index + 1)]);
+        ratesFrom($room, $this->checkIn, [300_000, 300_000], allotment: 1);
+
+        return [(string) $member->id, (string) $room->id, $this->checkIn->toDateString(), '2', '550000', CONCURRENCY_PROMO_CODE];
+    })->all();
+
+    $results = runBookingWorkers($jobs);
+    $booked = array_values(array_filter($results, fn (array $result): bool => $result['result'] === 'booked'));
+
+    expect($booked)->toHaveCount(1, 'Hasil pekerja: '.json_encode($results));
+    foreach ($results as $result) {
+        if ($result['result'] !== 'booked') {
+            expect($result)->toBe(['result' => 'unavailable', 'reason' => 'promo:quota_reached']);
+        }
+    }
+
+    expect(DB::table('booking_discounts')->where('promo_code_id', $promo->id)->count())->toBe(1);
 });

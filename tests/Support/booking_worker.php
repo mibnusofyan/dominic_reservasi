@@ -5,7 +5,8 @@
  * menulis "ready", menunggu berkas mulai supaya semua pekerja mulai bersamaan, lalu membuat booking dan menulis
  * hasilnya sebagai JSON.
  *
- * Argumen: id member, id kamar, tanggal check-in, jumlah malam, tagihan yang diharapkan, berkas mulai.
+ * Argumen: id member, id kamar, tanggal check-in, jumlah malam, tagihan yang diharapkan, kode promo ("-" bila tanpa
+ * kode), berkas mulai.
  */
 
 declare(strict_types=1);
@@ -24,7 +25,7 @@ require __DIR__.'/../../vendor/autoload.php';
 $app = require __DIR__.'/../../bootstrap/app.php';
 $app->make(Kernel::class)->bootstrap();
 
-[, $memberId, $roomId, $checkIn, $nights, $amount, $startFile] = $argv;
+[, $memberId, $roomId, $checkIn, $nights, $amount, $promoCode, $startFile] = $argv;
 
 $member = Member::query()->findOrFail((int) $memberId);
 $room = Room::query()->with('hotel')->findOrFail((int) $roomId);
@@ -38,6 +39,7 @@ $request = new BookingRequest(
     guestName: 'Tamu Konkurensi',
     guestPhone: '081234567890',
     expectedAmount: (int) $amount,
+    promoCode: $promoCode === '-' ? null : $promoCode,
 );
 $bookings = $app->make(PlaceBooking::class);
 

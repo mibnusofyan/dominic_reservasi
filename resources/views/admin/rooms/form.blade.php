@@ -106,6 +106,12 @@
     </form>
 
     @if ($editing)
+        <x-admin.card title="Gambar kamar" id="gambar" class="mt-4 scroll-mt-4">
+            <x-admin.image-manager :images="$images" :upload="route('admin.rooms.images.store', ['room' => $room->id])"
+                                   move-route="admin.rooms.images.move" delete-route="admin.rooms.images.destroy"
+                                   :params="['room' => $room->id]" :label="$room->name" />
+        </x-admin.card>
+
         <x-admin.card title="Harga dan jatah" class="mt-4">
             <p>Harga dan jatah per malam diatur di kalender. Kamar baru belum bisa dipesan sebelum malamnya punya harga dan jatah.</p>
             <a href="{{ route('admin.rates.index', ['room' => $room->id]) }}" class="admin-btn-secondary mt-3">Buka kalender kamar ini</a>

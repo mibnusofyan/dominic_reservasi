@@ -1,0 +1,161 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Support;
+
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Spatie\MediaLibrary\HasMedia;
+use Spatie\MediaLibrary\MediaCollections\Models\Media;
+
+/**
+ * Gambar sebuah model di satu koleksi media (kamar sekarang, konten hotel nanti): unggah, ubah urutan, dan hapus.
+ * Urutan koleksi adalah urutan tampil, dan gambar pertama menjadi sampul. Ukuran kecil dan besarnya dibuat lewat
+ * antrean (HasImages); selama belum jadi, situs memakai gambar aslinya.
+ */
+final class Gallery
+{
+    public const int MAX_IMAGES = 10;
+
+    public const int MAX_KILOBYTES = 5 * 1024;
+
+    /** Sisi terpanjang. GD memakai sekitar 4 byte per piksel saat membuat ukuran turunan: 5000 × 5000 ≈ 100 MB. */
+    public const int MAX_SIDE = 5000;
+
+    public const array MIMES = ['jpeg', 'png', 'webp'];
+
+    /**
+     * Gambar di koleksi itu, menurut urutan tampil.
+     *
+     * @param  HasMedia&Model  $model
+     * @return Collection<int, Media>
+     */
+    public static function images(HasMedia $model, string $collection): Collection
+    {
+        return self::query($model, $collection)->get();
+    }
+
+    /**
+     * Aturan validasi unggahan untuk isian "images", dengan sisa tempat di koleksi itu.
+     *
+     * @param  HasMedia&Model  $model
+     * @return array<string, list<string>>
+     */
+    public static function rules(HasMedia $model, string $collection): array
+    {
+        return [
+            'images' => ['required', 'array', 'min:1', 'max:'.self::spaceLeft($model, $collection)],
+            'images.*' => ['required', 'file', 'image', 'mimes:'.implode(',', self::MIMES), 'max:'.self::MAX_KILOBYTES,
+                'dimensions:max_width='.self::MAX_SIDE.',max_height='.self::MAX_SIDE],
+        ];
+    }
+
+    /**
+     * Pesan validasi unggahan dalam bahasa staf.
+     *
+     * @param  HasMedia&Model  $model
+     * @return array<string, string>
+     */
+    public static function messages(HasMedia $model, string $collection): array
+    {
+        $count = self::query($model, $collection)->count();
+
+        return [
+            'images.required' => 'Pilih paling sedikit satu gambar.',
+            'images.max' => 'Paling banyak '.self::MAX_IMAGES.' gambar; sekarang sudah ada '.$count.', jadi tambahkan paling banyak :max gambar lagi.',
+            'images.*.uploaded' => 'Salah satu gambar gagal diunggah. Ukurannya mungkin melebihi batas server.',
+            'images.*.image' => 'Berkas itu bukan gambar.',
+            'images.*.mimes' => 'Gambar harus berformat JPEG, PNG, atau WebP.',
+            'images.*.max' => 'Setiap gambar paling besar '.(self::MAX_KILOBYTES / 1024).' MB.',
+            'images.*.dimensions' => 'Setiap gambar paling besar '.self::MAX_SIDE.' × '.self::MAX_SIDE.' piksel.',
+        ];
+    }
+
+    /**
+     * Jumlah gambar yang masih bisa ditambahkan ke koleksi itu.
+     *
+     * @param  HasMedia&Model  $model
+     */
+    public static function spaceLeft(HasMedia $model, string $collection): int
+    {
+        return max(0, self::MAX_IMAGES - self::query($model, $collection)->count());
+    }
+
+    /**
+     * Menambahkan gambar di akhir urutan.
+     *
+     * @param  HasMedia&Model  $model
+     * @param  list<UploadedFile>  $files
+     */
+    public static function add(HasMedia $model, string $collection, array $files): int
+    {
+        foreach ($files as $file) {
+            $model->addMedia($file)->toMediaCollection($collection);
+        }
+
+        return count($files);
+    }
+
+    /**
+     * Gambar milik model dan koleksi itu; selain itu 404.
+     *
+     * @param  HasMedia&Model  $model
+     */
+    public static function find(HasMedia $model, string $collection, int $id): Media
+    {
+        return self::query($model, $collection)->whereKey($id)->firstOrFail();
+    }
+
+    /**
+     * Memindahkan satu gambar satu langkah ke atas (-1) atau ke bawah (1). Urutan koleksi ditulis ulang 1..n.
+     *
+     * @param  HasMedia&Model  $model
+     * @return bool false bila gambar sudah paling atas atau paling bawah
+     */
+    public static function move(HasMedia $model, string $collection, Media $media, int $step): bool
+    {
+        return DB::transaction(function () use ($model, $collection, $media, $step): bool {
+            $ids = self::query($model, $collection)->lockForUpdate()->pluck('id')->map(fn (mixed $id): int => (int) $id)->values()->all();
+            $from = array_search((int) $media->getKey(), $ids, true);
+            if (! is_int($from)) {
+                return false;
+            }
+
+            $to = $from + $step;
+            if ($to < 0 || $to >= count($ids)) {
+                return false;
+            }
+
+            [$ids[$from], $ids[$to]] = [$ids[$to], $ids[$from]];
+            Media::setNewOrder($ids);
+
+            return true;
+        });
+    }
+
+    /**
+     * Menghapus gambar beserta berkas asli dan ukuran turunannya.
+     */
+    public static function delete(Media $media): void
+    {
+        $media->delete();
+    }
+
+    /**
+     * @param  HasMedia&Model  $model
+     * @return Builder<Media>
+     */
+    private static function query(HasMedia $model, string $collection): Builder
+    {
+        return Media::query()
+            ->where('model_type', $model->getMorphClass())
+            ->where('model_id', $model->getKey())
+            ->where('collection_name', $collection)
+            ->orderBy('order_column')
+            ->orderBy('id');
+    }
+}

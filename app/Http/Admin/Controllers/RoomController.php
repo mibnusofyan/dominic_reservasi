@@ -14,6 +14,7 @@ use App\Domain\Inventory\NightlyRates;
 use App\Domain\Staff\ActiveHotel;
 use App\Domain\Staff\Staff;
 use App\Http\Controllers\Controller;
+use App\Support\Gallery;
 use App\Support\SortOrder;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
@@ -75,7 +76,12 @@ final class RoomController extends Controller
         $hotel = $this->hotel($request);
         $model = $this->room($hotel, $room);
 
-        return view('admin.rooms.form', ['room' => $model, 'types' => $this->types($hotel), 'unfinished' => self::unfinishedBookings($model)]);
+        return view('admin.rooms.form', [
+            'room' => $model,
+            'types' => $this->types($hotel),
+            'unfinished' => self::unfinishedBookings($model),
+            'images' => Gallery::images($model, RoomImageController::COLLECTION),
+        ]);
     }
 
     public function update(Request $request, int $room): RedirectResponse

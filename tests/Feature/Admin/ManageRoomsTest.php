@@ -151,8 +151,10 @@ it('memindahkan urutan kamar naik dan turun', function (): void {
     $this->actingAs($this->staff, 'staff')->post($this->rooms.'/'.$c->id.'/move', ['direction' => 'up'])->assertRedirect($this->rooms);
     expect(roomOrder($this->hotel))->toBe(['A', 'C', 'B']);
 
-    // Paling atas tidak bisa naik lagi; kamar yang sudah dihapus tidak ikut diurutkan.
-    $this->actingAs($this->staff, 'staff')->post($this->rooms.'/'.$a->id.'/move', ['direction' => 'up']);
+    // Paling atas tidak bisa naik lagi, dan kembali tanpa galat; kamar yang sudah dihapus tidak ikut diurutkan.
+    $this->actingAs($this->staff, 'staff')->post($this->rooms.'/'.$a->id.'/move', ['direction' => 'up'])->assertRedirect($this->rooms);
+    $last = Room::query()->where('name', 'B')->sole();
+    $this->actingAs($this->staff, 'staff')->post($this->rooms.'/'.$last->id.'/move', ['direction' => 'down'])->assertRedirect($this->rooms);
     expect(roomOrder($this->hotel))->toBe(['A', 'C', 'B'])
         ->and(Room::withTrashed()->find($gone->id)?->sort_order)->toBe(4);
 

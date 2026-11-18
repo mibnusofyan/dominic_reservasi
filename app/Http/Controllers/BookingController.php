@@ -50,7 +50,7 @@ final class BookingController extends Controller
             ->where('code', $code)
             ->where('hotel_id', $currentHotel->require()->id)
             ->where('member_id', $member->id)
-            ->with(['hotel.domains', 'rooms', 'payments', 'discounts.promoCode'])
+            ->with(['hotel.domains', 'rooms', 'payments', 'discounts.promoCode', 'review'])
             ->first();
 
         abort_if($booking === null, 404);
@@ -59,6 +59,8 @@ final class BookingController extends Controller
             'booking' => $booking,
             'payment' => self::payable($booking),
             'invoiceUrl' => $booking->status === BookingStatus::Paid ? $notifier->invoiceUrl($booking) : null,
+            // Setelah menginap: tautan ke formulir ulasan, selama booking ini belum punya ulasan (matriks fitur C-15).
+            'reviewUrl' => $booking->isReviewable() && $booking->review === null ? $notifier->reviewUrl($booking) : null,
         ]);
     }
 

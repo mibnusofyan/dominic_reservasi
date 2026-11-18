@@ -21,6 +21,7 @@ use App\Http\Controllers\Member\UnsubscribeController;
 use App\Http\Controllers\Member\VerifyEmailController;
 use App\Http\Controllers\OfferController;
 use App\Http\Controllers\PrivacyPolicyController;
+use App\Http\Controllers\ReviewController;
 use App\Http\Controllers\RobotsController;
 use App\Http\Controllers\RoomController;
 use App\Http\Controllers\SearchController;
@@ -125,4 +126,11 @@ Route::middleware(RequireHotel::class)->group(function (): void {
 
     // Invoice PDF lewat alamat bertanda tangan, bisa dibuka dari email tanpa masuk. Tanda tangannya atas path saja.
     Route::get('invoices/{code}', InvoiceController::class)->middleware('signed:relative')->name('invoices.show');
+
+    // Formulir ulasan lewat alamat bertanda tangan dari email undangan, bisa diisi tanpa masuk. Formulir dan kirimannya
+    // memakai tanda tangan yang sama, karena path-nya sama.
+    Route::get('reviews/{code}', [ReviewController::class, 'create'])->middleware('signed:relative')->name('reviews.create');
+    Route::post('reviews/{code}', [ReviewController::class, 'store'])
+        ->middleware(['signed:relative', 'throttle:6,1'])
+        ->name('reviews.store');
 });

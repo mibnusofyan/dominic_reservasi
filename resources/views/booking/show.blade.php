@@ -3,6 +3,8 @@
     use App\Support\Money;
 
     $status = $booking->status;
+    // Booking lunas yang tanggal check-out-nya sudah lewat: tamu sudah menginap dan bisa menulis ulasan.
+    $stayed = $booking->isReviewable();
     $line = $booking->rooms->first();
     $nights = $booking->check_in_date->diffInDays($booking->check_out_date);
     $card = 'rounded-sm border border-stone-200 bg-white p-6 shadow-sm';
@@ -34,7 +36,7 @@
         ])>
             <p class="font-bold">{{ __('site.booking.status.'.$status->value) }}</p>
             <p class="mt-1 text-sm leading-relaxed">
-                {{ __('site.booking.status_detail.'.$status->value, ['time' => $booking->expires_at?->translatedFormat('j F Y, H:i') ?? '']) }}
+                {{ __('site.booking.status_detail.'.($stayed ? 'stayed' : $status->value), ['time' => $booking->expires_at?->translatedFormat('j F Y, H:i') ?? '']) }}
             </p>
             @if ($status === BookingStatus::Pending && $payment !== null)
                 <a href="{{ $payment->checkout_url }}" class="btn-brand mt-4 inline-block">{{ __('site.booking.pay_now') }}</a>
@@ -43,6 +45,18 @@
                 <a href="{{ $invoiceUrl }}" class="btn-brand mt-4 inline-block">{{ __('site.invoice.download') }}</a>
             @endif
         </section>
+
+        @if ($stayed)
+            <section aria-labelledby="ulasan" class="{{ $card }}">
+                <h2 id="ulasan" class="{{ $title }}">{{ __('site.review.heading') }}</h2>
+                @if ($reviewUrl !== null)
+                    <p class="mt-2 text-sm leading-relaxed text-stone-600">{{ __('site.review.invite') }}</p>
+                    <a href="{{ $reviewUrl }}" class="btn-brand mt-4 inline-block">{{ __('site.review.write') }}</a>
+                @else
+                    <p class="mt-2 text-sm leading-relaxed text-stone-600">{{ __('site.review.received') }} {{ __('site.review.moderation') }}</p>
+                @endif
+            </section>
+        @endif
 
         <section aria-labelledby="rincian" class="{{ $card }}">
             <h2 id="rincian" class="{{ $title }}">{{ __('site.booking.details') }}</h2>

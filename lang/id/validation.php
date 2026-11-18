@@ -65,5 +65,7 @@ return [
         'guests' => 'jumlah tamu',
         'rooms' => 'jumlah kamar',
         'extrabeds' => 'jumlah extrabed',
+        'rating' => 'penilaian',
+        'comment' => 'komentar',
     ],
 ];

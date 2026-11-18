@@ -18,4 +18,15 @@ return [
     // Panjang catatan permintaan khusus (matriks fitur C-10).
     'max_special_request' => 500,
 
+    /*
+    | Undangan ulasan (matriks fitur D-07): dikirim sehari setelah tanggal check-out (MATRIKS-FITUR.md A.7). Hanya
+    | check-out dalam tujuh hari terakhir yang diundang, supaya penjadwal yang sempat berhenti masih menyusul, tanpa
+    | mengundang ribuan booking lama hasil impor sekaligus.
+    */
+    'review_invite_after_days' => 1,
+    'review_invite_window_days' => 7,
+
+    // Panjang komentar ulasan.
+    'max_review_comment' => 2000,
+
 ];

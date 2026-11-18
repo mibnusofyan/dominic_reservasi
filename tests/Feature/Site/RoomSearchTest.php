@@ -2,10 +2,13 @@
 
 declare(strict_types=1);
 
+use App\Domain\Booking\BookingStatus;
 use App\Domain\Catalog\Room;
 use App\Domain\Hotel\Hotel;
 use App\Domain\Inventory\RoomRate;
 use App\Domain\Inventory\Stay;
+use App\Domain\Member\Review;
+use App\Domain\Member\ReviewStatus;
 use App\Http\Middleware\SetLocale;
 use Carbon\CarbonImmutable;
 
@@ -187,4 +190,27 @@ it('menampilkan hasil pencarian dalam bahasa Inggris', function (): void {
         ->assertSee('1 room available.')
         ->assertSee('Total for 1 night, 1 room')
         ->assertSee('Sold out for these dates.');
+});
+
+it('tidak mengubah harga dan daftar kamar saat hotel punya ulasan yang tampil (TL-08)', function (): void {
+    $room = roomFor($this->hotel, ['name' => 'Kamar Berulasan']);
+    nightlyRates($room, $this->checkIn, [300_000, 350_000]);
+    // Pencarian sistem lama menggabungkan tabel ulasan, sehingga harga kamar yang punya dua ulasan aktif ikut berlipat.
+    // Ulasan kini per hotel dan dihitung terpisah dari harga.
+    foreach ([5, 4] as $offset => $rating) {
+        $past = bookNights($room, [today()->subDays(40 + $offset)->toDateString()], 1, BookingStatus::Paid);
+        Review::query()->create([
+            'booking_id' => $past->id, 'member_id' => $past->member_id, 'hotel_id' => $this->hotel->id,
+            'rating' => $rating, 'status' => ReviewStatus::Published, 'published_at' => now(),
+        ]);
+    }
+    $sameStay = fn ($results): bool => $results->count() === 1 && $results->first()->roomSubtotal() === 650_000;
+
+    $this->get($this->base.'/rooms'.stayQuery($this->checkIn))
+        ->assertOk()
+        ->assertViewHas('results', $sameStay)
+        ->assertSee('Rp650.000');
+    $this->get('http://dominicgroups.test/search'.stayQuery($this->checkIn))
+        ->assertOk()
+        ->assertViewHas('results', $sameStay);
 });

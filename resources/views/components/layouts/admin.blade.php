@@ -1,5 +1,15 @@
 @props(['title' => 'Panel Admin'])
 
+@php
+    // Menu panel admin; modul hanya tampil bagi staf yang punya haknya.
+    $navItems = array_values(array_filter([
+        ['label' => 'Dashboard', 'url' => route('admin.dashboard'), 'active' => request()->routeIs('admin.dashboard')],
+        $adminStaff->can('bookings.manage')
+            ? ['label' => 'Booking', 'url' => route('admin.bookings.index'), 'active' => request()->routeIs('admin.bookings.*')]
+            : null,
+    ]));
+@endphp
+
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
@@ -14,15 +24,17 @@
         <aside class="hidden w-60 shrink-0 flex-col bg-slate-900 text-slate-200 md:flex">
             <div class="px-5 py-5 text-base font-semibold text-white">Panel Admin</div>
 
-            <nav class="flex-1 space-y-1 px-3 text-sm">
-                <a href="{{ route('admin.dashboard') }}"
-                   @class([
-                       'block rounded-md px-3 py-2',
-                       'bg-slate-800 text-white' => request()->routeIs('admin.dashboard'),
-                       'hover:bg-slate-800' => ! request()->routeIs('admin.dashboard'),
-                   ])>
-                    Dashboard
-                </a>
+            <nav aria-label="Menu admin" class="flex-1 space-y-1 px-3 text-sm">
+                @foreach ($navItems as $item)
+                    <a href="{{ $item['url'] }}" @if ($item['active']) aria-current="page" @endif
+                       @class([
+                           'block rounded-md px-3 py-2',
+                           'bg-slate-800 text-white' => $item['active'],
+                           'hover:bg-slate-800' => ! $item['active'],
+                       ])>
+                        {{ $item['label'] }}
+                    </a>
+                @endforeach
             </nav>
         </aside>
 
@@ -55,7 +67,21 @@
                 </div>
             </header>
 
-            <main class="flex-1 p-6">
+            {{-- Di layar kecil menu samping disembunyikan; menunya pindah ke baris ini. --}}
+            <nav aria-label="Menu admin" class="flex gap-1 overflow-x-auto border-b border-slate-200 bg-white px-4 py-2 text-sm md:hidden">
+                @foreach ($navItems as $item)
+                    <a href="{{ $item['url'] }}" @if ($item['active']) aria-current="page" @endif
+                       @class([
+                           'shrink-0 rounded-md px-3 py-1.5',
+                           'bg-slate-900 text-white' => $item['active'],
+                           'text-slate-700 hover:bg-slate-100' => ! $item['active'],
+                       ])>
+                        {{ $item['label'] }}
+                    </a>
+                @endforeach
+            </nav>
+
+            <main class="flex-1 p-4 sm:p-6">
                 <h1 class="text-xl font-semibold">{{ $title }}</h1>
 
                 <div class="mt-5">

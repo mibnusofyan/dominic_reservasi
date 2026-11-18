@@ -6,14 +6,15 @@ namespace Database\Seeders;
 
 use App\Domain\Staff\Staff;
 use Illuminate\Database\Seeder;
+use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 
 /**
  * Akun staf untuk pengembangan lokal saja. DatabaseSeeder hanya memanggilnya di lingkungan
  * "local"; di staging dan produksi, staf berasal dari perintah impor dan mengatur password sendiri.
  *
- * Login lokal: admin@dominic.test (super admin) dan staf@dominic.test (hanya hotel 1 dan 2),
- * keduanya dengan password "password".
+ * Login lokal: admin@dominic.test (super admin) dan staf@dominic.test (hanya hotel 1 dan 2, dengan
+ * hak booking), keduanya dengan password "password".
  */
 class DevStaffSeeder extends Seeder
 {
@@ -32,5 +33,10 @@ class DevStaffSeeder extends Seeder
             ['first_name' => 'Staf', 'last_name' => 'Lokal', 'password' => 'password', 'is_active' => true],
         );
         $staff->hotels()->sync([1, 2]);
+
+        // Staf biasa dengan hak booking, untuk mencoba modul booking dan batas hotel (TL-07) tanpa hak super admin.
+        Permission::findOrCreate('bookings.manage', 'staff');
+        Role::findOrCreate('staf-hotel', 'staff')->syncPermissions(['bookings.manage']);
+        $staff->syncRoles(['staf-hotel']);
     }
 }

@@ -1,0 +1,7 @@
+@props(['label', 'for'])
+
+{{-- Satu isian di formulir filter admin: label kecil di atas isian dari slot. --}}
+<div {{ $attributes }}>
+    <label for="{{ $for }}" class="block text-xs font-medium text-slate-600">{{ $label }}</label>
+    <div class="mt-1">{{ $slot }}</div>
+</div>

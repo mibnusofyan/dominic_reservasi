@@ -82,12 +82,7 @@ final class SliderController extends Controller
         ]);
 
         if ($request->hasFile('image')) {
-            $new = $model->addMedia($this->image($request))->toMediaCollection(self::COLLECTION);
-            foreach (Gallery::images($model, self::COLLECTION) as $old) {
-                if (! $old->is($new)) {
-                    Gallery::delete($old);
-                }
-            }
+            Gallery::replace($model, self::COLLECTION, $this->image($request));
         }
 
         return redirect()->route('admin.sliders.edit', ['slider' => $model->id])->with('status', 'Slider disimpan.');

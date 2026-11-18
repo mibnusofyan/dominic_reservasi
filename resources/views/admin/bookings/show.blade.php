@@ -1,6 +1,12 @@
 @php
+    use App\Domain\Booking\BookingEvent;
     use App\Domain\Booking\BookingSource;
+    use App\Domain\Booking\BookingStatus;
+    use App\Domain\Booking\CancelBooking;
+    use App\Domain\Member\Member;
     use App\Domain\Payment\GatewayCode;
+    use App\Domain\Staff\Staff;
+    use App\Http\Admin\StatusBadge;
     use App\Support\Money;
 
     $nights = (int) $booking->check_in_date->diffInDays($booking->check_out_date);
@@ -22,6 +28,9 @@
         <span>Dibuat {{ $booking->created_at?->translatedFormat('j F Y, H:i') }}</span>
         @if ($booking->paid_at !== null)
             <span>Lunas {{ $booking->paid_at->translatedFormat('j F Y, H:i') }}</span>
+        @endif
+        @if ($booking->cancelled_at !== null)
+            <span>Dibatalkan {{ $booking->cancelled_at->translatedFormat('j F Y, H:i') }}</span>
         @endif
         @if ($invoiceUrl !== null)
             <a href="{{ $invoiceUrl }}" class="admin-btn-secondary">Unduh invoice (PDF)</a>
@@ -210,4 +219,81 @@
             </dd>
         </dl>
     </x-admin.card>
+
+    {{-- Jejak perubahan status (matriks fitur E-26). --}}
+    <x-admin.card title="Riwayat status" class="mt-4">
+        @if ($history->isEmpty())
+            <p>Belum ada catatan. Riwayat status dicatat sejak sistem baru; booking dari sistem lama tidak punya riwayat.</p>
+        @else
+            <ol class="space-y-3">
+                @foreach ($history as $entry)
+                    @php
+                        $causer = $entry->causer;
+                        $actor = match (true) {
+                            $causer instanceof Staff => 'Staf: '.$causer->fullName(),
+                            $causer instanceof Member => 'Tamu: '.$causer->displayName(),
+                            $entry->causer_type !== null => 'Akun yang sudah dihapus',
+                            default => 'Sistem',
+                        };
+                        $from = BookingStatus::tryFrom((string) $entry->getProperty('from'));
+                    @endphp
+                    <li class="border-l-2 border-slate-200 pl-3">
+                        <div class="flex flex-wrap gap-x-3 text-xs text-slate-500">
+                            <span>{{ $entry->created_at?->translatedFormat('j M Y, H:i') }}</span>
+                            <span>{{ $actor }}</span>
+                        </div>
+                        <div class="font-medium text-slate-900">{{ $entry->description }}</div>
+                        @if ($entry->event === BookingEvent::Cancelled->value)
+                            <p class="mt-1 whitespace-pre-line">Alasan: {{ $entry->getProperty('reason') }}</p>
+                            <p class="text-xs text-slate-500">
+                                @if ($from !== null) Sebelumnya {{ StatusBadge::booking($from)[0] }} · @endif
+                                {{ $entry->getProperty('guest_notified') ? 'Email pemberitahuan dikirim ke tamu' : 'Tanpa email ke tamu' }}
+                            </p>
+                        @elseif ($entry->getProperty('invoice_number') !== null)
+                            <p class="text-xs text-slate-500">
+                                Tagihan {{ $entry->getProperty('invoice_number') }}
+                                @if ($entry->getProperty('amount') !== null) · {{ Money::rupiah((int) $entry->getProperty('amount')) }} @endif
+                                @if ($entry->getProperty('method')) · {{ $entry->getProperty('method') }} @endif
+                            </p>
+                        @endif
+                    </li>
+                @endforeach
+            </ol>
+        @endif
+    </x-admin.card>
+
+    {{-- Pembatalan oleh staf (matriks fitur E-28), hanya untuk booking yang masih menunggu atau lunas. --}}
+    @if ($booking->status->holdsInventory())
+        <x-admin.card title="Batalkan booking" class="mt-4">
+            <p>
+                Stok kamar, extrabed, dan kuota kode promo booking ini kembali tersedia, dan tagihan yang masih menunggu tidak
+                bisa dibayar lagi. Pembatalan tidak mengembalikan dana: bila booking sudah lunas, pengembalian dana diurus hotel
+                di luar sistem.
+            </p>
+            <form method="POST" action="{{ route('admin.bookings.cancel', ['code' => $booking->code]) }}" class="mt-4 space-y-4">
+                @csrf
+                <input type="hidden" name="status" value="{{ $booking->status->value }}">
+                <div>
+                    <label for="reason" class="block text-sm font-medium text-slate-700">Alasan pembatalan</label>
+                    <textarea id="reason" name="reason" rows="3" maxlength="{{ CancelBooking::MAX_REASON }}" required
+                              aria-describedby="reason-hint @error('reason') reason-error @enderror"
+                              @error('reason') aria-invalid="true" @enderror
+                              class="admin-input mt-1">{{ old('reason') }}</textarea>
+                    <p id="reason-hint" class="mt-1 text-xs text-slate-500">Hanya terlihat oleh staf, tidak dikirim ke tamu.</p>
+                    @error('reason')
+                        <p id="reason-error" class="mt-1 text-sm text-red-700">{{ $message }}</p>
+                    @enderror
+                    @error('status')
+                        <p class="mt-1 text-sm text-red-700">{{ $message }}</p>
+                    @enderror
+                </div>
+                <label class="flex items-start gap-2">
+                    <input type="checkbox" name="notify_guest" value="1" class="mt-0.5"
+                           @checked(session()->hasOldInput() ? old('notify_guest') : true)>
+                    <span>Kirim email pemberitahuan ke tamu ({{ $booking->member->email }})</span>
+                </label>
+                <button type="submit" class="admin-btn-danger">Batalkan booking</button>
+            </form>
+        </x-admin.card>
+    @endif
 </x-layouts.admin>

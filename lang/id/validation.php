@@ -67,5 +67,6 @@ return [
         'extrabeds' => 'jumlah extrabed',
         'rating' => 'penilaian',
         'comment' => 'komentar',
+        'reason' => 'alasan pembatalan',
     ],
 ];

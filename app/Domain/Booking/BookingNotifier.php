@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Booking;
 
 use App\Domain\Inventory\Stay;
+use App\Notifications\BookingCancelled;
 use App\Notifications\BookingConfirmed;
 use App\Notifications\BookingExpired;
 use App\Notifications\BookingPaidForHotel;
@@ -58,6 +59,16 @@ final class BookingNotifier
         $booking->member->notify(
             (new BookingExpired($booking, $this->hotelUrl($booking).route('rooms.index', StaySearch::query($stay), false)))->locale($this->locale($booking)),
         );
+    }
+
+    /**
+     * Pemberitahuan ke tamu bahwa hotel membatalkan bookingnya (matriks fitur E-28).
+     */
+    public function cancelled(Booking $booking): void
+    {
+        $booking->loadMissing(['member', 'hotel.domains', 'rooms']);
+
+        $booking->member->notify((new BookingCancelled($booking, $this->statusUrl($booking)))->locale($this->locale($booking)));
     }
 
     /**

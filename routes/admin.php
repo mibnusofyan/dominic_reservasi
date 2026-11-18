@@ -35,9 +35,12 @@ Route::middleware(['auth:staff', ShareAdminContext::class])->group(function (): 
     Route::put('active-hotel', [ActiveHotelController::class, 'update'])->name('active-hotel.update');
     Route::post('logout', [LoginController::class, 'destroy'])->name('logout');
 
-    // Booking hotel aktif (matriks fitur E-05, E-27), untuk staf yang punya hak booking.
+    // Booking hotel aktif (matriks fitur E-05, E-06, E-27, E-28), untuk staf yang punya hak booking.
     Route::middleware('can:bookings.manage')->group(function (): void {
         Route::get('bookings', [BookingController::class, 'index'])->name('bookings.index');
+        // Didaftarkan sebelum bookings/{code}, supaya "export" tidak dibaca sebagai kode booking.
+        Route::get('bookings/export', [BookingController::class, 'export'])->name('bookings.export');
         Route::get('bookings/{code}', [BookingController::class, 'show'])->name('bookings.show');
+        Route::post('bookings/{code}/cancel', [BookingController::class, 'cancel'])->name('bookings.cancel');
     });
 });

@@ -421,6 +421,13 @@ return [
             'action' => 'Write a review',
             'moderation' => 'Reviews appear on the hotel website after the hotel staff have checked them. If you would rather not write one, simply ignore this email.',
         ],
+        'cancelled' => [
+            'subject' => 'Booking :code was cancelled by the hotel',
+            'intro' => 'Your booking at :hotel was cancelled by the hotel.',
+            'refund' => 'The hotel handles the refund of your payment directly.',
+            'action' => 'View booking',
+            'contact' => 'If you have any questions, contact the hotel: :contact.',
+        ],
     ],
     'fake_payment' => [
         'title' => 'Simulated payment',

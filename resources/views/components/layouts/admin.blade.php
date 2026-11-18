@@ -84,6 +84,8 @@
             <main class="flex-1 p-4 sm:p-6">
                 <h1 class="text-xl font-semibold">{{ $title }}</h1>
 
+                <x-admin.flash class="mt-4" />
+
                 <div class="mt-5">
                     {{ $slot }}
                 </div>

@@ -8,6 +8,9 @@
             ? ['label' => 'Booking', 'url' => route('admin.bookings.index'), 'active' => request()->routeIs('admin.bookings.*')]
             : null,
         $adminStaff->can('rooms.manage')
+            ? ['label' => 'Kamar', 'url' => route('admin.rooms.index'), 'active' => request()->routeIs('admin.rooms.*', 'admin.room-types.*')]
+            : null,
+        $adminStaff->can('rooms.manage')
             ? ['label' => 'Harga & jatah', 'url' => route('admin.rates.index'), 'active' => request()->routeIs('admin.rates.*')]
             : null,
     ]));

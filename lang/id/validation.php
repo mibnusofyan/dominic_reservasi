@@ -76,5 +76,12 @@ return [
         'from' => 'tanggal awal',
         'to' => 'tanggal akhir',
         'days' => 'hari',
+        'name' => 'nama',
+        'room_type_id' => 'tipe kamar',
+        'description' => 'deskripsi',
+        'capacity' => 'kapasitas',
+        'bed_type' => 'jenis kasur',
+        'base_price' => 'harga normal',
+        'direction' => 'arah',
     ],
 ];

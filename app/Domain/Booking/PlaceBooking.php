@@ -26,6 +26,7 @@ final class PlaceBooking
         private readonly BookingCodes $codes,
         private readonly PaymentGateway $gateway,
         private readonly SettleBooking $settle,
+        private readonly BookingNotifier $notifier,
     ) {}
 
     /**
@@ -71,6 +72,7 @@ final class PlaceBooking
         }
 
         $payment->forceFill(['checkout_url' => $checkout->url, 'gateway_reference' => $checkout->reference])->save();
+        $this->notifier->placed($booking);
 
         return $payment->setRelation('booking', $booking);
     }
@@ -89,6 +91,7 @@ final class PlaceBooking
             'hotel_id' => $request->hotel->id,
             'member_id' => $member->id,
             'source' => BookingSource::Web,
+            'locale' => app()->getLocale(),
             'status' => BookingStatus::Pending,
             'check_in_date' => $stay->checkIn->toDateString(),
             'check_out_date' => $stay->checkOut()->toDateString(),

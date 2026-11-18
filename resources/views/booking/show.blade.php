@@ -22,7 +22,8 @@
 
 {{-- Status dan rincian satu booking milik member yang sedang masuk (matriks fitur C-13). --}}
 <x-layouts.site :title="__('site.booking.title', ['code' => $booking->code])">
-    <x-site.page-header :title="__('site.booking.title', ['code' => $booking->code])" :breadcrumbs="[__('site.booking.breadcrumb') => null]" />
+    <x-site.page-header :title="__('site.booking.title', ['code' => $booking->code])"
+                        :breadcrumbs="[__('site.booking.history') => route('bookings.index'), $booking->code => null]" />
 
     <div class="mx-auto max-w-3xl space-y-6 px-4 py-10">
         <section role="status" @class([
@@ -37,6 +38,9 @@
             </p>
             @if ($status === BookingStatus::Pending && $payment !== null)
                 <a href="{{ $payment->checkout_url }}" class="btn-brand mt-4 inline-block">{{ __('site.booking.pay_now') }}</a>
+            @endif
+            @if ($invoiceUrl !== null)
+                <a href="{{ $invoiceUrl }}" class="btn-brand mt-4 inline-block">{{ __('site.invoice.download') }}</a>
             @endif
         </section>
 

@@ -10,10 +10,6 @@ use Illuminate\Support\Facades\Route;
 | Alamat situs lama yang dialihkan permanen (301) ke situs baru. Daftar alamat diambil dari route
 | sistem lama (routes/web.php dan routes/web_landing.php).
 |
-| Belum dialihkan karena halamannya dibuat di fase berikutnya, dan dialihkan bersama fasenya:
-| - booking (Fase 5): history, reservasi-checkout, detail-booking/{kode}, detail-booking-pay,
-|   invoice/booking/{kode}.
-|
 | Tidak dialihkan: events_api dan facilities_api (keluaran untuk aplikasi mobile lama, keputusan K-08).
 */
 
@@ -46,7 +42,20 @@ Route::middleware(RequireHotel::class)->group(function (): void {
     Route::get('event-details-mobile/{id}', [LegacyRedirectController::class, 'event']);
 
     Route::get('galery/{id}', [LegacyRedirectController::class, 'gallery']);
+
+    // Detail dan invoice booking. Halaman lama tidak memeriksa pemilik booking; halaman baru hanya untuk pemiliknya,
+    // jadi perlu masuk. Tautan invoice lama tidak bertanda tangan, jadi membawa ke halaman booking, tempat invoice
+    // bisa diunduh.
+    Route::get('detail-booking/{code}', fn (string $code) => redirect()->route('bookings.show', ['code' => $code], 301));
+    Route::get('invoice/booking/{code}', fn (string $code) => redirect()->route('bookings.show', ['code' => $code], 301));
+    // Keluaran JSON lama untuk tombol bayar di riwayat; tombol bayar kini ada di riwayat booking.
+    Route::permanentRedirect('detail-booking-pay', '/bookings');
+    // Checkout lama bergantung pada pencarian yang disimpan di sesi; checkout baru dimulai dari pencarian kamar.
+    Route::permanentRedirect('reservasi-checkout', '/rooms');
 });
+
+// Riwayat booking ada di semua host.
+Route::permanentRedirect('history', '/bookings');
 
 // Gambar lama berlaku di semua host, karena email lama memuat gambar dari situs grup maupun situs hotel.
 Route::get('assets/{path}', [LegacyRedirectController::class, 'image'])->where('path', '(?:images|thumbnail)/.+');

@@ -83,5 +83,7 @@ return [
         'bed_type' => 'jenis kasur',
         'base_price' => 'harga normal',
         'direction' => 'arah',
+        'images' => 'gambar',
+        'images.*' => 'gambar',
     ],
 ];

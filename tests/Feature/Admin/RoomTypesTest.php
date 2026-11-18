@@ -107,8 +107,9 @@ it('memindahkan urutan tipe kamar naik dan turun', function (): void {
         ->and($foreign->fresh()?->sort_order)->toBe(1);
 
     $this->actingAs($this->staff, 'staff')->post($this->types.'/'.$a->id.'/move', ['direction' => 'down']);
-    $this->actingAs($this->staff, 'staff')->post($this->types.'/'.$a->id.'/move', ['direction' => 'down']);
-    $this->actingAs($this->staff, 'staff')->post($this->types.'/'.$b->id.'/move', ['direction' => 'up']);
+    // Di ujung urutan tidak ada yang berubah, dan kembali tanpa galat.
+    $this->actingAs($this->staff, 'staff')->post($this->types.'/'.$a->id.'/move', ['direction' => 'down'])->assertRedirect($this->types);
+    $this->actingAs($this->staff, 'staff')->post($this->types.'/'.$b->id.'/move', ['direction' => 'up'])->assertRedirect($this->types);
     expect(typeOrder($this->hotel))->toBe(['B', 'C', 'A']);
 
     $this->actingAs($this->staff, 'staff')->post($this->types.'/'.$c->id.'/move', ['direction' => 'samping'])->assertSessionHasErrors('direction');

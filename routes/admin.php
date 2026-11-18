@@ -10,6 +10,7 @@ use App\Http\Admin\Controllers\LoginController;
 use App\Http\Admin\Controllers\RateController;
 use App\Http\Admin\Controllers\ResetPasswordController;
 use App\Http\Admin\Controllers\RoomController;
+use App\Http\Admin\Controllers\RoomImageController;
 use App\Http\Admin\Controllers\RoomTypeController;
 use App\Http\Admin\Middleware\ShareAdminContext;
 use Illuminate\Support\Facades\Route;
@@ -56,6 +57,9 @@ Route::middleware(['auth:staff', ShareAdminContext::class])->group(function (): 
         Route::put('rooms/{room}', [RoomController::class, 'update'])->whereNumber('room')->name('rooms.update');
         Route::post('rooms/{room}/move', [RoomController::class, 'move'])->whereNumber('room')->name('rooms.move');
         Route::delete('rooms/{room}', [RoomController::class, 'destroy'])->whereNumber('room')->name('rooms.destroy');
+        Route::post('rooms/{room}/images', [RoomImageController::class, 'store'])->whereNumber('room')->name('rooms.images.store');
+        Route::post('rooms/{room}/images/{image}/move', [RoomImageController::class, 'move'])->whereNumber(['room', 'image'])->name('rooms.images.move');
+        Route::delete('rooms/{room}/images/{image}', [RoomImageController::class, 'destroy'])->whereNumber(['room', 'image'])->name('rooms.images.destroy');
 
         Route::get('room-types', [RoomTypeController::class, 'index'])->name('room-types.index');
         Route::post('room-types', [RoomTypeController::class, 'store'])->name('room-types.store');

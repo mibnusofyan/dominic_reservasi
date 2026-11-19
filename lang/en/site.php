@@ -54,6 +54,16 @@ return [
             'salutation' => 'Regards, :app',
         ],
     ],
+    'member_created' => [
+        'mail' => [
+            'subject' => 'Your account at :hotel has been created',
+            'greeting' => 'Hello :name,',
+            'intro' => 'The staff of :hotel created a member account for this email address. With it you can book rooms and see your booking history at all our hotels. Create your password with the button below.',
+            'action' => 'Create password',
+            'renew' => 'If the link is no longer valid, open the login page on our website, choose "Forgot your password?", and enter this email address.',
+            'ignore' => 'If you did not ask for this account, you can ignore this email.',
+        ],
+    ],
     'register' => [
         'title' => 'Sign up',
         'intro' => 'Create an account to book rooms and see your booking history. One account works at all our hotels.',

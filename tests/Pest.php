@@ -175,3 +175,16 @@ function galleryPhoto(GalleryCategory $category, string $title, int $order, bool
 
     return $photo;
 }
+
+/**
+ * Member dengan satu booking di hotel kamar itu, sepuluh hari lagi; atribut tambahan menimpa bawaan factory.
+ *
+ * @param  array<string, mixed>  $attributes
+ */
+function guestMember(Room $room, array $attributes = [], BookingStatus $status = BookingStatus::Paid): Member
+{
+    $member = Member::factory()->create($attributes);
+    bookNights($room, [CarbonImmutable::today()->addDays(10)->toDateString()], 1, $status, member: $member);
+
+    return $member;
+}

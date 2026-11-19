@@ -48,9 +48,13 @@
                 <dd>{{ $booking->guest_phone ?? '—' }}</dd>
                 <dt class="{{ $dt }}">Akun member</dt>
                 <dd>
-                    {{ $booking->member->displayName() }}
                     @if ($booking->member->trashed())
+                        {{ $booking->member->displayName() }}
                         <span class="text-slate-500">(akun sudah dihapus)</span>
+                    @elseif ($adminStaff->can('members.manage'))
+                        <a href="{{ route('admin.members.show', ['member' => $booking->member->id]) }}" class="admin-link">{{ $booking->member->displayName() }}</a>
+                    @else
+                        {{ $booking->member->displayName() }}
                     @endif
                 </dd>
             </dl>

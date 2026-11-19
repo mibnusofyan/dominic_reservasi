@@ -7,6 +7,7 @@ namespace App\Http\Admin\Filters;
 use App\Domain\Booking\Booking;
 use App\Domain\Booking\BookingStatus;
 use App\Domain\Catalog\Room;
+use App\Support\PhoneNumber;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -95,7 +96,7 @@ final readonly class BookingFilter
     private function applyKeyword(Builder $query): void
     {
         $like = '%'.addcslashes($this->keyword, '\\%_').'%';
-        $phones = self::phoneVariants($this->keyword);
+        $phones = PhoneNumber::searchVariants($this->keyword);
 
         $query->where(function (Builder $match) use ($like, $phones): void {
             $match->where('code', 'like', $like)
@@ -105,7 +106,7 @@ final readonly class BookingFilter
 
             // Telepon dicocokkan tanpa spasi dan tanda baca, dengan awalan 0 maupun 62.
             foreach ($phones as $digits) {
-                $match->orWhereRaw("REPLACE(REPLACE(REPLACE(REPLACE(guest_phone, ' ', ''), '-', ''), '+', ''), '.', '') LIKE ?", ['%'.$digits.'%']);
+                $match->orWhereRaw(PhoneNumber::digitsSql('guest_phone').' LIKE ?', ['%'.$digits.'%']);
             }
         });
     }
@@ -135,27 +136,6 @@ final readonly class BookingFilter
         if ($this->to !== null) {
             $query->where($column, '<=', $this->to->toDateString());
         }
-    }
-
-    /**
-     * Bentuk angka telepon yang dicari, hanya bila kata kuncinya berupa nomor, supaya kode booking yang memuat angka tidak
-     * ikut dicocokkan sebagai telepon.
-     *
-     * @return list<string>
-     */
-    private static function phoneVariants(string $keyword): array
-    {
-        $digits = (string) preg_replace('/\D+/', '', $keyword);
-
-        if (strlen($digits) < 6 || preg_match('/^[\d\s().+-]+$/', $keyword) !== 1) {
-            return [];
-        }
-
-        return match (true) {
-            str_starts_with($digits, '62') => [$digits, '0'.substr($digits, 2)],
-            str_starts_with($digits, '0') => [$digits, '62'.substr($digits, 1)],
-            default => [$digits],
-        };
     }
 
     private static function text(mixed $value): string

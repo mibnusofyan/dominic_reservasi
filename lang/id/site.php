@@ -54,6 +54,16 @@ return [
             'salutation' => 'Salam, :app',
         ],
     ],
+    'member_created' => [
+        'mail' => [
+            'subject' => 'Akun Anda di :hotel sudah dibuat',
+            'greeting' => 'Halo :name,',
+            'intro' => 'Staf :hotel membuat akun member untuk email ini. Dengan akun ini Anda bisa memesan kamar dan melihat riwayat pemesanan di semua hotel kami. Buat password Anda lewat tombol di bawah.',
+            'action' => 'Buat password',
+            'renew' => 'Bila tautannya sudah tidak berlaku, buka halaman masuk di situs kami, pilih "Lupa password?", lalu masukkan email ini.',
+            'ignore' => 'Bila Anda tidak merasa meminta akun ini, abaikan email ini.',
+        ],
+    ],
     'register' => [
         'title' => 'Daftar',
         'intro' => 'Buat akun untuk memesan kamar dan melihat riwayat pemesanan Anda. Satu akun berlaku di semua hotel kami.',

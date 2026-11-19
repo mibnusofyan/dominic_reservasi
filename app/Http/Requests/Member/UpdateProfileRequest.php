@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Member;
 
+use App\Domain\Member\Member;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -37,7 +38,7 @@ final class UpdateProfileRequest extends FormRequest
         return [
             'first_name' => ['required', 'string', 'max:50'],
             'last_name' => ['nullable', 'string', 'max:100'],
-            'phone' => ['nullable', 'string', 'max:20', 'regex:/^\+?\(?[0-9][0-9 ().-]{6,}$/'],
+            'phone' => ['nullable', 'string', 'max:20', 'regex:'.Member::PHONE_PATTERN],
             'country_id' => ['required', 'integer', Rule::exists('countries', 'id')],
             'accepts_marketing' => ['nullable', 'boolean'],
         ];

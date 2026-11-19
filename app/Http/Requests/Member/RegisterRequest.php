@@ -44,7 +44,7 @@ final class RegisterRequest extends FormRequest
             'first_name' => ['required', 'string', 'max:50'],
             'last_name' => ['nullable', 'string', 'max:100'],
             'email' => ['required', 'string', 'email', 'max:150'],
-            'phone' => ['nullable', 'string', 'max:20', 'regex:/^\+?\(?[0-9][0-9 ().-]{6,}$/'],
+            'phone' => ['nullable', 'string', 'max:20', 'regex:'.Member::PHONE_PATTERN],
             'country_id' => ['required', 'integer', Rule::exists('countries', 'id')],
             'password' => ['required', 'confirmed', Password::min(Member::MIN_PASSWORD_LENGTH)],
             'privacy' => ['accepted'],

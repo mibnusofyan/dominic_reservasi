@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace App\Domain\Member;
 
 use App\Domain\Booking\Booking;
+use App\Domain\Hotel\Hotel;
 use App\Notifications\MemberResetPassword;
 use App\Notifications\MemberVerifyEmail;
 use Database\Factories\MemberFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -30,6 +32,8 @@ use Illuminate\Support\Facades\URL;
  * @property int|null $country_id
  * @property bool $accepts_marketing
  * @property Carbon|null $email_verified_at
+ * @property Carbon|null $joined_at
+ * @property int|null $created_by_hotel_id hotel yang stafnya menambahkan member ini di panel admin
  */
 class Member extends Authenticatable implements MustVerifyEmail
 {
@@ -41,6 +45,9 @@ class Member extends Authenticatable implements MustVerifyEmail
 
     /** Panjang minimal password member (matriks fitur B-01). */
     public const int MIN_PASSWORD_LENGTH = 8;
+
+    /** Bentuk nomor telepon yang diterima: angka, boleh diawali plus, dengan spasi dan tanda baca umum. */
+    public const string PHONE_PATTERN = '/^\+?\(?[0-9][0-9 ().-]{6,}$/';
 
     protected $guarded = ['id'];
 
@@ -110,6 +117,20 @@ class Member extends Authenticatable implements MustVerifyEmail
     }
 
     /**
+     * Member yang boleh dilihat staf sebuah hotel (matriks fitur E-19): tamu yang pernah booking di hotel itu, apa pun
+     * status booking-nya, dan member yang ditambahkan staf hotel itu sendiri sebelum booking pertamanya.
+     *
+     * @return Builder<self>
+     */
+    public static function guestsOf(Hotel $hotel): Builder
+    {
+        return self::query()->where(function (Builder $query) use ($hotel): void {
+            $query->whereHas('bookings', fn (Builder $bookings) => $bookings->where('hotel_id', $hotel->id))
+                ->orWhere('created_by_hotel_id', $hotel->id);
+        });
+    }
+
+    /**
      * Nama yang ditampilkan di situs: nama lengkap, atau email bila nama kosong.
      */
     public function displayName(): string
@@ -120,11 +141,28 @@ class Member extends Authenticatable implements MustVerifyEmail
     }
 
     /**
+     * Member sudah punya password untuk masuk dengan email. Member yang hanya masuk lewat Google tidak punya password;
+     * member lama yang belum pernah masuk dengan password masih menyimpan MD5-nya.
+     */
+    public function hasPassword(): bool
+    {
+        return $this->password !== null || $this->legacy_password !== null;
+    }
+
+    /**
      * @return BelongsTo<Country, $this>
      */
     public function country(): BelongsTo
     {
         return $this->belongsTo(Country::class);
+    }
+
+    /**
+     * @return BelongsTo<Hotel, $this>
+     */
+    public function createdByHotel(): BelongsTo
+    {
+        return $this->belongsTo(Hotel::class, 'created_by_hotel_id');
     }
 
     /**

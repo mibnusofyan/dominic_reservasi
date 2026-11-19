@@ -6,6 +6,7 @@ namespace App\Http\Requests;
 
 use App\Domain\Booking\PickupPoint;
 use App\Domain\Inventory\Stay;
+use App\Domain\Member\Member;
 use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -51,7 +52,7 @@ final class CheckoutRequest extends FormRequest
             'special_request' => ['nullable', 'string', 'max:'.config('booking.max_special_request')],
             'guest_name' => ['required', 'string', 'max:150'],
             // Telepon wajib sebelum booking, minimal 11 digit seperti sistem lama (matriks fitur B-08).
-            'phone' => ['required', 'string', 'max:20', 'regex:/^\+?\(?[0-9][0-9 ().-]{6,}$/',
+            'phone' => ['required', 'string', 'max:20', 'regex:'.Member::PHONE_PATTERN,
                 static function (string $attribute, mixed $value, Closure $fail): void {
                     if (preg_match_all('/\d/', (string) $value) < 11) {
                         $fail(__('site.checkout.phone_digits'));

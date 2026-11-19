@@ -8,6 +8,8 @@ use App\Http\Admin\Controllers\DashboardController;
 use App\Http\Admin\Controllers\EventController;
 use App\Http\Admin\Controllers\FacilityController;
 use App\Http\Admin\Controllers\ForgotPasswordController;
+use App\Http\Admin\Controllers\GalleryCategoryController;
+use App\Http\Admin\Controllers\GalleryPhotoController;
 use App\Http\Admin\Controllers\HomeContentController;
 use App\Http\Admin\Controllers\LoginController;
 use App\Http\Admin\Controllers\PackageController;
@@ -107,6 +109,21 @@ Route::middleware(['auth:staff', ShareAdminContext::class])->group(function (): 
             Route::delete('{item}', [$controller, 'destroy'])->whereNumber('item')->name('destroy');
         });
     }
+
+    // Galeri: kategori utama, subkategori, dan foto (matriks fitur E-16, A-06), untuk staf yang punya hak galeri.
+    Route::middleware('can:gallery.manage')->prefix('gallery')->name('gallery.')->group(function (): void {
+        Route::get('/', [GalleryCategoryController::class, 'index'])->name('index');
+        Route::post('categories', [GalleryCategoryController::class, 'store'])->name('categories.store');
+        Route::get('categories/{category}', [GalleryCategoryController::class, 'show'])->whereNumber('category')->name('categories.show');
+        Route::put('categories/{category}', [GalleryCategoryController::class, 'update'])->whereNumber('category')->name('categories.update');
+        Route::post('categories/{category}/move', [GalleryCategoryController::class, 'move'])->whereNumber('category')->name('categories.move');
+        Route::delete('categories/{category}', [GalleryCategoryController::class, 'destroy'])->whereNumber('category')->name('categories.destroy');
+        Route::post('categories/{category}/photos', [GalleryPhotoController::class, 'store'])->whereNumber('category')->name('photos.store');
+        Route::get('photos/{photo}/edit', [GalleryPhotoController::class, 'edit'])->whereNumber('photo')->name('photos.edit');
+        Route::put('photos/{photo}', [GalleryPhotoController::class, 'update'])->whereNumber('photo')->name('photos.update');
+        Route::post('photos/{photo}/move', [GalleryPhotoController::class, 'move'])->whereNumber('photo')->name('photos.move');
+        Route::delete('photos/{photo}', [GalleryPhotoController::class, 'destroy'])->whereNumber('photo')->name('photos.destroy');
+    });
 
     // Event dan berita (matriks fitur E-16), untuk staf yang punya hak event.
     Route::middleware('can:events.manage')->group(function (): void {

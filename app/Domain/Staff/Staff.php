@@ -74,6 +74,15 @@ class Staff extends Authenticatable implements HasMedia
     }
 
     /**
+     * Staf sudah membuat password, jadi bisa masuk. Akun baru dan akun hasil impor belum punya password sampai stafnya
+     * membuatnya lewat tautan di email.
+     */
+    public function hasPassword(): bool
+    {
+        return $this->password !== null;
+    }
+
+    /**
      * Hotel yang boleh dibuka staf ini: semua hotel aktif untuk super admin,
      * selain itu hanya hotel yang ditugaskan.
      *

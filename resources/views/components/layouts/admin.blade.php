@@ -43,6 +43,12 @@
         $adminStaff->can('events.manage')
             ? ['label' => 'Event', 'url' => route('admin.events.index'), 'active' => request()->routeIs('admin.events.*')]
             : null,
+        $adminStaff->can('access.manage')
+            ? ['label' => 'Staf', 'url' => route('admin.staff.index'), 'active' => request()->routeIs('admin.staff.*')]
+            : null,
+        $adminStaff->can('access.manage')
+            ? ['label' => 'Posisi', 'url' => route('admin.positions.index'), 'active' => request()->routeIs('admin.positions.*')]
+            : null,
     ]));
 @endphp
 

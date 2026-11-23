@@ -15,6 +15,7 @@ use App\Http\Admin\Controllers\LoginController;
 use App\Http\Admin\Controllers\LoyaltyTierController;
 use App\Http\Admin\Controllers\MemberController;
 use App\Http\Admin\Controllers\PackageController;
+use App\Http\Admin\Controllers\PositionController;
 use App\Http\Admin\Controllers\PromoCodeController;
 use App\Http\Admin\Controllers\PromoController;
 use App\Http\Admin\Controllers\RateController;
@@ -24,6 +25,7 @@ use App\Http\Admin\Controllers\RoomController;
 use App\Http\Admin\Controllers\RoomImageController;
 use App\Http\Admin\Controllers\RoomTypeController;
 use App\Http\Admin\Controllers\SliderController;
+use App\Http\Admin\Controllers\StaffController;
 use App\Http\Admin\Middleware\ShareAdminContext;
 use Illuminate\Support\Facades\Route;
 
@@ -94,6 +96,23 @@ Route::middleware(['auth:staff', ShareAdminContext::class])->group(function (): 
         Route::post('/', [LoyaltyTierController::class, 'store'])->name('store');
         Route::put('{tier}', [LoyaltyTierController::class, 'update'])->whereNumber('tier')->name('update');
         Route::delete('{tier}', [LoyaltyTierController::class, 'destroy'])->whereNumber('tier')->name('destroy');
+    });
+
+    // Akun staf serta posisi dan haknya (matriks fitur E-21), hanya untuk super admin.
+    Route::middleware('can:access.manage')->group(function (): void {
+        Route::get('staff', [StaffController::class, 'index'])->name('staff.index');
+        Route::get('staff/create', [StaffController::class, 'create'])->name('staff.create');
+        Route::post('staff', [StaffController::class, 'store'])->name('staff.store');
+        Route::get('staff/{staff}/edit', [StaffController::class, 'edit'])->whereNumber('staff')->name('staff.edit');
+        Route::put('staff/{staff}', [StaffController::class, 'update'])->whereNumber('staff')->name('staff.update');
+        Route::post('staff/{staff}/password-link', [StaffController::class, 'sendPasswordLink'])->whereNumber('staff')->name('staff.password-link');
+
+        Route::get('positions', [PositionController::class, 'index'])->name('positions.index');
+        Route::get('positions/create', [PositionController::class, 'create'])->name('positions.create');
+        Route::post('positions', [PositionController::class, 'store'])->name('positions.store');
+        Route::get('positions/{position}/edit', [PositionController::class, 'edit'])->whereNumber('position')->name('positions.edit');
+        Route::put('positions/{position}', [PositionController::class, 'update'])->whereNumber('position')->name('positions.update');
+        Route::delete('positions/{position}', [PositionController::class, 'destroy'])->whereNumber('position')->name('positions.destroy');
     });
 
     // Kamar, tipe kamar, serta harga dan jatah per malam (matriks fitur E-11 sampai E-14), untuk staf yang punya hak kamar.

@@ -209,6 +209,12 @@ return [
             'news' => 'Berita dan acara terbaru',
             'review' => 'Kata tamu tentang kami',
         ],
+        'review' => [
+            'rating' => 'Penilaian :rating dari 5',
+            'stay' => 'Menginap :month',
+            'reply' => 'Balasan dari :hotel',
+            'guest' => 'Tamu',
+        ],
     ],
     'search' => [
         'check_in' => 'Check-in',
@@ -385,7 +391,7 @@ return [
         'comment' => 'Ceritakan pengalaman Anda',
         'comment_hint' => 'Paling banyak :max karakter.',
         'submit' => 'Kirim ulasan',
-        'moderation' => 'Ulasan tampil di situs hotel setelah diperiksa staf hotel.',
+        'moderation' => 'Ulasan tampil di situs hotel bersama nama depan Anda setelah diperiksa staf hotel.',
         'thanks' => 'Terima kasih, ulasan Anda sudah kami terima.',
         'received' => 'Ulasan untuk booking ini sudah kami terima.',
     ],
@@ -429,7 +435,7 @@ return [
             'subject' => 'Bagaimana menginap Anda di :hotel?',
             'intro' => 'Terima kasih telah menginap di :hotel. Kami ingin tahu pengalaman Anda: cukup beri nilai 1 sampai 5, komentar boleh dikosongkan.',
             'action' => 'Tulis ulasan',
-            'moderation' => 'Ulasan tampil di situs hotel setelah diperiksa staf hotel. Bila tidak ingin menulis ulasan, abaikan saja email ini.',
+            'moderation' => 'Ulasan tampil di situs hotel bersama nama depan Anda setelah diperiksa staf hotel. Bila tidak ingin menulis ulasan, abaikan saja email ini.',
         ],
         'cancelled' => [
             'subject' => 'Booking :code dibatalkan oleh hotel',

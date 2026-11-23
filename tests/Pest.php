@@ -14,6 +14,8 @@ use App\Domain\Hotel\Hotel;
 use App\Domain\Inventory\CalendarNight;
 use App\Domain\Inventory\RoomRate;
 use App\Domain\Member\Member;
+use App\Domain\Member\Review;
+use App\Domain\Member\ReviewStatus;
 use App\Domain\Promotion\BookingDiscountType;
 use App\Domain\Promotion\LoyaltyTier;
 use App\Domain\Promotion\PromoCode;
@@ -202,4 +204,23 @@ function provisionalLoyaltyTier(): LoyaltyTier
     $tier->update(['is_active' => true]);
 
     return $tier;
+}
+
+/**
+ * Ulasan tamu atas booking lunas yang sudah check-out sepuluh hari lalu di hotel kamar itu.
+ *
+ * @param  array<string, mixed>  $attributes
+ */
+function reviewFor(Room $room, int $rating, ReviewStatus $status = ReviewStatus::Pending, array $attributes = [], ?Member $member = null): Review
+{
+    $member ??= Member::factory()->create();
+    $booking = bookNights($room, [CarbonImmutable::today()->subDays(11)->toDateString()], 1, BookingStatus::Paid, member: $member);
+
+    return Review::query()->create($attributes + [
+        'booking_id' => $booking->id,
+        'member_id' => $member->id,
+        'hotel_id' => $room->hotel_id,
+        'rating' => $rating,
+        'status' => $status,
+    ]);
 }

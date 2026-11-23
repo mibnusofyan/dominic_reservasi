@@ -63,6 +63,10 @@ class AppServiceProvider extends ServiceProvider
         // permission bernama sama sebelum gate ini, sehingga role yang kebetulan memilikinya akan lolos.
         Gate::define('access.manage', static fn (Staff $staff): bool => $staff->isSuperAdmin());
 
+        // Data, domain, dan status hotel, seperti di sistem lama hanya super admin. Bukan hotels.manage: permission hasil
+        // impor itu dipakai untuk konten beranda hotel aktif.
+        Gate::define('hotel-settings.manage', static fn (Staff $staff): bool => $staff->isSuperAdmin());
+
         // Akun member: juga menerima password MD5 dari sistem lama, lalu menggantinya saat login.
         Auth::provider('members', static fn (Application $app): MemberUserProvider => new MemberUserProvider($app->make('hash'), Member::class));
     }

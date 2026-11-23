@@ -83,16 +83,16 @@ class Staff extends Authenticatable implements HasMedia
     }
 
     /**
-     * Hotel yang boleh dibuka staf ini: semua hotel aktif untuk super admin,
-     * selain itu hanya hotel yang ditugaskan.
+     * Hotel yang boleh dibuka staf ini di panel admin, hotel aktif lebih dulu. Super admin membuka semua hotel, juga hotel
+     * nonaktif, misalnya hotel baru yang masih disiapkan; staf lain hanya hotel aktif yang ditugaskan kepadanya.
      *
      * @return Collection<int, Hotel>
      */
     public function accessibleHotels(): Collection
     {
-        $query = $this->isSuperAdmin() ? Hotel::query() : $this->hotels();
+        $query = $this->isSuperAdmin() ? Hotel::query() : $this->hotels()->where('hotels.is_active', true);
 
-        return $query->where('is_active', true)->orderBy('hotels.id')->get();
+        return $query->orderByDesc('hotels.is_active')->orderBy('hotels.id')->get();
     }
 
     public function canAccessHotel(Hotel $hotel): bool

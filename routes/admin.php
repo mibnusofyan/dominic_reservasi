@@ -11,6 +11,8 @@ use App\Http\Admin\Controllers\ForgotPasswordController;
 use App\Http\Admin\Controllers\GalleryCategoryController;
 use App\Http\Admin\Controllers\GalleryPhotoController;
 use App\Http\Admin\Controllers\HomeContentController;
+use App\Http\Admin\Controllers\HotelController;
+use App\Http\Admin\Controllers\HotelDomainController;
 use App\Http\Admin\Controllers\LoginController;
 use App\Http\Admin\Controllers\LoyaltyTierController;
 use App\Http\Admin\Controllers\MemberController;
@@ -96,6 +98,18 @@ Route::middleware(['auth:staff', ShareAdminContext::class])->group(function (): 
         Route::post('/', [LoyaltyTierController::class, 'store'])->name('store');
         Route::put('{tier}', [LoyaltyTierController::class, 'update'])->whereNumber('tier')->name('update');
         Route::delete('{tier}', [LoyaltyTierController::class, 'destroy'])->whereNumber('tier')->name('destroy');
+    });
+
+    // Data, gambar, domain, dan status hotel (matriks fitur E-22), hanya untuk super admin.
+    Route::middleware('can:hotel-settings.manage')->prefix('hotels')->name('hotels.')->group(function (): void {
+        Route::get('/', [HotelController::class, 'index'])->name('index');
+        Route::get('create', [HotelController::class, 'create'])->name('create');
+        Route::post('/', [HotelController::class, 'store'])->name('store');
+        Route::get('{hotel}/edit', [HotelController::class, 'edit'])->whereNumber('hotel')->name('edit');
+        Route::put('{hotel}', [HotelController::class, 'update'])->whereNumber('hotel')->name('update');
+        Route::post('{hotel}/domains', [HotelDomainController::class, 'store'])->whereNumber('hotel')->name('domains.store');
+        Route::put('{hotel}/domains/{domain}/primary', [HotelDomainController::class, 'makePrimary'])->whereNumber(['hotel', 'domain'])->name('domains.primary');
+        Route::delete('{hotel}/domains/{domain}', [HotelDomainController::class, 'destroy'])->whereNumber(['hotel', 'domain'])->name('domains.destroy');
     });
 
     // Akun staf serta posisi dan haknya (matriks fitur E-21), hanya untuk super admin.

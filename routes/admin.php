@@ -17,6 +17,7 @@ use App\Http\Admin\Controllers\LoginController;
 use App\Http\Admin\Controllers\LoyaltyTierController;
 use App\Http\Admin\Controllers\MemberController;
 use App\Http\Admin\Controllers\PackageController;
+use App\Http\Admin\Controllers\PaymentSettingsController;
 use App\Http\Admin\Controllers\PositionController;
 use App\Http\Admin\Controllers\PromoCodeController;
 use App\Http\Admin\Controllers\PromoController;
@@ -110,6 +111,12 @@ Route::middleware(['auth:staff', ShareAdminContext::class])->group(function (): 
         Route::post('{hotel}/domains', [HotelDomainController::class, 'store'])->whereNumber('hotel')->name('domains.store');
         Route::put('{hotel}/domains/{domain}/primary', [HotelDomainController::class, 'makePrimary'])->whereNumber(['hotel', 'domain'])->name('domains.primary');
         Route::delete('{hotel}/domains/{domain}', [HotelDomainController::class, 'destroy'])->whereNumber(['hotel', 'domain'])->name('domains.destroy');
+    });
+
+    // Biaya admin dan batas bayar akun Doku (matriks fitur E-23), hanya untuk super admin.
+    Route::middleware('can:payment-settings.manage')->prefix('payment-settings')->name('payment-settings.')->group(function (): void {
+        Route::get('/', [PaymentSettingsController::class, 'index'])->name('index');
+        Route::put('{account}', [PaymentSettingsController::class, 'update'])->whereNumber('account')->name('update');
     });
 
     // Akun staf serta posisi dan haknya (matriks fitur E-21), hanya untuk super admin.

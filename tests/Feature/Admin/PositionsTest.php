@@ -182,5 +182,5 @@ it('menawarkan tepat hak modul yang diperiksa route admin', function (): void {
         ->all();
 
     // Sisanya gate khusus super admin, yang memang tidak bisa diberikan lewat posisi.
-    expect($abilities)->toEqualCanonicalizing([...array_keys(Permissions::MODULES), 'loyalty-tiers.manage', 'access.manage', 'hotel-settings.manage']);
+    expect($abilities)->toEqualCanonicalizing([...array_keys(Permissions::MODULES), 'loyalty-tiers.manage', 'access.manage', 'hotel-settings.manage', 'payment-settings.manage']);
 });

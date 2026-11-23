@@ -46,6 +46,9 @@
         $adminStaff->can('hotel-settings.manage')
             ? ['label' => 'Hotel', 'url' => route('admin.hotels.index'), 'active' => request()->routeIs('admin.hotels.*')]
             : null,
+        $adminStaff->can('payment-settings.manage')
+            ? ['label' => 'Pembayaran', 'url' => route('admin.payment-settings.index'), 'active' => request()->routeIs('admin.payment-settings.*')]
+            : null,
         $adminStaff->can('access.manage')
             ? ['label' => 'Staf', 'url' => route('admin.staff.index'), 'active' => request()->routeIs('admin.staff.*')]
             : null,

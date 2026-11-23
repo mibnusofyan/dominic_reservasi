@@ -15,9 +15,11 @@ use App\Domain\Inventory\CalendarNight;
 use App\Domain\Inventory\RoomRate;
 use App\Domain\Member\Member;
 use App\Domain\Promotion\BookingDiscountType;
+use App\Domain\Promotion\LoyaltyTier;
 use App\Domain\Promotion\PromoCode;
 use App\Domain\Promotion\PromoDiscountType;
 use Carbon\CarbonImmutable;
+use Database\Seeders\LoyaltyTierSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Str;
@@ -187,4 +189,17 @@ function guestMember(Room $room, array $attributes = [], BookingStatus $status =
     bookNights($room, [CarbonImmutable::today()->addDays(10)->toDateString()], 1, $status, member: $member);
 
     return $member;
+}
+
+/**
+ * Tingkat diskon tamu berulang dengan angka sementara dari LoyaltyTierSeeder (5% setelah 3 kali menginap), dinyalakan
+ * seperti oleh super admin. Di luar lokal seeder itu membuatnya nonaktif (MATRIKS-FITUR.md A.7).
+ */
+function provisionalLoyaltyTier(): LoyaltyTier
+{
+    app(LoyaltyTierSeeder::class)->run();
+    $tier = LoyaltyTier::query()->sole();
+    $tier->update(['is_active' => true]);
+
+    return $tier;
 }

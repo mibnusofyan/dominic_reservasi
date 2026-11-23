@@ -11,7 +11,6 @@ use App\Domain\Promotion\LoyaltyCheck;
 use App\Domain\Promotion\LoyaltyTier;
 use App\Domain\Promotion\PromoCheck;
 use App\Domain\Promotion\PromoDiscountType;
-use Database\Seeders\LoyaltyTierSeeder;
 
 beforeEach(function (): void {
     $this->hotel = Hotel::factory()->create();
@@ -104,7 +103,7 @@ it('menghitung kuota dan batas per member dari booking yang masih menunggu atau 
 // Diskon tamu berulang
 
 it('memberi diskon tamu berulang setelah tiga kali menginap lunas di hotel mana pun', function (): void {
-    $this->seed(LoyaltyTierSeeder::class);
+    provisionalLoyaltyTier();
     $otherHotelRoom = roomFor(Hotel::factory()->create());
 
     pastPaidStays($this->member, $this->room, 1);

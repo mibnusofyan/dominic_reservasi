@@ -12,8 +12,10 @@ use App\Http\Admin\Controllers\GalleryCategoryController;
 use App\Http\Admin\Controllers\GalleryPhotoController;
 use App\Http\Admin\Controllers\HomeContentController;
 use App\Http\Admin\Controllers\LoginController;
+use App\Http\Admin\Controllers\LoyaltyTierController;
 use App\Http\Admin\Controllers\MemberController;
 use App\Http\Admin\Controllers\PackageController;
+use App\Http\Admin\Controllers\PromoCodeController;
 use App\Http\Admin\Controllers\PromoController;
 use App\Http\Admin\Controllers\RateController;
 use App\Http\Admin\Controllers\ResetPasswordController;
@@ -65,6 +67,24 @@ Route::middleware(['auth:staff', ShareAdminContext::class])->group(function (): 
         Route::post('/', [MemberController::class, 'store'])->name('store');
         Route::get('{member}', [MemberController::class, 'show'])->whereNumber('member')->name('show');
         Route::post('{member}/password-link', [MemberController::class, 'sendPasswordLink'])->whereNumber('member')->name('password-link');
+    });
+
+    // Kode promo hotel aktif dan kode untuk semua hotel (matriks fitur E-17), untuk staf yang punya hak kode promo.
+    Route::middleware('can:promo-codes.manage')->prefix('promo-codes')->name('promo-codes.')->group(function (): void {
+        Route::get('/', [PromoCodeController::class, 'index'])->name('index');
+        Route::get('create', [PromoCodeController::class, 'create'])->name('create');
+        Route::post('/', [PromoCodeController::class, 'store'])->name('store');
+        Route::get('{promoCode}/edit', [PromoCodeController::class, 'edit'])->whereNumber('promoCode')->name('edit');
+        Route::put('{promoCode}', [PromoCodeController::class, 'update'])->whereNumber('promoCode')->name('update');
+        Route::delete('{promoCode}', [PromoCodeController::class, 'destroy'])->whereNumber('promoCode')->name('destroy');
+    });
+
+    // Aturan diskon tamu berulang untuk seluruh grup (matriks fitur B-12, E-17), hanya untuk super admin.
+    Route::middleware('can:loyalty-tiers.manage')->prefix('loyalty-tiers')->name('loyalty-tiers.')->group(function (): void {
+        Route::get('/', [LoyaltyTierController::class, 'index'])->name('index');
+        Route::post('/', [LoyaltyTierController::class, 'store'])->name('store');
+        Route::put('{tier}', [LoyaltyTierController::class, 'update'])->whereNumber('tier')->name('update');
+        Route::delete('{tier}', [LoyaltyTierController::class, 'destroy'])->whereNumber('tier')->name('destroy');
     });
 
     // Kamar, tipe kamar, serta harga dan jatah per malam (matriks fitur E-11 sampai E-14), untuk staf yang punya hak kamar.

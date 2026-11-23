@@ -54,6 +54,10 @@ class AppServiceProvider extends ServiceProvider
         // Super admin lolos semua pemeriksaan hak; role lain diperiksa per permission.
         Gate::before(static fn (mixed $user): ?bool => $user instanceof Staff && $user->isSuperAdmin() ? true : null);
 
+        // Aturan diskon tamu berulang berlaku untuk seluruh grup, jadi bukan permission yang bisa diberikan ke role hotel:
+        // hanya super admin, yang sudah diloloskan di atas.
+        Gate::define('loyalty-tiers.manage', static fn (Staff $staff): bool => $staff->isSuperAdmin());
+
         // Akun member: juga menerima password MD5 dari sistem lama, lalu menggantinya saat login.
         Auth::provider('members', static fn (Application $app): MemberUserProvider => new MemberUserProvider($app->make('hash'), Member::class));
     }

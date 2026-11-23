@@ -10,7 +10,6 @@ use App\Domain\Inventory\ExtrabedRate;
 use App\Domain\Member\Member;
 use App\Domain\Payment\PaymentStatus;
 use Carbon\CarbonImmutable;
-use Database\Seeders\LoyaltyTierSeeder;
 
 beforeEach(function (): void {
     config(['tenancy.landing_hosts' => ['dominicgroups.test']]);
@@ -285,7 +284,7 @@ it('menjelaskan kode promo yang tidak bisa dipakai tanpa mengubah total', functi
 });
 
 it('memberi potongan tamu berulang otomatis, dan kode promo hanya dipakai bila lebih besar', function (): void {
-    $this->seed(LoyaltyTierSeeder::class);
+    provisionalLoyaltyTier();
     pastPaidStays($this->member, $this->room, 3);
     promoCode(['code' => 'HEMAT20', 'discount_value' => 20_000]);
     promoCode(['code' => 'HEMAT50']);

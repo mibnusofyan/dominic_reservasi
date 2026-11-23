@@ -14,7 +14,6 @@ use App\Domain\Payment\GatewayCode;
 use App\Domain\Payment\PaymentAccount;
 use App\Domain\Promotion\PromoDiscountType;
 use Carbon\CarbonImmutable;
-use Database\Seeders\LoyaltyTierSeeder;
 
 /*
  * Kasus emas harga untuk aturan baru (RENCANA-REWRITE.md Fase 5). Aturan ini tidak ada di sistem lama, jadi nilainya
@@ -66,7 +65,7 @@ it('menghitung dan menyimpan harga sesuai kasus emas aturan baru', function (arr
         ExtrabedRate::query()->create(['hotel_id' => $hotel->id, 'date' => $checkIn->addDays($offset)->toDateString(), 'price' => $price, 'allotment' => 5]);
     }
     PaymentAccount::query()->create(['gateway' => GatewayCode::Doku, 'client_id' => 'id-uji', 'secret_key' => 'rahasia-uji', 'fee' => 4_500, 'due_minutes' => 30]);
-    $this->seed(LoyaltyTierSeeder::class);
+    provisionalLoyaltyTier();
     if ($stays > 0) {
         pastPaidStays($member, roomFor(Hotel::factory()->create()), $stays);
     }

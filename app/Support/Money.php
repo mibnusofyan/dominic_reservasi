@@ -13,4 +13,13 @@ final class Money
     {
         return 'Rp'.number_format($amount, 0, ',', '.');
     }
+
+    /**
+     * Angka yang diketik staf, tanpa awalan "Rp", spasi, dan pemisah ribuan, seperti di sistem lama; tanda minus tetap
+     * ada, jadi tetap ditolak validasi. Selain teks, nilainya dikembalikan apa adanya.
+     */
+    public static function input(mixed $value): mixed
+    {
+        return is_string($value) ? (string) preg_replace('/^rp|[\s.,]/i', '', trim($value)) : $value;
+    }
 }

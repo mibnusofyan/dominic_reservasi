@@ -15,6 +15,7 @@ use App\Domain\Staff\ActiveHotel;
 use App\Domain\Staff\Staff;
 use App\Http\Controllers\Controller;
 use App\Support\Gallery;
+use App\Support\Money;
 use App\Support\SortOrder;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
@@ -148,7 +149,7 @@ final class RoomController extends Controller
         // Harga boleh diketik dengan pemisah ribuan atau awalan "Rp", seperti di kalender harga.
         $price = $request->input('base_price');
         if (is_string($price)) {
-            $request->merge(['base_price' => (string) preg_replace('/^rp|[\s.,]/i', '', trim($price))]);
+            $request->merge(['base_price' => Money::input($price)]);
         }
 
         $data = $request->validate([

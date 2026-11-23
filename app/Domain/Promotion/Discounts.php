@@ -70,11 +70,7 @@ final class Discounts
             return LoyaltyCheck::none();
         }
 
-        $stays = Booking::query()
-            ->where('member_id', $member->id)
-            ->where('status', BookingStatus::Paid)
-            ->where('check_out_date', '<', today()->toDateString())
-            ->count();
+        $stays = self::paidStays()->where('member_id', $member->id)->count();
 
         $tier = LoyaltyTier::query()
             ->where('is_active', true)
@@ -89,6 +85,19 @@ final class Discounts
         $amount = intdiv($base * $tier->discount_percent, 100);
 
         return new LoyaltyCheck($stays, $tier, $tier->max_discount === null ? $amount : min($amount, $tier->max_discount));
+    }
+
+    /**
+     * Menginap yang dihitung untuk diskon tamu berulang: booking lunas yang tanggal check-out-nya sudah lewat (sebelum hari
+     * ini), di semua hotel.
+     *
+     * @return Builder<Booking>
+     */
+    public static function paidStays(): Builder
+    {
+        return Booking::query()
+            ->where('status', BookingStatus::Paid)
+            ->where('check_out_date', '<', today()->toDateString());
     }
 
     /**
@@ -122,15 +131,8 @@ final class Discounts
      */
     private function uses(PromoCode $promo, ?Member $member = null): int
     {
-        return BookingDiscount::query()
-            ->where('promo_code_id', $promo->id)
-            ->whereHas('booking', function (Builder $query) use ($member): void {
-                $query->whereIn('status', BookingStatus::holdingInventory());
-
-                if ($member !== null) {
-                    $query->where('member_id', $member->id);
-                }
-            })
+        return $promo->holdingUses()
+            ->when($member !== null, fn (Builder $query) => $query->whereHas('booking', fn (Builder $booking) => $booking->where('member_id', $member?->id)))
             ->count();
     }
 }

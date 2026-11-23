@@ -27,7 +27,6 @@ use App\Domain\Payment\PaymentUnavailable;
 use App\Domain\Payment\UnconfiguredGateway;
 use App\Domain\Promotion\BookingDiscountType;
 use Carbon\CarbonImmutable;
-use Database\Seeders\LoyaltyTierSeeder;
 
 beforeEach(function (): void {
     $this->freezeSecond();
@@ -329,7 +328,7 @@ it('menolak booking bila kode promo habis setelah rincian ditampilkan', function
 });
 
 it('menyimpan potongan tamu berulang di booking', function (): void {
-    $this->seed(LoyaltyTierSeeder::class);
+    provisionalLoyaltyTier();
     pastPaidStays($this->member, roomFor(Hotel::factory()->create()), 3);
 
     app(PlaceBooking::class)->place($this->member, bookingRequest($this, ['expected' => 617_500]));

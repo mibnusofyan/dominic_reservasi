@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace App\Domain\Promotion;
 
+use App\Domain\Booking\BookingStatus;
 use App\Domain\Hotel\Hotel;
 use App\Domain\Staff\Staff;
+use App\Support\Money;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -30,6 +33,9 @@ use Illuminate\Support\Carbon;
  */
 class PromoCode extends Model
 {
+    /** Bentuk kode yang bisa dibuat staf: huruf besar, angka, dan tanda hubung, 3 sampai 30 karakter. */
+    public const string CODE_PATTERN = '/^[A-Z0-9-]{3,30}$/';
+
     protected $guarded = ['id'];
 
     /**
@@ -40,6 +46,18 @@ class PromoCode extends Model
         $code = is_string($input) ? strtoupper((string) preg_replace('/\s+/', '', $input)) : '';
 
         return $code === '' ? null : $code;
+    }
+
+    /**
+     * Besar potongan untuk panel admin, misalnya "Rp50.000" atau "10%, paling banyak Rp100.000".
+     */
+    public function discountLabel(): string
+    {
+        if ($this->discount_type === PromoDiscountType::Fixed) {
+            return Money::rupiah($this->discount_value);
+        }
+
+        return $this->discount_value.'%'.($this->max_discount !== null ? ', paling banyak '.Money::rupiah($this->max_discount) : '');
     }
 
     /**
@@ -77,5 +95,16 @@ class PromoCode extends Model
     public function bookingDiscounts(): HasMany
     {
         return $this->hasMany(BookingDiscount::class);
+    }
+
+    /**
+     * Pemakaian yang dihitung untuk kuota dan batas per member: booking yang masih menunggu atau lunas, seperti stok.
+     * Booking yang kedaluwarsa, gagal, atau dibatalkan mengembalikan kuotanya.
+     *
+     * @return HasMany<BookingDiscount, $this>
+     */
+    public function holdingUses(): HasMany
+    {
+        return $this->bookingDiscounts()->whereHas('booking', fn (Builder $booking) => $booking->whereIn('status', BookingStatus::holdingInventory()));
     }
 }

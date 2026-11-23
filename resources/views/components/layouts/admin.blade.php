@@ -10,6 +10,12 @@
         $adminStaff->can('members.manage')
             ? ['label' => 'Member', 'url' => route('admin.members.index'), 'active' => request()->routeIs('admin.members.*')]
             : null,
+        $adminStaff->can('promo-codes.manage')
+            ? ['label' => 'Kode promo', 'url' => route('admin.promo-codes.index'), 'active' => request()->routeIs('admin.promo-codes.*')]
+            : null,
+        $adminStaff->can('loyalty-tiers.manage')
+            ? ['label' => 'Diskon tamu berulang', 'url' => route('admin.loyalty-tiers.index'), 'active' => request()->routeIs('admin.loyalty-tiers.*')]
+            : null,
         $adminStaff->can('rooms.manage')
             ? ['label' => 'Kamar', 'url' => route('admin.rooms.index'), 'active' => request()->routeIs('admin.rooms.*', 'admin.room-types.*')]
             : null,

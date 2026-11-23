@@ -16,6 +16,7 @@ use App\Domain\Inventory\RoomRateSheet;
 use App\Domain\Staff\ActiveHotel;
 use App\Domain\Staff\Staff;
 use App\Http\Controllers\Controller;
+use App\Support\Money;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonPeriod;
 use Illuminate\Contracts\View\View;
@@ -193,7 +194,7 @@ final class RateController extends Controller
         foreach (['price', 'allotment'] as $field) {
             $value = $request->input($field);
             if (is_string($value)) {
-                $request->merge([$field => (string) preg_replace('/^rp|[\s.,]/i', '', trim($value))]);
+                $request->merge([$field => Money::input($value)]);
             }
         }
     }

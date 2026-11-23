@@ -67,6 +67,10 @@ class AppServiceProvider extends ServiceProvider
         // impor itu dipakai untuk konten beranda hotel aktif.
         Gate::define('hotel-settings.manage', static fn (Staff $staff): bool => $staff->isSuperAdmin());
 
+        // Biaya admin dan batas bayar akun Doku berlaku untuk seluruh grup atau satu hotel, dan data impor tidak punya hak
+        // untuk pembayaran: hanya super admin.
+        Gate::define('payment-settings.manage', static fn (Staff $staff): bool => $staff->isSuperAdmin());
+
         // Akun member: juga menerima password MD5 dari sistem lama, lalu menggantinya saat login.
         Auth::provider('members', static fn (Application $app): MemberUserProvider => new MemberUserProvider($app->make('hash'), Member::class));
     }

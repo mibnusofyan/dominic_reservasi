@@ -11,6 +11,14 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * Kredensial penyedia pembayaran. Client ID dan secret key disimpan terenkripsi.
  */
+/**
+ * @property int $id
+ * @property GatewayCode $gateway
+ * @property int|null $hotel_id
+ * @property int $fee Biaya admin dalam rupiah, ditambahkan ke tagihan tamu.
+ * @property int $due_minutes Batas bayar, juga lamanya kamar ditahan untuk booking yang menunggu bayar.
+ * @property bool $is_active
+ */
 class PaymentAccount extends Model
 {
     protected $guarded = ['id'];
@@ -26,6 +34,8 @@ class PaymentAccount extends Model
             'gateway' => GatewayCode::class,
             'client_id' => 'encrypted',
             'secret_key' => 'encrypted',
+            'fee' => 'integer',
+            'due_minutes' => 'integer',
             'is_active' => 'boolean',
         ];
     }

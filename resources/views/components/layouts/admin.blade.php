@@ -16,6 +16,9 @@
         $adminStaff->can('loyalty-tiers.manage')
             ? ['label' => 'Diskon tamu berulang', 'url' => route('admin.loyalty-tiers.index'), 'active' => request()->routeIs('admin.loyalty-tiers.*')]
             : null,
+        $adminStaff->can('reviews.manage')
+            ? ['label' => 'Ulasan', 'url' => route('admin.reviews.index'), 'active' => request()->routeIs('admin.reviews.*')]
+            : null,
         $adminStaff->can('rooms.manage')
             ? ['label' => 'Kamar', 'url' => route('admin.rooms.index'), 'active' => request()->routeIs('admin.rooms.*', 'admin.room-types.*')]
             : null,

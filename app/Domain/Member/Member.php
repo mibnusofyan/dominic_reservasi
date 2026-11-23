@@ -141,6 +141,23 @@ class Member extends Authenticatable implements MustVerifyEmail
     }
 
     /**
+     * Nama yang tampil bersama ulasan di situs: kata pertama nama depan dan inisial kata terakhir nama, misalnya
+     * "Budi S.", supaya nama lengkap tamu tidak tersebar. Tanpa nama sama sekali, "Tamu" dalam bahasa yang dipilih.
+     */
+    public function publicName(): string
+    {
+        $words = preg_split('/\s+/u', trim(($this->first_name ?? '').' '.($this->last_name ?? '')), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+
+        if ($words === []) {
+            return __('site.home.review.guest');
+        }
+
+        $last = count($words) > 1 ? ' '.mb_strtoupper(mb_substr((string) end($words), 0, 1)).'.' : '';
+
+        return $words[0].$last;
+    }
+
+    /**
      * Member sudah punya password untuk masuk dengan email. Member yang hanya masuk lewat Google tidak punya password;
      * member lama yang belum pernah masuk dengan password masih menyimpan MD5-nya.
      */

@@ -19,6 +19,7 @@ use App\Http\Admin\Controllers\PromoCodeController;
 use App\Http\Admin\Controllers\PromoController;
 use App\Http\Admin\Controllers\RateController;
 use App\Http\Admin\Controllers\ResetPasswordController;
+use App\Http\Admin\Controllers\ReviewController;
 use App\Http\Admin\Controllers\RoomController;
 use App\Http\Admin\Controllers\RoomImageController;
 use App\Http\Admin\Controllers\RoomTypeController;
@@ -77,6 +78,14 @@ Route::middleware(['auth:staff', ShareAdminContext::class])->group(function (): 
         Route::get('{promoCode}/edit', [PromoCodeController::class, 'edit'])->whereNumber('promoCode')->name('edit');
         Route::put('{promoCode}', [PromoCodeController::class, 'update'])->whereNumber('promoCode')->name('update');
         Route::delete('{promoCode}', [PromoCodeController::class, 'destroy'])->whereNumber('promoCode')->name('destroy');
+    });
+
+    // Moderasi dan balasan ulasan hotel aktif (matriks fitur E-18), untuk staf yang punya hak ulasan.
+    Route::middleware('can:reviews.manage')->prefix('reviews')->name('reviews.')->group(function (): void {
+        Route::get('/', [ReviewController::class, 'index'])->name('index');
+        Route::post('{review}/publish', [ReviewController::class, 'publish'])->whereNumber('review')->name('publish');
+        Route::post('{review}/hide', [ReviewController::class, 'hide'])->whereNumber('review')->name('hide');
+        Route::put('{review}/reply', [ReviewController::class, 'reply'])->whereNumber('review')->name('reply');
     });
 
     // Aturan diskon tamu berulang untuk seluruh grup (matriks fitur B-12, E-17), hanya untuk super admin.

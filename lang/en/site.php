@@ -209,6 +209,12 @@ return [
             'news' => 'Latest news and events',
             'review' => 'What guests say about us',
         ],
+        'review' => [
+            'rating' => 'Rated :rating out of 5',
+            'stay' => 'Stayed :month',
+            'reply' => 'Reply from :hotel',
+            'guest' => 'Guest',
+        ],
     ],
     'search' => [
         'check_in' => 'Check-in',
@@ -385,7 +391,7 @@ return [
         'comment' => 'Tell us about your stay',
         'comment_hint' => 'Up to :max characters.',
         'submit' => 'Send review',
-        'moderation' => 'Reviews appear on the hotel website after the hotel staff have checked them.',
+        'moderation' => 'Reviews appear on the hotel website with your first name after the hotel staff have checked them.',
         'thanks' => 'Thank you, we have received your review.',
         'received' => 'We have received the review for this booking.',
     ],
@@ -429,7 +435,7 @@ return [
             'subject' => 'How was your stay at :hotel?',
             'intro' => 'Thank you for staying at :hotel. We would like to hear how it went: just give a rating from 1 to 5; a comment is optional.',
             'action' => 'Write a review',
-            'moderation' => 'Reviews appear on the hotel website after the hotel staff have checked them. If you would rather not write one, simply ignore this email.',
+            'moderation' => 'Reviews appear on the hotel website with your first name after the hotel staff have checked them. If you would rather not write one, simply ignore this email.',
         ],
         'cancelled' => [
             'subject' => 'Booking :code was cancelled by the hotel',

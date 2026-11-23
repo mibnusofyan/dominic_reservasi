@@ -37,7 +37,7 @@ class DevStaffSeeder extends Seeder
         // Staf biasa dengan hak modul hotel, untuk mencoba modulnya dan batas hotel (TL-07) tanpa hak super admin.
         Permission::findOrCreate('bookings.manage', 'staff');
         Permission::findOrCreate('rooms.manage', 'staff');
-        $permissions = ['bookings.manage', 'rooms.manage', 'hotels.manage', 'facilities.manage', 'packages.manage', 'promos.manage', 'events.manage', 'gallery.manage', 'members.manage', 'promo-codes.manage'];
+        $permissions = ['bookings.manage', 'rooms.manage', 'hotels.manage', 'facilities.manage', 'packages.manage', 'promos.manage', 'events.manage', 'gallery.manage', 'members.manage', 'promo-codes.manage', 'reviews.manage'];
         foreach ($permissions as $permission) {
             Permission::findOrCreate($permission, 'staff');
         }

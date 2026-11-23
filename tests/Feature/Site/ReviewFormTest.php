@@ -40,7 +40,7 @@ it('membuka formulir ulasan dari tautan undangan tanpa perlu masuk', function ()
         ->assertOk()
         ->assertSee('<title>Tulis ulasan', false)
         ->assertSeeInOrder(['Hotel Satu', 'Deluxe Twin × 1', $booking->code, 'Penilaian Anda', 'Buruk', 'Kurang', 'Cukup', 'Baik', 'Sangat baik',
-            'Ceritakan pengalaman Anda', 'Ulasan tampil di situs hotel setelah diperiksa staf hotel.', 'Kirim ulasan'])
+            'Ceritakan pengalaman Anda', 'Ulasan tampil di situs hotel bersama nama depan Anda setelah diperiksa staf hotel.', 'Kirim ulasan'])
         ->assertSee('name="rating" value="5"', false)
         ->assertSee('action="'.e($this->base.reviewPath($booking)).'"', false);
     $this->assertGuest('member');

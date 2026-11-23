@@ -1,5 +1,7 @@
 @php
+    use App\Http\Controllers\HomeController;
     use App\Support\PlainText;
+    use Illuminate\Support\Str;
 
     // Judul bagian bisa diatur hotel per bahasa; bila kosong, judul bawaan dipakai.
     $sectionTitle = static function (string $key) use ($content): string {
@@ -134,6 +136,32 @@
                             </h3>
                             <x-site.event-date :event="$event" class="mt-1" />
                         </div>
+                    </li>
+                @endforeach
+            </ul>
+        </x-site.section>
+    @endif
+
+    {{-- Ulasan yang sudah ditampilkan staf (A-02), dengan nama depan dan inisial tamu saja. Komentar adalah teks biasa. --}}
+    @if ($reviews->isNotEmpty())
+        <x-site.section :title="$sectionTitle('review')" id="ulasan">
+            <ul class="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+                @foreach ($reviews as $review)
+                    <li class="flex flex-col rounded-sm border border-stone-200 bg-white p-5">
+                        <p class="text-lg leading-none text-accent-500" role="img" aria-label="{{ __('site.home.review.rating', ['rating' => $review->rating]) }}">
+                            {{ str_repeat('★', $review->rating) }}<span class="text-stone-300">{{ str_repeat('★', 5 - $review->rating) }}</span>
+                        </p>
+                        @if ($review->comment !== null)
+                            <p class="mt-3 leading-relaxed whitespace-pre-line text-stone-700">{{ Str::limit($review->comment, HomeController::REVIEW_EXCERPT) }}</p>
+                        @endif
+                        <p class="mt-4 text-sm font-bold text-stone-800">{{ $review->member->publicName() }}</p>
+                        <p class="text-xs text-stone-500">{{ __('site.home.review.stay', ['month' => $review->booking->check_in_date->translatedFormat('F Y')]) }}</p>
+                        @if ($review->reply !== null)
+                            <div class="mt-4 border-l-2 border-brand-500 pl-3 text-sm">
+                                <p class="font-bold text-stone-800">{{ __('site.home.review.reply', ['hotel' => $hotel->name]) }}</p>
+                                <p class="mt-1 whitespace-pre-line text-stone-600">{{ Str::limit($review->reply, HomeController::REVIEW_EXCERPT) }}</p>
+                            </div>
+                        @endif
                     </li>
                 @endforeach
             </ul>

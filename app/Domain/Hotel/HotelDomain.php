@@ -15,6 +15,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class HotelDomain extends Model
 {
+    /** Nama host tanpa skema, port, dan garis miring: dua label atau lebih, label terakhir hanya huruf. */
+    public const string HOST_PATTERN = '/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/';
+
     protected $guarded = ['id'];
 
     /**

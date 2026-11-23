@@ -50,21 +50,46 @@ it('menolak penggantian ke hotel yang tidak ditugaskan', function (): void {
     $this->get('/admin')->assertSeeInOrder(['mengelola', 'Hotel Tugas']);
 });
 
-it('membolehkan super admin membuka semua hotel aktif', function (): void {
+it('membolehkan super admin membuka semua hotel, juga hotel nonaktif', function (): void {
+    $closed = Hotel::factory()->inactive()->create(['name' => 'Hotel Tutup']);
     Hotel::factory()->create(['name' => 'Hotel Satu']);
     $second = Hotel::factory()->create(['name' => 'Hotel Dua']);
-    Hotel::factory()->inactive()->create(['name' => 'Hotel Tutup']);
 
     $admin = Staff::factory()->superAdmin()->create();
+
+    // Hotel aktif lebih dulu, jadi hotel aktif pertama yang dibuka bila belum memilih.
+    $this->actingAs($admin, 'staff')->get('/admin')
+        ->assertSeeInOrder(['>Hotel Satu</option>', '>Hotel Dua</option>', '>Hotel Tutup (nonaktif)</option>'], false)
+        ->assertSeeInOrder(['mengelola', 'Hotel Satu'])
+        ->assertDontSee('situsnya belum bisa dibuka tamu');
 
     $this->actingAs($admin, 'staff')
         ->put('/admin/active-hotel', ['hotel_id' => $second->id])
         ->assertRedirect(route('admin.dashboard'));
+    $this->get('/admin')->assertSeeInOrder(['mengelola', 'Hotel Dua']);
 
+    // Hotel nonaktif, misalnya hotel baru yang masih disiapkan, ditandai di setiap halaman.
+    $this->actingAs($admin, 'staff')->put('/admin/active-hotel', ['hotel_id' => $closed->id])->assertRedirect(route('admin.dashboard'));
     $this->get('/admin')
-        ->assertSee('Hotel Satu')
-        ->assertSeeInOrder(['mengelola', 'Hotel Dua'])
+        ->assertSee('Hotel Tutup nonaktif: situsnya belum bisa dibuka tamu. Aktifkan di menu Hotel setelah siap.')
+        ->assertSeeInOrder(['mengelola', 'Hotel Tutup']);
+});
+
+it('tidak membuka hotel nonaktif bagi staf yang ditugaskan ke sana', function (): void {
+    $closed = Hotel::factory()->inactive()->create(['name' => 'Hotel Tutup']);
+    $open = Hotel::factory()->create(['name' => 'Hotel Buka']);
+
+    $staff = Staff::factory()->create();
+    $staff->hotels()->attach([$closed->id, $open->id]);
+
+    $this->actingAs($staff, 'staff')->get('/admin')
+        ->assertSeeInOrder(['mengelola', 'Hotel Buka'])
         ->assertDontSee('Hotel Tutup');
+    $this->actingAs($staff, 'staff')->put('/admin/active-hotel', ['hotel_id' => $closed->id])->assertForbidden();
+
+    // Bila hotel satu-satunya dinonaktifkan, staf tidak punya hotel aktif lagi.
+    $open->update(['is_active' => false]);
+    $this->actingAs($staff, 'staff')->get('/admin')->assertSee('belum ditugaskan ke hotel mana pun');
 });
 
 it('memberi tahu staf yang belum ditugaskan ke hotel mana pun', function (): void {

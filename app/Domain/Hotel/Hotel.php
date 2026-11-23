@@ -33,6 +33,7 @@ use Spatie\MediaLibrary\HasMedia;
  * @property string|null $staff_whatsapp_number Nomor WhatsApp petugas; internal, tidak ditampilkan di situs.
  * @property string|null $maps_url
  * @property array<string, array{url?: string, label?: string|null}>|null $social_links
+ * @property bool $offers_pickup
  * @property bool $is_active
  * @property int|null $extrabed_default_price Harga extrabed bawaan dari sistem lama; hanya keterangan di kalender
  *                                            extrabed, karena setiap malam kini harus punya tarifnya sendiri.
@@ -45,6 +46,23 @@ class Hotel extends Model implements HasMedia
 
     use HasImages;
     use SoftDeletes;
+
+    /** Kode hotel, juga awalan kode booking (misalnya DM-7K3QXM): 2 sampai 10 huruf besar atau angka, diawali huruf. */
+    public const string CODE_PATTERN = '/^[A-Z][A-Z0-9]{1,9}$/';
+
+    /** Logo di kepala dan kaki situs serta kartu hotel di beranda grup. */
+    public const string LOGO = 'logo';
+
+    /** Foto utama: latar beranda hotel bila belum ada slider, juga gambar saat situs dibagikan. */
+    public const string PHOTO = 'landing';
+
+    /** @var array<string, string> jaringan media sosial di kaki situs => nama tampilnya, dalam urutan tampil */
+    public const array SOCIAL_NETWORKS = [
+        'facebook' => 'Facebook',
+        'instagram' => 'Instagram',
+        'twitter' => 'Twitter (X)',
+        'youtube' => 'YouTube',
+    ];
 
     protected $guarded = ['id'];
 
@@ -144,6 +162,27 @@ class Hotel extends Model implements HasMedia
         $port = (int) $request->getPort();
 
         return $request->getScheme().'://'.$domain->host.(in_array($port, [80, 443], true) ? '' : ':'.$port);
+    }
+
+    /**
+     * Tautan media sosial yang punya alamat, dalam urutan tampil. Label kosong disimpan sebagai null.
+     *
+     * @return array<string, array{url: string, label: string|null}>
+     */
+    public function socialLinks(): array
+    {
+        $links = [];
+
+        foreach (array_keys(self::SOCIAL_NETWORKS) as $network) {
+            $url = trim((string) ($this->social_links[$network]['url'] ?? ''));
+            $label = trim((string) ($this->social_links[$network]['label'] ?? ''));
+
+            if ($url !== '') {
+                $links[$network] = ['url' => $url, 'label' => $label === '' ? null : $label];
+            }
+        }
+
+        return $links;
     }
 
     /**

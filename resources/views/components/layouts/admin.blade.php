@@ -43,6 +43,9 @@
         $adminStaff->can('events.manage')
             ? ['label' => 'Event', 'url' => route('admin.events.index'), 'active' => request()->routeIs('admin.events.*')]
             : null,
+        $adminStaff->can('hotel-settings.manage')
+            ? ['label' => 'Hotel', 'url' => route('admin.hotels.index'), 'active' => request()->routeIs('admin.hotels.*')]
+            : null,
         $adminStaff->can('access.manage')
             ? ['label' => 'Staf', 'url' => route('admin.staff.index'), 'active' => request()->routeIs('admin.staff.*')]
             : null,
@@ -93,7 +96,7 @@
                         <select id="active-hotel" name="hotel_id" onchange="this.form.submit()"
                                 class="rounded-md border border-slate-300 bg-white px-2 py-1.5 font-medium">
                             @foreach ($adminHotels as $hotel)
-                                <option value="{{ $hotel->id }}" @selected($adminActiveHotel?->is($hotel))>{{ $hotel->name }}</option>
+                                <option value="{{ $hotel->id }}" @selected($adminActiveHotel?->is($hotel))>{{ $hotel->name }}{{ $hotel->is_active ? '' : ' (nonaktif)' }}</option>
                             @endforeach
                         </select>
                         <noscript><button type="submit" class="rounded-md border border-slate-300 px-2 py-1.5">Ganti</button></noscript>
@@ -125,6 +128,13 @@
 
             <main class="flex-1 p-4 sm:p-6">
                 <h1 class="text-xl font-semibold">{{ $title }}</h1>
+
+                @if ($adminActiveHotel !== null && ! $adminActiveHotel->is_active)
+                    {{-- Hanya super admin yang bisa membuka hotel nonaktif, misalnya hotel baru yang masih disiapkan. --}}
+                    <p role="status" class="mt-4 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                        {{ $adminActiveHotel->name }} nonaktif: situsnya belum bisa dibuka tamu. Aktifkan di menu Hotel setelah siap.
+                    </p>
+                @endif
 
                 <x-admin.flash class="mt-4" />
 

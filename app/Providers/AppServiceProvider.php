@@ -58,6 +58,11 @@ class AppServiceProvider extends ServiceProvider
         // hanya super admin, yang sudah diloloskan di atas.
         Gate::define('loyalty-tiers.manage', static fn (Staff $staff): bool => $staff->isSuperAdmin());
 
+        // Akun staf dan posisi: siapa pun yang bisa mengatur hak akses bisa memberi dirinya semua hak, jadi hanya super
+        // admin. Namanya sengaja bukan staff.manage, permission hasil impor yang tidak dipakai: paket permission memeriksa
+        // permission bernama sama sebelum gate ini, sehingga role yang kebetulan memilikinya akan lolos.
+        Gate::define('access.manage', static fn (Staff $staff): bool => $staff->isSuperAdmin());
+
         // Akun member: juga menerima password MD5 dari sistem lama, lalu menggantinya saat login.
         Auth::provider('members', static fn (Application $app): MemberUserProvider => new MemberUserProvider($app->make('hash'), Member::class));
     }

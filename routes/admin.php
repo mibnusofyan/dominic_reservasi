@@ -12,6 +12,7 @@ use App\Http\Admin\Controllers\GalleryCategoryController;
 use App\Http\Admin\Controllers\GalleryPhotoController;
 use App\Http\Admin\Controllers\HomeContentController;
 use App\Http\Admin\Controllers\LoginController;
+use App\Http\Admin\Controllers\MemberController;
 use App\Http\Admin\Controllers\PackageController;
 use App\Http\Admin\Controllers\PromoController;
 use App\Http\Admin\Controllers\RateController;
@@ -54,6 +55,16 @@ Route::middleware(['auth:staff', ShareAdminContext::class])->group(function (): 
         Route::get('bookings/export', [BookingController::class, 'export'])->name('bookings.export');
         Route::get('bookings/{code}', [BookingController::class, 'show'])->name('bookings.show');
         Route::post('bookings/{code}/cancel', [BookingController::class, 'cancel'])->name('bookings.cancel');
+    });
+
+    // Member: tamu hotel aktif, tambah member, dan tautan pengaturan password (matriks fitur E-19, E-20), untuk staf yang
+    // punya hak member.
+    Route::middleware('can:members.manage')->prefix('members')->name('members.')->group(function (): void {
+        Route::get('/', [MemberController::class, 'index'])->name('index');
+        Route::get('create', [MemberController::class, 'create'])->name('create');
+        Route::post('/', [MemberController::class, 'store'])->name('store');
+        Route::get('{member}', [MemberController::class, 'show'])->whereNumber('member')->name('show');
+        Route::post('{member}/password-link', [MemberController::class, 'sendPasswordLink'])->whereNumber('member')->name('password-link');
     });
 
     // Kamar, tipe kamar, serta harga dan jatah per malam (matriks fitur E-11 sampai E-14), untuk staf yang punya hak kamar.

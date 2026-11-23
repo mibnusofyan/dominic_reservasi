@@ -37,7 +37,7 @@ final class ProfileController extends Controller
             'countries' => Country::query()->orderBy('name')->get(['id', 'name']),
             // Member lama yang negaranya kosong mendapat pilihan awal yang sama dengan form pendaftaran.
             'countryId' => $member->country_id ?? Country::query()->where('iso2', 'ID')->value('id'),
-            'hasPassword' => $this->hasPassword($member),
+            'hasPassword' => $member->hasPassword(),
             'linkedToGoogle' => $member->socialAccounts()->where('provider', 'google')->exists(),
         ]);
     }
@@ -66,7 +66,7 @@ final class ProfileController extends Controller
     public function updatePassword(Request $request): RedirectResponse
     {
         $member = $this->member($request);
-        $hasPassword = $this->hasPassword($member);
+        $hasPassword = $member->hasPassword();
 
         $validated = $request->validate([
             'current_password' => $hasPassword ? ['required', 'string'] : ['nullable'],
@@ -99,7 +99,7 @@ final class ProfileController extends Controller
     public function requestEmailChange(Request $request): RedirectResponse
     {
         $member = $this->member($request);
-        $hasPassword = $this->hasPassword($member);
+        $hasPassword = $member->hasPassword();
         $request->merge(['new_email' => strtolower(trim($request->string('new_email')->toString()))]);
 
         $validated = $request->validate([
@@ -174,15 +174,6 @@ final class ProfileController extends Controller
         $member = $request->user('member');
 
         return $member;
-    }
-
-    /**
-     * Member yang hanya masuk lewat Google tidak punya password; member lama yang belum pernah masuk dengan
-     * password masih menyimpan MD5-nya.
-     */
-    private function hasPassword(Member $member): bool
-    {
-        return $member->password !== null || $member->legacy_password !== null;
     }
 
     /**

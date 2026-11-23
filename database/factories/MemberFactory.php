@@ -33,6 +33,7 @@ class MemberFactory extends Factory
             'accepts_marketing' => false,
             'email_verified_at' => now(),
             'joined_at' => now()->toDateString(),
+            'created_by_hotel_id' => null,
         ];
     }
 }

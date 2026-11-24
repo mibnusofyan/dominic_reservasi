@@ -16,8 +16,8 @@ use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Throwable;
 
 final class LegacyImport extends Command
@@ -173,19 +173,21 @@ final class LegacyImport extends Command
         ));
     }
 
+    /**
+     * Laporan ditulis lewat disk local (storage/app/private), supaya tes bisa memalsukan disknya dan tidak meninggalkan
+     * laporan di folder sungguhan.
+     */
     private function writeReport(ImportContext $context): string
     {
-        $directory = storage_path('app/private/legacy-import');
-        File::ensureDirectoryExists($directory);
+        $disk = Storage::disk('local');
+        $file = 'legacy-import/laporan-'.now()->format('Ymd-His').'.json';
 
-        $path = $directory.DIRECTORY_SEPARATOR.'laporan-'.now()->format('Ymd-His').'.json';
-
-        File::put($path, (string) json_encode([
+        $disk->put($file, (string) json_encode([
             'ran_at' => now()->toIso8601String(),
             'cutover' => $context->cutover->toDateString(),
             'rates_window' => [$context->ratesFrom()->toDateString(), $context->ratesUntil()->toDateString()],
         ] + $context->report->toArray(), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
 
-        return $path;
+        return $disk->path($file);
     }
 }

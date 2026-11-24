@@ -22,15 +22,31 @@ use App\Domain\Payment\PaymentAccount;
 use App\Domain\Promotion\BookingDiscountType;
 use App\Domain\Staff\Staff;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Tests\Support\LegacyFixture;
 
 beforeEach(function (): void {
+    // Laporan impor ditulis di disk local; dipalsukan supaya tidak menumpuk di storage sungguhan.
+    Storage::fake('local');
     LegacyFixture::create();
     $this->artisan('legacy:import', ['--cutover' => '2026-09-14'])->assertSuccessful();
 });
 
 afterEach(function (): void {
     LegacyFixture::drop();
+});
+
+it('menyimpan laporan impor di disk local', function (): void {
+    $reports = Storage::disk('local')->files('legacy-import');
+
+    expect($reports)->toHaveCount(1)
+        ->and($reports[0])->toStartWith('legacy-import/laporan-')
+        ->and(json_decode((string) Storage::disk('local')->get($reports[0]), true))->toMatchArray(['cutover' => '2026-09-14']);
+
+    // Perintahnya menyebut letak laporan itu.
+    $this->artisan('legacy:import', ['--cutover' => '2026-09-14'])
+        ->expectsOutputToContain('Laporan lengkap: '.Storage::disk('local')->path('legacy-import/laporan-'))
+        ->assertSuccessful();
 });
 
 it('mengimpor hotel dan domainnya, tanpa entri semu', function (): void {

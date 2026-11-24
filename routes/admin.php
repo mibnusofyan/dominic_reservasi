@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Http\Admin\Controllers\ActiveHotelController;
+use App\Http\Admin\Controllers\ActivityLogController;
 use App\Http\Admin\Controllers\BookingController;
 use App\Http\Admin\Controllers\DashboardController;
 use App\Http\Admin\Controllers\EventController;
@@ -135,6 +136,9 @@ Route::middleware(['auth:staff', ShareAdminContext::class])->group(function (): 
         Route::put('positions/{position}', [PositionController::class, 'update'])->whereNumber('position')->name('positions.update');
         Route::delete('positions/{position}', [PositionController::class, 'destroy'])->whereNumber('position')->name('positions.destroy');
     });
+
+    // Semua jejak perubahan dalam satu daftar (matriks fitur E-26), hanya untuk super admin.
+    Route::get('activity-log', [ActivityLogController::class, 'index'])->middleware('can:activity-log.view')->name('activity-log.index');
 
     // Kamar, tipe kamar, serta harga dan jatah per malam (matriks fitur E-11 sampai E-14), untuk staf yang punya hak kamar.
     Route::middleware('can:rooms.manage')->group(function (): void {

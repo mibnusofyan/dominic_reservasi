@@ -1,12 +1,8 @@
 @php
-    use App\Domain\Booking\BookingEvent;
     use App\Domain\Booking\BookingSource;
-    use App\Domain\Booking\BookingStatus;
     use App\Domain\Booking\CancelBooking;
-    use App\Domain\Member\Member;
     use App\Domain\Payment\GatewayCode;
-    use App\Domain\Staff\Staff;
-    use App\Http\Admin\StatusBadge;
+    use App\Http\Admin\ActivityEntry;
     use App\Support\Money;
 
     $nights = (int) $booking->check_in_date->diffInDays($booking->check_out_date);
@@ -231,35 +227,13 @@
         @else
             <ol class="space-y-3">
                 @foreach ($history as $entry)
-                    @php
-                        $causer = $entry->causer;
-                        $actor = match (true) {
-                            $causer instanceof Staff => 'Staf: '.$causer->fullName(),
-                            $causer instanceof Member => 'Tamu: '.$causer->displayName(),
-                            $entry->causer_type !== null => 'Akun yang sudah dihapus',
-                            default => 'Sistem',
-                        };
-                        $from = BookingStatus::tryFrom((string) $entry->getProperty('from'));
-                    @endphp
                     <li class="border-l-2 border-slate-200 pl-3">
                         <div class="flex flex-wrap gap-x-3 text-xs text-slate-500">
                             <span>{{ $entry->created_at?->translatedFormat('j M Y, H:i') }}</span>
-                            <span>{{ $actor }}</span>
+                            <span>{{ ActivityEntry::actor($entry) }}</span>
                         </div>
                         <div class="font-medium text-slate-900">{{ $entry->description }}</div>
-                        @if ($entry->event === BookingEvent::Cancelled->value)
-                            <p class="mt-1 whitespace-pre-line">Alasan: {{ $entry->getProperty('reason') }}</p>
-                            <p class="text-xs text-slate-500">
-                                @if ($from !== null) Sebelumnya {{ StatusBadge::booking($from)[0] }} · @endif
-                                {{ $entry->getProperty('guest_notified') ? 'Email pemberitahuan dikirim ke tamu' : 'Tanpa email ke tamu' }}
-                            </p>
-                        @elseif ($entry->getProperty('invoice_number') !== null)
-                            <p class="text-xs text-slate-500">
-                                Tagihan {{ $entry->getProperty('invoice_number') }}
-                                @if ($entry->getProperty('amount') !== null) · {{ Money::rupiah((int) $entry->getProperty('amount')) }} @endif
-                                @if ($entry->getProperty('method')) · {{ $entry->getProperty('method') }} @endif
-                            </p>
-                        @endif
+                        <x-admin.booking-event-detail :entry="$entry" />
                     </li>
                 @endforeach
             </ol>

@@ -12,6 +12,7 @@ use Spatie\Activitylog\Models\Activity;
 /**
  * Jejak perubahan data hotel di tabel activity_log: siapa menambah hotel, mengubah datanya, gambarnya, domainnya, atau
  * statusnya. Perubahan dicatat sebagai daftar yang bisa dibaca, misalnya "Telepon: A → B" atau "Domain ditambahkan: x".
+ * Hotelnya juga disimpan sebagai properti hotel_id, seperti log lain, untuk saringan hotel di log aktivitas.
  *
  * @phpstan-type Snapshot array{name: string, description: string|null, address: string|null, email: string|null,
  *     reservation_email: string|null, phone: string|null, mobile_phone: string|null, staff_whatsapp_number: string|null,
@@ -48,7 +49,7 @@ final class HotelHistory
             ->performedOn($hotel)
             ->causedBy($actor)
             ->event($event->value)
-            ->withProperties($changes === [] ? [] : ['changes' => $changes])
+            ->withProperties(['hotel_id' => $hotel->id] + ($changes === [] ? [] : ['changes' => $changes]))
             ->log($event->description());
     }
 

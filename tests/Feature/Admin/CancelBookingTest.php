@@ -85,7 +85,7 @@ it('membatalkan booking yang menunggu pembayaran, menutup tagihannya, dan member
     $entry = app(BookingHistory::class)->of($booking)->sole();
     expect($entry->event)->toBe('cancelled')
         ->and($entry->causer?->is($this->staff))->toBeTrue()
-        ->and($entry->properties?->toArray())->toBe(['reason' => 'Tamu meminta batal lewat telepon.', 'from' => 'pending', 'guest_notified' => true]);
+        ->and($entry->properties?->toArray())->toBe(['reason' => 'Tamu meminta batal lewat telepon.', 'from' => 'pending', 'guest_notified' => true, 'hotel_id' => $booking->hotel_id]);
 
     Notification::assertSentTo($this->member, BookingCancelled::class, fn (BookingCancelled $notification): bool => $notification->locale === 'en'
         && $notification->bookingUrl === 'http://satu.dominicgroups.test/bookings/'.$booking->code);

@@ -36,6 +36,11 @@ final readonly class ExtrabedRateSheet implements RateSheet
         return $this->hotel;
     }
 
+    public function hotelId(): int
+    {
+        return $this->hotel->id;
+    }
+
     public function logName(): string
     {
         return self::LOG;

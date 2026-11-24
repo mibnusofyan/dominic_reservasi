@@ -33,6 +33,11 @@ interface RateSheet
     public function subject(): Model;
 
     /**
+     * Hotel pemilik lembar ini, disimpan di jejak perubahannya supaya log aktivitas bisa disaring per hotel.
+     */
+    public function hotelId(): int;
+
+    /**
      * Nama log jejak perubahannya di activity_log.
      */
     public function logName(): string;

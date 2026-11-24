@@ -62,9 +62,10 @@ it('mencatat booking dibuat oleh member lalu lunas oleh sistem, sekali saja', fu
     expect(app(SettleBooking::class)->paid($payment, 650_000, 'VIRTUAL_ACCOUNT_BCA'))->toBeTrue()
         ->and(app(SettleBooking::class)->paid($payment, 650_000))->toBeFalse();
 
+    // Hotelnya ikut dicatat untuk saringan hotel di log aktivitas.
     expect(logEntries($booking))->toBe([
-        ['created', 'Member', ['invoice_number' => $booking->code, 'amount' => 650_000]],
-        ['paid', 'sistem', ['invoice_number' => $booking->code, 'amount' => 650_000, 'method' => 'VIRTUAL_ACCOUNT_BCA']],
+        ['created', 'Member', ['invoice_number' => $booking->code, 'amount' => 650_000, 'hotel_id' => $this->hotel->id]],
+        ['paid', 'sistem', ['invoice_number' => $booking->code, 'amount' => 650_000, 'method' => 'VIRTUAL_ACCOUNT_BCA', 'hotel_id' => $this->hotel->id]],
     ]);
 });
 
@@ -82,7 +83,7 @@ it('mencatat tagihan gagal dan kedaluwarsa oleh sistem', function (): void {
     $this->artisan('bookings:expire')->assertSuccessful();
 
     expect(logEntries($expiring->booking))->toBe([
-        ['created', 'Member', ['invoice_number' => $expiring->booking->code, 'amount' => 650_000]],
-        ['expired', 'sistem', []],
+        ['created', 'Member', ['invoice_number' => $expiring->booking->code, 'amount' => 650_000, 'hotel_id' => $this->hotel->id]],
+        ['expired', 'sistem', ['hotel_id' => $this->hotel->id]],
     ]);
 });

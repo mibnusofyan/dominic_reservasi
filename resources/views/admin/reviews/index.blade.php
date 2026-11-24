@@ -43,6 +43,7 @@
                     $bag = $errors->getBag('review-'.$review->id);
                     $mine = old('form') === 'review-'.$review->id;
                     $name = $review->member->displayName();
+                    $moderation = $moderations[$review->id] ?? null;
                 @endphp
                 <li id="ulasan-{{ $review->id }}" class="scroll-mt-4 rounded-lg border border-slate-200 bg-white p-5 text-sm">
                     <div class="flex flex-wrap items-center justify-between gap-2">
@@ -72,6 +73,13 @@
                             · pertama tampil {{ $review->published_at->translatedFormat('j M Y') }}
                         @endif
                     </p>
+                    @if ($moderation !== null)
+                        @php
+                            $moderator = $moderation->causer instanceof Staff ? $moderation->causer->fullName() : 'staf';
+                            $action = $moderation->event === 'published' ? 'Ditampilkan' : 'Disembunyikan';
+                        @endphp
+                        <p class="mt-1 text-xs text-slate-500">{{ $action }} oleh {{ $moderator }} pada {{ $moderation->created_at?->translatedFormat('j M Y, H:i') }}</p>
+                    @endif
 
                     <div class="mt-3 flex flex-wrap gap-2">
                         @if ($review->status !== ReviewStatus::Published)

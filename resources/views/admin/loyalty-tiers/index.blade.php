@@ -104,4 +104,6 @@
             <button type="submit" class="admin-btn">Tambah tingkat</button>
         </form>
     </x-admin.card>
+
+    <x-admin.history :entries="$history" class="mt-4" with-label />
 </x-layouts.admin>

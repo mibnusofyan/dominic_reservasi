@@ -5,9 +5,11 @@ declare(strict_types=1);
 use App\Domain\Hotel\Hotel;
 use App\Domain\Staff\Permissions;
 use App\Domain\Staff\Staff;
+use App\Http\Admin\Controllers\PositionController;
 use Illuminate\Routing\Route as RoutingRoute;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
+use Spatie\Activitylog\Models\Activity;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 
@@ -170,6 +172,41 @@ it('tidak membuka super admin atau role guard lain sebagai posisi', function ():
 
     expect(Role::query()->whereKey([$superAdmin->id, $memberRole->id])->pluck('name')->sort()->values()->all())
         ->toBe([Staff::SUPER_ADMIN, 'tamu-istimewa']);
+});
+
+it('mencatat penambahan, perubahan hak, dan penghapusan posisi di jejaknya', function (): void {
+    $this->actingAs($this->admin, 'staff')->post('/admin/positions', ['name' => 'Resepsionis', 'permissions' => ['reviews.manage', 'bookings.manage']])
+        ->assertSessionHasNoErrors();
+    $this->actingAs($this->admin, 'staff')->post('/admin/positions', ['name' => 'Magang'])->assertSessionHasNoErrors();
+    $front = Role::findByName('Resepsionis', 'staff');
+    $intern = Role::findByName('Magang', 'staff');
+    $changed = ['name' => 'Front Office', 'permissions' => ['bookings.manage', 'members.manage', 'gallery.manage']];
+    // Hak di luar daftar modul, misalnya dari data lama, tetap tercatat saat dicabut.
+    Permission::findOrCreate('staff.manage', 'staff');
+    $front->givePermissionTo('staff.manage');
+
+    $this->actingAs($this->admin, 'staff')->put('/admin/positions/'.$front->id, $changed)->assertSessionHasNoErrors();
+    $this->actingAs($this->admin, 'staff')->put('/admin/positions/'.$front->id, $changed)->assertSessionHasNoErrors();
+    $this->actingAs($this->admin, 'staff')->delete('/admin/positions/'.$intern->id)->assertRedirect(route('admin.positions.index'));
+
+    $entries = Activity::query()->inLog(PositionController::LOG)->orderBy('id')->get()
+        ->map(fn (Activity $entry): array => [$entry->event, $entry->description, $entry->getProperty('label'), $entry->getProperty('changes'), $entry->causer_id])
+        ->all();
+    expect($entries)->toBe([
+        ['created', 'Posisi ditambahkan', 'Resepsionis', ['Hak: Booking, Ulasan'], $this->admin->id],
+        ['created', 'Posisi ditambahkan', 'Magang', ['Tanpa hak'], $this->admin->id],
+        ['updated', 'Posisi diubah', 'Front Office', ['Nama: Resepsionis → Front Office', 'Hak ditambah: Member, Galeri', 'Hak dicabut: Ulasan, staff.manage'], $this->admin->id],
+        ['deleted', 'Posisi dihapus', 'Magang', null, $this->admin->id],
+    ]);
+
+    $this->actingAs($this->admin, 'staff')->get('/admin/positions/'.$front->id.'/edit')->assertOk()
+        ->assertSeeInOrder(['Riwayat perubahan', 'Posisi diubah', 'Hak ditambah: Member, Galeri', 'Hak dicabut: Ulasan, staff.manage', 'Posisi ditambahkan', 'Hak: Booking, Ulasan']);
+
+    // Posisi yang belum pernah diubah lewat panel belum punya riwayat, dan riwayat posisi lain tidak ikut tampil.
+    $imported = Role::findOrCreate('Kasir', 'staff');
+    $this->actingAs($this->admin, 'staff')->get('/admin/positions/'.$imported->id.'/edit')->assertOk()
+        ->assertSee('Belum ada perubahan yang tercatat untuk posisi ini.')
+        ->assertDontSee('Posisi ditambahkan');
 });
 
 it('menawarkan tepat hak modul yang diperiksa route admin', function (): void {

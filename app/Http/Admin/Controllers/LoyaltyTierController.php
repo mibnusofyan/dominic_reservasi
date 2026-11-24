@@ -6,8 +6,11 @@ namespace App\Http\Admin\Controllers;
 
 use App\Domain\Promotion\Discounts;
 use App\Domain\Promotion\LoyaltyTier;
+use App\Domain\Staff\Staff;
 use App\Http\Controllers\Controller;
+use App\Support\ChangeLog;
 use App\Support\Money;
+use Closure;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
@@ -26,6 +29,11 @@ final class LoyaltyTierController extends Controller
 
     public const int MAX_PERCENT = 99;
 
+    /** Log jejak perubahan tingkat diskon (E-26): potongannya ikut menentukan harga. */
+    public const string LOG = 'loyalty-tiers';
+
+    public function __construct(private readonly ChangeLog $changes) {}
+
     public function index(): View
     {
         $tiers = LoyaltyTier::query()->orderBy('min_paid_stays')->get();
@@ -33,12 +41,16 @@ final class LoyaltyTierController extends Controller
         return view('admin.loyalty-tiers.index', [
             'tiers' => $tiers,
             'reached' => self::reached($tiers),
+            'history' => $this->changes->latest(self::LOG),
         ]);
     }
 
     public function store(Request $request): RedirectResponse
     {
         $tier = LoyaltyTier::query()->create($this->validated($request, 'create'));
+        $created = self::snapshot($tier);
+        $this->changes->record(self::LOG, $tier, self::staff($request), 'created', 'Tingkat diskon ditambahkan', self::label($tier),
+            ['Potongan: '.$created['percent'], 'Batas potongan: '.$created['max'], $tier->is_active ? 'Aktif' : 'Nonaktif']);
 
         return redirect()->route('admin.loyalty-tiers.index')
             ->with('status', 'Tingkat diskon setelah '.$tier->min_paid_stays.' kali menginap ditambahkan.');
@@ -47,20 +59,66 @@ final class LoyaltyTierController extends Controller
     public function update(Request $request, int $tier): RedirectResponse
     {
         $model = LoyaltyTier::query()->findOrFail($tier);
+        $before = self::snapshot($model);
         // Setiap tingkat punya formulirnya sendiri, jadi galatnya disimpan per tingkat.
         $model->update($this->validated($request, 'tier-'.$model->id, $model));
+
+        $changes = ChangeLog::changes($before, self::snapshot($model), self::labels());
+        if ($changes !== []) {
+            $this->changes->record(self::LOG, $model, self::staff($request), 'updated', 'Tingkat diskon diubah', self::label($model), $changes);
+        }
 
         return redirect()->route('admin.loyalty-tiers.index')->with('status', 'Tingkat diskon disimpan.');
     }
 
-    public function destroy(int $tier): RedirectResponse
+    public function destroy(Request $request, int $tier): RedirectResponse
     {
         $model = LoyaltyTier::query()->findOrFail($tier);
         // Potongan booking menyimpan label dan nominalnya sendiri, jadi tingkat yang sudah pernah dipakai boleh dihapus.
         $model->delete();
+        $this->changes->record(self::LOG, $model, self::staff($request), 'deleted', 'Tingkat diskon dihapus', self::label($model));
 
         return redirect()->route('admin.loyalty-tiers.index')
             ->with('status', 'Tingkat diskon setelah '.$model->min_paid_stays.' kali menginap dihapus.');
+    }
+
+    private static function label(LoyaltyTier $tier): string
+    {
+        return 'Setelah '.$tier->min_paid_stays.' kali menginap';
+    }
+
+    /**
+     * @return array{stays: string, percent: string, max: string, active: bool}
+     */
+    private static function snapshot(LoyaltyTier $tier): array
+    {
+        return [
+            'stays' => $tier->min_paid_stays.' kali menginap',
+            'percent' => $tier->discount_percent.'%',
+            'max' => $tier->max_discount === null ? 'Tanpa batas' : Money::rupiah($tier->max_discount),
+            'active' => $tier->is_active,
+        ];
+    }
+
+    /**
+     * @return array<string, string|Closure(string|bool|null): string>
+     */
+    private static function labels(): array
+    {
+        return [
+            'stays' => 'Setelah',
+            'percent' => 'Potongan',
+            'max' => 'Batas potongan',
+            'active' => static fn (string|bool|null $on): string => $on === true ? 'Diaktifkan' : 'Dinonaktifkan',
+        ];
+    }
+
+    private static function staff(Request $request): Staff
+    {
+        /** @var Staff $staff */
+        $staff = $request->user('staff');
+
+        return $staff;
     }
 
     /**

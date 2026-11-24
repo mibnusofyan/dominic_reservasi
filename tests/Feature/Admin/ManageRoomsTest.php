@@ -7,7 +7,9 @@ use App\Domain\Catalog\BedType;
 use App\Domain\Catalog\Room;
 use App\Domain\Hotel\Hotel;
 use App\Domain\Staff\Staff;
+use App\Http\Admin\Controllers\RoomController;
 use Carbon\CarbonImmutable;
+use Spatie\Activitylog\Models\Activity;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 
@@ -217,4 +219,48 @@ it('hanya untuk kamar hotel aktif, oleh staf yang punya hak kamar', function ():
     $this->actingAs($plain, 'staff')->get($this->rooms)->assertForbidden();
     $this->actingAs($plain, 'staff')->post($this->rooms, roomForm($this))->assertForbidden();
     $this->actingAs($plain, 'staff')->get('http://localhost/admin')->assertDontSee('href="'.$this->rooms.'"', false);
+});
+
+it('mencatat penambahan, perubahan, dan penghapusan kamar di jejaknya', function (): void {
+    $this->actingAs($this->staff, 'staff')->post($this->rooms, roomForm($this))->assertSessionHasNoErrors();
+    $room = Room::query()->where('name', 'Deluxe Garden')->sole();
+    $changed = roomForm($this, [
+        'name' => 'Deluxe Taman', 'room_type_id' => (string) $this->suite->id, 'description' => 'Menghadap kolam.', 'capacity' => '3',
+        'bed_type' => 'double', 'base_price' => '475.000', 'includes_breakfast' => null, 'has_wifi' => '1', 'is_smoking' => '1',
+        'allows_extrabed' => null, 'is_active' => null,
+    ]);
+
+    $this->actingAs($this->staff, 'staff')->put($this->rooms.'/'.$room->id, $changed)->assertSessionHasNoErrors();
+    // Menyimpan tanpa perubahan tidak menambah catatan.
+    $this->actingAs($this->staff, 'staff')->put($this->rooms.'/'.$room->id, $changed)->assertSessionHasNoErrors();
+    // Kamar yang ditambahkan dalam keadaan nonaktif tercatat begitu.
+    $this->actingAs($this->staff, 'staff')->post($this->rooms, roomForm($this, ['name' => 'Standar Kota', 'is_active' => null]))
+        ->assertSessionHasNoErrors();
+    expect(Activity::query()->inLog(RoomController::LOG)->where('properties->label', 'Standar Kota')->sole()->getProperty('changes'))
+        ->toBe(['Harga normal: Rp450.000', 'Nonaktif']);
+
+    $entries = Activity::query()->inLog(RoomController::LOG)->forSubject($room)->orderBy('id')->get()
+        ->map(fn (Activity $entry): array => [$entry->event, $entry->description, $entry->getProperty('label'), $entry->getProperty('hotel_id'), $entry->getProperty('changes'), $entry->causer_id])
+        ->all();
+    expect($entries)->toBe([
+        ['created', 'Kamar ditambahkan', 'Deluxe Garden', $this->hotel->id, ['Harga normal: Rp450.000', 'Aktif'], $this->staff->id],
+        ['updated', 'Data kamar diubah', 'Deluxe Taman', $this->hotel->id, [
+            'Nama: Deluxe Garden → Deluxe Taman', 'Tipe kamar: Deluxe → Suite', 'Deskripsi diubah', 'Kapasitas: 2 orang → 3 orang',
+            'Jenis kasur: Twin → Double', 'Harga normal: Rp450.000 → Rp475.000', 'Tanpa sarapan', 'Dengan wifi', 'Boleh merokok',
+            'Tanpa extrabed', 'Dinonaktifkan',
+        ], $this->staff->id],
+    ]);
+
+    // Halaman kamar menampilkan riwayat kamar itu saja, terbaru lebih dulu, dengan waktu dan pelakunya. Nama kamarnya tidak
+    // diulang di setiap catatan.
+    $this->actingAs($this->staff, 'staff')->get($this->rooms.'/'.$room->id.'/edit')->assertOk()
+        ->assertSeeInOrder(['Riwayat perubahan', 'Data kamar diubah', 'Harga normal: Rp450.000 → Rp475.000', '10 Desember 2026, 09:00',
+            $this->staff->fullName(), 'Kamar ditambahkan', 'Harga normal: Rp450.000'])
+        ->assertDontSee('Kamar ditambahkan: ');
+
+    // Kamar nonaktif tanpa booking bisa dihapus, dan penghapusannya ikut tercatat.
+    $this->actingAs($this->staff, 'staff')->delete($this->rooms.'/'.$room->id, ['confirm' => '1'])->assertRedirect($this->rooms);
+    $deleted = Activity::query()->inLog(RoomController::LOG)->latest('id')->firstOrFail();
+    expect([$deleted->event, $deleted->description, $deleted->getProperty('label'), $deleted->getProperty('changes')])
+        ->toBe(['deleted', 'Kamar dihapus', 'Deluxe Taman', null]);
 });

@@ -316,7 +316,9 @@ it('mengirim ulang tautan password, kecuali untuk staf nonaktif', function (): v
         ->assertSee('Staf ini belum membuat password, jadi belum bisa masuk.')
         ->assertSee('Kirim email berisi tautan untuk membuat password ke')
         ->assertSee('60 menit dan hanya bisa dipakai satu kali.')
-        ->assertSee('id="password-link"', false);
+        ->assertSee('id="password-link"', false)
+        // Akun hasil impor belum punya riwayat.
+        ->assertSee('Belum ada perubahan yang tercatat untuk akun ini.');
 
     $this->actingAs($this->admin, 'staff')->post('/admin/staff/'.$imported->id.'/password-link')
         ->assertRedirect(route('admin.staff.edit', ['staff' => $imported->id]))

@@ -44,3 +44,15 @@ Untuk membuat ulang ukuran turunan semua gambar, misalnya setelah impor gambar l
 ```bash
 php artisan media-library:regenerate
 ```
+
+## Uji beban
+
+`scripts/load-test.mjs` mengukur halaman pencarian dan kamar (`browse`) serta checkout bersamaan (`checkout`), tanpa
+dependensi tambahan. Satu proses `php artisan serve` hanya melayani satu permintaan sekaligus, jadi jalankan beberapa
+proses di port berbeda dan berikan semuanya ke `--bases`:
+
+```bash
+node scripts/load-test.mjs browse --bases=http://127.0.0.1:8101,http://127.0.0.1:8102 --hotel-host=dominic.localhost --check-in=2027-02-01 --nights=2
+```
+
+Skenario `checkout` membuat booking sungguhan untuk member uji. Pilihan lengkap dan peringatannya ada di kepala berkas.

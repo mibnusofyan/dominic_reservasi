@@ -1,6 +1,5 @@
 @php
     use App\Domain\Hotel\Hotel;
-    use App\Domain\Staff\Staff;
     use App\Http\Admin\Controllers\HotelController;
 
     // Formulir data hotel dan formulir domain mengirim isian "form", supaya isian sebelumnya hanya dipakai formulirnya sendiri.
@@ -237,29 +236,5 @@
         </form>
     </x-admin.card>
 
-    <x-admin.card title="Riwayat perubahan" class="mt-4">
-        @if ($history->isEmpty())
-            <p>Belum ada perubahan yang tercatat untuk hotel ini.</p>
-        @else
-            <ul class="divide-y divide-slate-100">
-                @foreach ($history as $entry)
-                    @php($changes = $entry->getProperty('changes'))
-                    <li class="py-2 first:pt-0">
-                        <div class="text-slate-900">{{ $entry->description }}</div>
-                        @if (is_array($changes) && $changes !== [])
-                            <ul class="mt-1 list-disc pl-5 text-slate-700">
-                                @foreach ($changes as $change)
-                                    <li class="break-words">{{ $change }}</li>
-                                @endforeach
-                            </ul>
-                        @endif
-                        <div class="mt-0.5 text-xs text-slate-500">
-                            {{ $entry->created_at?->translatedFormat('j F Y, H:i') }}
-                            · {{ $entry->causer instanceof Staff ? $entry->causer->fullName() : 'Staf' }}
-                        </div>
-                    </li>
-                @endforeach
-            </ul>
-        @endif
-    </x-admin.card>
+    <x-admin.history :entries="$history" class="mt-4" empty="Belum ada perubahan yang tercatat untuk hotel ini." />
 </x-layouts.admin>

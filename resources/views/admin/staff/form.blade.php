@@ -172,30 +172,6 @@
             @endif
         </x-admin.card>
 
-        <x-admin.card title="Riwayat akun" class="mt-4">
-            @if ($history === null || $history->isEmpty())
-                <p>Belum ada perubahan yang tercatat untuk akun ini.</p>
-            @else
-                <ul class="divide-y divide-slate-100">
-                    @foreach ($history as $entry)
-                        @php($changes = $entry->getProperty('changes'))
-                        <li class="py-2 first:pt-0">
-                            <div class="text-slate-900">{{ $entry->description }}</div>
-                            @if (is_array($changes) && $changes !== [])
-                                <ul class="mt-1 list-disc pl-5 text-slate-700">
-                                    @foreach ($changes as $change)
-                                        <li>{{ $change }}</li>
-                                    @endforeach
-                                </ul>
-                            @endif
-                            <div class="mt-0.5 text-xs text-slate-500">
-                                {{ $entry->created_at?->translatedFormat('j F Y, H:i') }}
-                                · {{ $entry->causer instanceof Staff ? $entry->causer->fullName() : 'Staf' }}
-                            </div>
-                        </li>
-                    @endforeach
-                </ul>
-            @endif
-        </x-admin.card>
+        <x-admin.history :entries="$history ?? collect()" title="Riwayat akun" class="mt-4" empty="Belum ada perubahan yang tercatat untuk akun ini." />
     @endif
 </x-layouts.admin>

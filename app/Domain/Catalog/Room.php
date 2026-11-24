@@ -16,6 +16,20 @@ use Spatie\MediaLibrary\HasMedia;
 
 /**
  * Jenis kamar yang dijual. Harga dan jatah per malam ada di RoomRate.
+ *
+ * @property int $id
+ * @property int $hotel_id
+ * @property int $room_type_id
+ * @property string $name
+ * @property string|null $description
+ * @property int $capacity
+ * @property BedType $bed_type
+ * @property int $base_price harga normal: dipakai malam yang belum punya tarif, dan dicoret di situs bila tarif malam itu lebih murah
+ * @property bool $includes_breakfast
+ * @property bool $has_wifi
+ * @property bool $is_smoking
+ * @property bool $allows_extrabed
+ * @property bool $is_active
  */
 class Room extends Model implements HasMedia
 {
@@ -31,6 +45,8 @@ class Room extends Model implements HasMedia
     {
         return [
             'bed_type' => BedType::class,
+            'capacity' => 'integer',
+            'base_price' => 'integer',
             'includes_breakfast' => 'boolean',
             'has_wifi' => 'boolean',
             'is_smoking' => 'boolean',

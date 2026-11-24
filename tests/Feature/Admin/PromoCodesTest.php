@@ -8,6 +8,8 @@ use App\Domain\Promotion\Discounts;
 use App\Domain\Promotion\PromoCode;
 use App\Domain\Promotion\PromoDiscountType;
 use App\Domain\Staff\Staff;
+use App\Http\Admin\Controllers\PromoCodeController;
+use Spatie\Activitylog\Models\Activity;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 
@@ -332,4 +334,42 @@ it('menjawab 404 untuk kode hotel lain dan meminta hak kode promo', function ():
     $this->actingAs($unassigned, 'staff')->get('/admin/promo-codes/create')->assertForbidden();
     expect(PromoCode::query()->where('code', 'TANPAHAK')->exists())->toBeFalse()
         ->and($code->fresh()?->code)->toBe('MILIK');
+});
+
+it('mencatat penambahan, perubahan, dan penghapusan kode promo di jejaknya', function (): void {
+    $period = fn (int $months): string => today()->translatedFormat('j M Y').' – '.today()->addMonths($months)->translatedFormat('j M Y');
+    $this->actingAs($this->staff, 'staff')->post('/admin/promo-codes', promoForm())->assertSessionHasNoErrors();
+    $code = PromoCode::query()->where('code', 'HEMAT20')->sole();
+    $url = '/admin/promo-codes/'.$code->id;
+    $changed = promoForm([
+        'description' => 'Akhir tahun', 'discount_type' => 'percent', 'discount_value' => '15', 'max_discount' => 'Rp75.000',
+        'min_spend' => 'Rp200.000', 'ends_on' => today()->addMonths(2)->toDateString(), 'quota' => '10', 'per_member_limit' => '2',
+        'is_active' => '',
+    ]);
+
+    $this->actingAs($this->staff, 'staff')->put($url, $changed)->assertSessionHasNoErrors();
+    $this->actingAs($this->staff, 'staff')->put($url, $changed)->assertSessionHasNoErrors();
+
+    $entries = Activity::query()->inLog(PromoCodeController::LOG)->forSubject($code)->orderBy('id')->get()
+        ->map(fn (Activity $entry): array => [$entry->event, $entry->description, $entry->getProperty('label'), $entry->getProperty('hotel_id'), $entry->getProperty('changes'), $entry->causer_id])
+        ->all();
+    expect($entries)->toBe([
+        ['created', 'Kode promo ditambahkan', 'HEMAT20', $this->hotel->id, ['Potongan: Rp20.000', 'Masa berlaku: '.$period(1), 'Berlaku di: Hotel Satu'], $this->staff->id],
+        ['updated', 'Kode promo diubah', 'HEMAT20', $this->hotel->id, [
+            'Keterangan: — → Akhir tahun', 'Potongan: Rp20.000 → 15%, paling banyak Rp75.000', 'Minimal transaksi: — → Rp200.000',
+            'Masa berlaku: '.$period(1).' → '.$period(2), 'Kuota: Tanpa batas → 10', 'Batas per member: 1 kali → 2 kali', 'Dinonaktifkan',
+        ], $this->staff->id],
+    ]);
+
+    $this->actingAs($this->staff, 'staff')->get($url.'/edit')->assertOk()
+        ->assertSeeInOrder(['Riwayat perubahan', 'Kode promo diubah', 'Kuota: Tanpa batas → 10', 'Kode promo ditambahkan']);
+
+    // Super admin menjadikannya kode untuk semua hotel, lalu menghapusnya.
+    $admin = Staff::factory()->superAdmin()->create();
+    $this->actingAs($admin, 'staff')->put($url, ['scope' => 'all'] + $changed)->assertSessionHasNoErrors();
+    $this->actingAs($admin, 'staff')->delete($url)->assertRedirect(route('admin.promo-codes.index'));
+
+    $last = Activity::query()->inLog(PromoCodeController::LOG)->orderBy('id')->get()->slice(-2)->values();
+    expect([$last[0]->getProperty('changes'), $last[0]->getProperty('hotel_id'), $last[0]->causer_id])->toBe([['Berlaku di: Hotel Satu → Semua hotel'], null, $admin->id])
+        ->and([$last[1]->event, $last[1]->description, $last[1]->getProperty('label')])->toBe(['deleted', 'Kode promo dihapus', 'HEMAT20']);
 });

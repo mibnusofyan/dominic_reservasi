@@ -222,5 +222,7 @@
                 @endif
             </x-admin.card>
         @endif
+
+        <x-admin.history :entries="$history" class="mt-4" empty="Belum ada perubahan yang tercatat untuk kode ini." />
     @endif
 </x-layouts.admin>

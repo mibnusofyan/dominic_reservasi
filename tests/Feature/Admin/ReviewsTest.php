@@ -7,7 +7,10 @@ use App\Domain\Member\Member;
 use App\Domain\Member\Review;
 use App\Domain\Member\ReviewStatus;
 use App\Domain\Staff\Staff;
+use App\Http\Admin\Controllers\ReviewController;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
+use Spatie\Activitylog\Models\Activity;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 
@@ -201,4 +204,46 @@ it('menjawab 404 untuk ulasan hotel lain dan meminta hak ulasan', function (): v
     $unassigned = Staff::factory()->create();
     $unassigned->assignRole('staf-ulasan');
     $this->actingAs($unassigned, 'staff')->get('/admin/reviews')->assertForbidden();
+});
+
+it('mencatat moderasi dan balasan ulasan beserta pelakunya', function (): void {
+    $this->travelTo(CarbonImmutable::parse('2026-12-10 09:15'));
+    $review = reviewFor($this->room, 5);
+    $untouched = reviewFor($this->room, 4);
+    $colleague = Staff::factory()->create(['first_name' => 'Budi', 'last_name' => 'Manajer']);
+    $colleague->assignRole('staf-ulasan');
+    $colleague->hotels()->attach($this->hotel);
+    $url = '/admin/reviews/'.$review->id;
+    $reply = fn (string $text): array => ['form' => 'review-'.$review->id, 'reply' => $text];
+
+    $this->actingAs($this->staff, 'staff')->post($url.'/publish')->assertSessionHasNoErrors();
+    // Ulasan yang sudah tampil dan balasan yang sama tidak dicatat lagi.
+    $this->actingAs($this->staff, 'staff')->post($url.'/publish');
+    $this->actingAs($this->staff, 'staff')->put($url.'/reply', $reply('Terima kasih.'));
+    $this->actingAs($this->staff, 'staff')->put($url.'/reply', $reply('Terima kasih.'));
+    $this->travel(5)->minutes();
+    $this->actingAs($colleague, 'staff')->post($url.'/hide');
+    $this->actingAs($colleague, 'staff')->post($url.'/hide');
+    // Menghapus balasan bukan moderasi, jadi kartu ulasan tetap menyebut siapa yang menyembunyikannya.
+    $this->travel(5)->minutes();
+    $this->actingAs($this->staff, 'staff')->put($url.'/reply', $reply(''));
+    // Menghapus balasan yang sudah kosong juga tidak dicatat.
+    $this->actingAs($this->staff, 'staff')->put($url.'/reply', $reply(''));
+
+    $code = $review->booking->code;
+    $entries = Activity::query()->inLog(ReviewController::LOG)->orderBy('id')->get()
+        ->map(fn (Activity $entry): array => [$entry->event, $entry->description, $entry->getProperty('label'), $entry->getProperty('hotel_id'), $entry->causer_id])
+        ->all();
+    expect($entries)->toBe([
+        ['published', 'Ulasan ditampilkan', $code, $this->hotel->id, $this->staff->id],
+        ['replied', 'Balasan disimpan', $code, $this->hotel->id, $this->staff->id],
+        ['hidden', 'Ulasan disembunyikan', $code, $this->hotel->id, $colleague->id],
+        ['reply_removed', 'Balasan dihapus', $code, $this->hotel->id, $this->staff->id],
+    ]);
+
+    // Kartu ulasan menyebut moderasi terakhirnya; ulasan yang belum dimoderasi tidak.
+    $html = $this->actingAs($this->staff, 'staff')->get('/admin/reviews')->assertOk()->getContent();
+    $card = fn (Review $item): string => Str::before(Str::after($html, 'id="ulasan-'.$item->id.'"'), '</li>');
+    expect($card($review))->toContain('Disembunyikan oleh Budi Manajer pada 10 Des 2026, 09:20')
+        ->and($card($untouched))->not->toContain(' oleh ');
 });

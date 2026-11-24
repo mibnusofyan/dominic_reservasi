@@ -12,6 +12,7 @@ use App\Domain\Promotion\PromoDiscountType;
 use App\Domain\Staff\ActiveHotel;
 use App\Domain\Staff\Staff;
 use App\Http\Controllers\Controller;
+use App\Support\ChangeLog;
 use App\Support\Money;
 use Closure;
 use Illuminate\Contracts\View\View;
@@ -44,7 +45,10 @@ final class PromoCodeController extends Controller
 
     private const int BOOKINGS_PER_PAGE = 25;
 
-    public function __construct(private readonly ActiveHotel $activeHotel) {}
+    /** Log jejak perubahan kode promo (E-26): aturan potongannya ikut menentukan harga. */
+    public const string LOG = 'promo-codes';
+
+    public function __construct(private readonly ActiveHotel $activeHotel, private readonly ChangeLog $changes) {}
 
     /**
      * Kode hotel aktif dan kode untuk semua hotel, terbaru lebih dulu, dengan pemakaiannya.
@@ -75,6 +79,9 @@ final class PromoCodeController extends Controller
         $staff = $this->staff($request);
 
         $code = PromoCode::query()->create($this->validated($request, $hotel, $staff) + ['created_by' => $staff->id]);
+        $created = self::snapshot($code);
+        $this->changes->record(self::LOG, $code, $staff, 'created', 'Kode promo ditambahkan', $code->code,
+            ['Potongan: '.$created['discount'], 'Masa berlaku: '.$created['period'], 'Berlaku di: '.$created['scope']], $code->hotel_id);
 
         return redirect()->route('admin.promo-codes.edit', ['promoCode' => $code->id])
             ->with('status', 'Kode promo '.$code->code.' ditambahkan.');
@@ -103,6 +110,7 @@ final class PromoCodeController extends Controller
                 ->latest('id')
                 ->paginate(self::BOOKINGS_PER_PAGE)
                 ->fragment('pemakaian'),
+            'history' => $this->changes->of(self::LOG, $model),
         ]);
     }
 
@@ -114,7 +122,13 @@ final class PromoCodeController extends Controller
 
         abort_unless($this->canEdit($staff, $model), 403, 'Kode promo untuk semua hotel hanya bisa diubah super admin.');
 
+        $before = self::snapshot($model);
         $model->update($this->validated($request, $hotel, $staff, $model));
+
+        $changes = ChangeLog::changes($before, self::snapshot($model), self::labels());
+        if ($changes !== []) {
+            $this->changes->record(self::LOG, $model, $staff, 'updated', 'Kode promo diubah', $model->code, $changes, $model->hotel_id);
+        }
 
         return redirect()->route('admin.promo-codes.edit', ['promoCode' => $model->id])->with('status', 'Kode promo disimpan.');
     }
@@ -132,8 +146,48 @@ final class PromoCodeController extends Controller
         }
 
         $model->delete();
+        $this->changes->record(self::LOG, $model, $this->staff($request), 'deleted', 'Kode promo dihapus', $model->code, [], $model->hotel_id);
 
         return redirect()->route('admin.promo-codes.index')->with('status', 'Kode promo '.$model->code.' dihapus.');
+    }
+
+    /**
+     * Nilai kode yang dibandingkan untuk jejak perubahan, sudah dalam bentuk yang dibaca staf.
+     *
+     * @return array{code: string, scope: string, description: string|null, discount: string, min_spend: string|null,
+     *     period: string, quota: string, per_member: string, active: bool}
+     */
+    private static function snapshot(PromoCode $code): array
+    {
+        return [
+            'code' => $code->code,
+            'scope' => $code->hotel_id === null ? 'Semua hotel' : (string) Hotel::query()->whereKey($code->hotel_id)->value('name'),
+            'description' => $code->description,
+            'discount' => $code->discountLabel(),
+            'min_spend' => $code->min_spend === null ? null : Money::rupiah($code->min_spend),
+            'period' => $code->starts_on->translatedFormat('j M Y').' – '.$code->ends_on->translatedFormat('j M Y'),
+            'quota' => $code->quota === null ? 'Tanpa batas' : number_format($code->quota, 0, ',', '.'),
+            'per_member' => $code->per_member_limit.' kali',
+            'active' => $code->is_active,
+        ];
+    }
+
+    /**
+     * @return array<string, string|Closure(string|bool|null): string>
+     */
+    private static function labels(): array
+    {
+        return [
+            'code' => 'Kode',
+            'scope' => 'Berlaku di',
+            'description' => 'Keterangan',
+            'discount' => 'Potongan',
+            'min_spend' => 'Minimal transaksi',
+            'period' => 'Masa berlaku',
+            'quota' => 'Kuota',
+            'per_member' => 'Batas per member',
+            'active' => static fn (string|bool|null $on): string => $on === true ? 'Diaktifkan' : 'Dinonaktifkan',
+        ];
     }
 
     /**

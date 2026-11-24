@@ -10,9 +10,12 @@ use App\Domain\Member\ReviewStatus;
 use App\Domain\Staff\ActiveHotel;
 use App\Domain\Staff\Staff;
 use App\Http\Controllers\Controller;
+use App\Support\ChangeLog;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Spatie\Activitylog\Models\Activity;
 
 /**
  * Moderasi dan balasan ulasan hotel aktif (matriks fitur E-18 dan C-15; MATRIKS-FITUR.md Lampiran A.3). Ulasan masuk
@@ -26,7 +29,10 @@ final class ReviewController extends Controller
 
     private const int PER_PAGE = 25;
 
-    public function __construct(private readonly ActiveHotel $activeHotel) {}
+    /** Log jejak moderasi dan balasan ulasan: siapa menampilkan, menyembunyikan, atau membalasnya. */
+    public const string LOG = 'reviews';
+
+    public function __construct(private readonly ActiveHotel $activeHotel, private readonly ChangeLog $changes) {}
 
     /**
      * Ulasan terbaru lebih dulu, bisa disaring menurut status, dengan jumlah ulasan per status.
@@ -36,6 +42,12 @@ final class ReviewController extends Controller
         $hotel = $this->hotel($request);
         $filter = $request->query('status');
         $status = ReviewStatus::tryFrom(is_string($filter) ? $filter : '');
+        $reviews = Review::query()->where('hotel_id', $hotel->id)
+            ->when($status !== null, fn ($query) => $query->where('status', $status))
+            ->with(['member', 'booking', 'replier'])
+            ->latest('id')
+            ->paginate(self::PER_PAGE)
+            ->withQueryString();
 
         return view('admin.reviews.index', [
             'status' => $status,
@@ -44,12 +56,8 @@ final class ReviewController extends Controller
                 ->pluck('total', 'status')
                 ->map(fn (mixed $total): int => (int) $total)
                 ->all(),
-            'reviews' => Review::query()->where('hotel_id', $hotel->id)
-                ->when($status !== null, fn ($query) => $query->where('status', $status))
-                ->with(['member', 'booking', 'replier'])
-                ->latest('id')
-                ->paginate(self::PER_PAGE)
-                ->withQueryString(),
+            'reviews' => $reviews,
+            'moderations' => self::lastModerations($reviews),
         ]);
     }
 
@@ -60,7 +68,11 @@ final class ReviewController extends Controller
     public function publish(Request $request, int $review): RedirectResponse
     {
         $model = $this->review($request, $review);
+        $changed = $model->status !== ReviewStatus::Published;
         $model->update(['status' => ReviewStatus::Published, 'published_at' => $model->published_at ?? now()]);
+        if ($changed) {
+            $this->record($request, $model, 'published', 'Ulasan ditampilkan');
+        }
 
         return $this->back($model, 'Ulasan ditampilkan di beranda hotel.');
     }
@@ -68,7 +80,11 @@ final class ReviewController extends Controller
     public function hide(Request $request, int $review): RedirectResponse
     {
         $model = $this->review($request, $review);
+        $changed = $model->status !== ReviewStatus::Hidden;
         $model->update(['status' => ReviewStatus::Hidden]);
+        if ($changed) {
+            $this->record($request, $model, 'hidden', 'Ulasan disembunyikan');
+        }
 
         return $this->back($model, 'Ulasan disembunyikan dari situs.');
     }
@@ -89,16 +105,56 @@ final class ReviewController extends Controller
         ]);
 
         $reply = $data['reply'] ?? null;
+        $previous = $model->reply;
 
         if ($reply === null) {
             $model->update(['reply' => null, 'replied_by' => null, 'replied_at' => null]);
+            if ($previous !== null) {
+                $this->record($request, $model, 'reply_removed', 'Balasan dihapus');
+            }
 
             return $this->back($model, 'Balasan dihapus.');
         }
 
         $model->update(['reply' => $reply, 'replied_by' => $this->staff($request)->id, 'replied_at' => now()]);
+        if ($reply !== $previous) {
+            $this->record($request, $model, 'replied', 'Balasan disimpan');
+        }
 
         return $this->back($model, 'Balasan disimpan.');
+    }
+
+    /**
+     * Mencatat tindakan staf pada ulasan, dengan kode booking ulasan itu sebagai namanya.
+     */
+    private function record(Request $request, Review $review, string $event, string $description): void
+    {
+        $this->changes->record(self::LOG, $review, $this->staff($request), $event, $description, $review->booking->code, [], $review->hotel_id);
+    }
+
+    /**
+     * Tindakan moderasi terakhir, ditampilkan atau disembunyikan, untuk setiap ulasan di halaman ini.
+     *
+     * @param  LengthAwarePaginator<int, Review>  $reviews
+     * @return array<int, Activity> per ID ulasan
+     */
+    private static function lastModerations(LengthAwarePaginator $reviews): array
+    {
+        $ids = $reviews->getCollection()->modelKeys();
+        if ($ids === []) {
+            return [];
+        }
+
+        return Activity::query()->inLog(self::LOG)
+            ->where('subject_type', (new Review)->getMorphClass())
+            ->whereIn('subject_id', $ids)
+            ->whereIn('event', ['published', 'hidden'])
+            ->with('causer')
+            ->latest('id')
+            ->get()
+            ->unique('subject_id')
+            ->keyBy(fn (Activity $entry): int => (int) $entry->subject_id)
+            ->all();
     }
 
     /**

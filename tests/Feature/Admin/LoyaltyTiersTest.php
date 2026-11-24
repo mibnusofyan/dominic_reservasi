@@ -8,8 +8,11 @@ use App\Domain\Member\Member;
 use App\Domain\Promotion\Discounts;
 use App\Domain\Promotion\LoyaltyTier;
 use App\Domain\Staff\Staff;
+use App\Http\Admin\Controllers\LoyaltyTierController;
+use Carbon\CarbonImmutable;
 use Database\Seeders\LoyaltyTierSeeder;
 use Illuminate\Support\Str;
+use Spatie\Activitylog\Models\Activity;
 use Spatie\Permission\Models\Permission;
 
 beforeEach(function (): void {
@@ -180,4 +183,39 @@ it('membuat tingkat sementara dalam keadaan nonaktif di luar lokal', function ()
     LoyaltyTier::query()->delete();
     $this->seed(LoyaltyTierSeeder::class);
     expect(LoyaltyTier::query()->sole()->is_active)->toBeTrue();
+});
+
+it('mencatat penambahan, perubahan, dan penghapusan tingkat diskon di jejaknya', function (): void {
+    $this->travelTo(CarbonImmutable::parse('2026-12-10 09:15'));
+    $this->actingAs($this->admin, 'staff')->post('/admin/loyalty-tiers', [
+        'form' => 'create', 'min_paid_stays' => '6', 'discount_percent' => '8', 'max_discount' => 'Rp200.000', 'is_active' => '1',
+    ])->assertSessionHasNoErrors();
+    $tier = LoyaltyTier::query()->sole();
+    $changed = ['form' => 'tier-'.$tier->id, 'min_paid_stays' => '7', 'discount_percent' => '10', 'max_discount' => ''];
+
+    $this->actingAs($this->admin, 'staff')->put('/admin/loyalty-tiers/'.$tier->id, $changed)->assertSessionHasNoErrors();
+    $this->actingAs($this->admin, 'staff')->put('/admin/loyalty-tiers/'.$tier->id, $changed)->assertSessionHasNoErrors();
+    // Tingkat yang ditambahkan tanpa dicentang aktif tercatat nonaktif.
+    $this->actingAs($this->admin, 'staff')->post('/admin/loyalty-tiers', [
+        'form' => 'create', 'min_paid_stays' => '3', 'discount_percent' => '5', 'max_discount' => '',
+    ])->assertSessionHasNoErrors();
+    $this->actingAs($this->admin, 'staff')->delete('/admin/loyalty-tiers/'.$tier->id)->assertRedirect(route('admin.loyalty-tiers.index'));
+
+    $entries = Activity::query()->inLog(LoyaltyTierController::LOG)->orderBy('id')->get()
+        ->map(fn (Activity $entry): array => [$entry->event, $entry->description, $entry->getProperty('label'), $entry->getProperty('changes'), $entry->causer_id])
+        ->all();
+    expect($entries)->toBe([
+        ['created', 'Tingkat diskon ditambahkan', 'Setelah 6 kali menginap', ['Potongan: 8%', 'Batas potongan: Rp200.000', 'Aktif'], $this->admin->id],
+        ['updated', 'Tingkat diskon diubah', 'Setelah 7 kali menginap', [
+            'Setelah: 6 kali menginap → 7 kali menginap', 'Potongan: 8% → 10%', 'Batas potongan: Rp200.000 → Tanpa batas', 'Dinonaktifkan',
+        ], $this->admin->id],
+        ['created', 'Tingkat diskon ditambahkan', 'Setelah 3 kali menginap', ['Potongan: 5%', 'Batas potongan: Tanpa batas', 'Nonaktif'], $this->admin->id],
+        ['deleted', 'Tingkat diskon dihapus', 'Setelah 7 kali menginap', null, $this->admin->id],
+    ]);
+
+    // Halaman memuat catatan semua tingkat, jadi setiap catatan menyebut tingkatnya, dengan waktu dan pelakunya.
+    $this->actingAs($this->admin, 'staff')->get('/admin/loyalty-tiers')->assertOk()
+        ->assertSeeInOrder(['Riwayat perubahan', 'Tingkat diskon dihapus: Setelah 7 kali menginap', '10 Desember 2026, 09:15', $this->admin->fullName(),
+            'Tingkat diskon ditambahkan: Setelah 3 kali menginap', 'Tingkat diskon diubah: Setelah 7 kali menginap', 'Potongan: 8% → 10%',
+            'Tingkat diskon ditambahkan: Setelah 6 kali menginap']);
 });

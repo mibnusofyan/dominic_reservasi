@@ -55,6 +55,9 @@
         $adminStaff->can('access.manage')
             ? ['label' => 'Posisi', 'url' => route('admin.positions.index'), 'active' => request()->routeIs('admin.positions.*')]
             : null,
+        $adminStaff->can('activity-log.view')
+            ? ['label' => 'Log aktivitas', 'url' => route('admin.activity-log.index'), 'active' => request()->routeIs('admin.activity-log.*')]
+            : null,
     ]));
 @endphp
 

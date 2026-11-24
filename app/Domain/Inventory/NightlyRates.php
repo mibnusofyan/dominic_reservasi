@@ -86,7 +86,7 @@ final class NightlyRates
                     ->performedOn($sheet->subject())
                     ->causedBy($staff)
                     ->event('updated')
-                    ->withProperties($context + ['price' => $price, 'allotment' => $allotment, 'changes' => $changes])
+                    ->withProperties($context + ['price' => $price, 'allotment' => $allotment, 'changes' => $changes, 'hotel_id' => $sheet->hotelId()])
                     ->log(self::describe($changes));
             }
 

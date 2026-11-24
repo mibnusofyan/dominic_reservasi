@@ -1,7 +1,7 @@
 @php
     use App\Domain\Inventory\NightState;
     use App\Domain\Inventory\NightlyRates;
-    use App\Domain\Staff\Staff;
+    use App\Http\Admin\ActivityEntry;
     use App\Http\Admin\Controllers\RateController;
     use App\Support\Money;
 
@@ -213,38 +213,13 @@
             @else
                 <ol class="space-y-3">
                     @foreach ($history as $entry)
-                        @php
-                            $range = $entry->getProperty('range');
-                            $weekdays = $entry->getProperty('weekdays');
-                            $changes = (array) $entry->getProperty('changes', []);
-                            $price = $entry->getProperty('price');
-                            $allotment = $entry->getProperty('allotment');
-                        @endphp
                         <li class="border-l-2 border-slate-200 pl-3">
                             <div class="flex flex-wrap gap-x-3 text-xs text-slate-500">
                                 <span>{{ $entry->created_at?->translatedFormat('j M Y, H:i') }}</span>
-                                <span>{{ $entry->causer instanceof Staff ? 'Staf: '.$entry->causer->fullName() : 'Akun yang sudah dihapus' }}</span>
+                                <span>{{ ActivityEntry::actor($entry) }}</span>
                             </div>
                             <div class="font-medium text-slate-900">{{ $entry->description }}</div>
-                            <div class="text-xs text-slate-600">
-                                @if ($price !== null) Harga {{ Money::rupiah((int) $price) }} @endif
-                                @if ($price !== null && $allotment !== null) · @endif
-                                @if ($allotment !== null) Jatah {{ $allotment }} @endif
-                                ·
-                                @if (is_array($range))
-                                    {{ \Carbon\CarbonImmutable::parse($range['from'])->translatedFormat('j M Y') }} – {{ \Carbon\CarbonImmutable::parse($range['to'])->translatedFormat('j M Y') }}
-                                    @if (is_array($weekdays) && count($weekdays) < 7)
-                                        ({{ implode(', ', array_map(fn ($day) => RateController::WEEKDAYS[(int) $day] ?? $day, $weekdays)) }})
-                                    @endif
-                                @elseif (count($changes) === 1)
-                                    @php
-                                        $change = $changes[0];
-                                    @endphp
-                                    {{ \Carbon\CarbonImmutable::parse($change['date'])->translatedFormat('j M Y') }}:
-                                    {{ $change['from'] === null ? 'belum diatur' : Money::rupiah((int) $change['from']['price']).', jatah '.$change['from']['allotment'] }}
-                                    → {{ Money::rupiah((int) $change['to']['price']) }}, jatah {{ $change['to']['allotment'] }}
-                                @endif
-                            </div>
+                            <x-admin.rate-change-detail :entry="$entry" />
                         </li>
                     @endforeach
                 </ol>

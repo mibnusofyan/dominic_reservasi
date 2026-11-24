@@ -71,6 +71,9 @@ class AppServiceProvider extends ServiceProvider
         // untuk pembayaran: hanya super admin.
         Gate::define('payment-settings.manage', static fn (Staff $staff): bool => $staff->isSuperAdmin());
 
+        // Log aktivitas memuat perubahan di semua hotel, termasuk hak akses dan data member: hanya super admin.
+        Gate::define('activity-log.view', static fn (Staff $staff): bool => $staff->isSuperAdmin());
+
         // Akun member: juga menerima password MD5 dari sistem lama, lalu menggantinya saat login.
         Auth::provider('members', static fn (Application $app): MemberUserProvider => new MemberUserProvider($app->make('hash'), Member::class));
     }

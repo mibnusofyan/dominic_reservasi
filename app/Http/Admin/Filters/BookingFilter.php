@@ -11,7 +11,6 @@ use App\Support\PhoneNumber;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
-use Throwable;
 
 /**
  * Filter daftar booking di panel admin (matriks fitur E-05): kata kunci (kode, nama, email, atau telepon tamu), status,
@@ -40,20 +39,19 @@ final readonly class BookingFilter
 
     public static function fromRequest(Request $request): self
     {
-        $from = self::date($request->query('from'));
-        $to = self::date($request->query('to'));
+        $from = FilterInput::date($request->query('from'));
+        $to = FilterInput::date($request->query('to'));
 
         if ($from !== null && $to !== null && $from->gt($to)) {
             [$from, $to] = [$to, $from];
         }
 
-        $dateField = self::text($request->query('date'));
-        $roomType = self::text($request->query('room_type'));
+        $dateField = FilterInput::text($request->query('date'));
 
         return new self(
-            keyword: mb_substr(trim((string) preg_replace('/\s+/u', ' ', self::text($request->query('q')))), 0, self::MAX_KEYWORD),
-            status: BookingStatus::tryFrom(self::text($request->query('status'))),
-            roomTypeId: ctype_digit($roomType) && (int) $roomType > 0 ? (int) $roomType : null,
+            keyword: mb_substr(trim((string) preg_replace('/\s+/u', ' ', FilterInput::text($request->query('q')))), 0, self::MAX_KEYWORD),
+            status: BookingStatus::tryFrom(FilterInput::text($request->query('status'))),
+            roomTypeId: FilterInput::id($request->query('room_type')),
             dateField: array_key_exists($dateField, self::DATE_FIELDS) ? $dateField : 'created',
             from: $from,
             to: $to,
@@ -136,28 +134,5 @@ final readonly class BookingFilter
         if ($this->to !== null) {
             $query->where($column, '<=', $this->to->toDateString());
         }
-    }
-
-    private static function text(mixed $value): string
-    {
-        return is_string($value) ? $value : '';
-    }
-
-    private static function date(mixed $value): ?CarbonImmutable
-    {
-        $text = self::text($value);
-
-        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $text) !== 1) {
-            return null;
-        }
-
-        try {
-            $date = CarbonImmutable::createFromFormat('!Y-m-d', $text);
-        } catch (Throwable) {
-            return null;
-        }
-
-        // Tanggal yang tidak ada, misalnya 2026-02-31, ditolak alih-alih digeser ke bulan berikutnya.
-        return $date !== null && $date->format('Y-m-d') === $text ? $date : null;
     }
 }

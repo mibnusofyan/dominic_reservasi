@@ -13,7 +13,8 @@ use Spatie\Activitylog\Models\Activity;
  * sistem), dan keterangannya. Pelaku selalu diisi eksplisit. Tanpa itu paket activitylog memakai pengguna yang sedang
  * masuk, padahal pelunasan dikonfirmasi penyedia pembayaran, bukan oleh tamu yang membuka halaman bayar.
  *
- * Catatan ditulis di dalam transaksi perubahan statusnya, jadi tidak ada perubahan tanpa catatan.
+ * Catatan ditulis di dalam transaksi perubahan statusnya, jadi tidak ada perubahan tanpa catatan. Hotel booking ikut
+ * disimpan (properti hotel_id), supaya log aktivitas bisa disaring per hotel seperti log lainnya.
  */
 final class BookingHistory
 {
@@ -25,7 +26,8 @@ final class BookingHistory
      */
     public function record(Booking $booking, BookingEvent $event, ?Model $causer = null, array $properties = []): void
     {
-        $logger = activity(self::LOG)->performedOn($booking)->event($event->value)->withProperties($properties);
+        $logger = activity(self::LOG)->performedOn($booking)->event($event->value)
+            ->withProperties($properties + ['hotel_id' => $booking->hotel_id]);
 
         if ($causer === null) {
             $logger->causedByAnonymous();

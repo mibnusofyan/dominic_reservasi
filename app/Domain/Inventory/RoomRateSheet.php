@@ -36,6 +36,11 @@ final readonly class RoomRateSheet implements RateSheet
         return $this->room;
     }
 
+    public function hotelId(): int
+    {
+        return $this->room->hotel_id;
+    }
+
     public function logName(): string
     {
         return self::LOG;

@@ -10,7 +10,8 @@ use Spatie\Activitylog\Models\Activity;
 
 /**
  * Jejak perubahan biaya admin dan batas bayar akun pembayaran di tabel activity_log: siapa mengubahnya, dari berapa
- * menjadi berapa. Kredensial akun tidak pernah dicatat.
+ * menjadi berapa. Kredensial akun tidak pernah dicatat. Akun khusus hotel menyimpan hotelnya (properti hotel_id),
+ * supaya log aktivitas bisa disaring per hotel; akun untuk semua hotel tidak.
  */
 final class PaymentSettingsHistory
 {
@@ -25,7 +26,7 @@ final class PaymentSettingsHistory
             ->performedOn($account)
             ->causedBy($actor)
             ->event('updated')
-            ->withProperties(['changes' => $changes])
+            ->withProperties(['changes' => $changes] + ($account->hotel_id === null ? [] : ['hotel_id' => $account->hotel_id]))
             ->log('Pengaturan pembayaran diubah');
     }
 

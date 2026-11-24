@@ -21,6 +21,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Spatie\MediaLibrary\HasMedia;
 use Throwable;
 
@@ -205,20 +206,21 @@ final class LegacyImportMedia extends Command
         $this->rejected[] = $entry;
     }
 
+    /**
+     * Laporan ditulis lewat disk local (storage/app/private), sama seperti laporan legacy:import.
+     */
     private function writeReport(): string
     {
-        $directory = storage_path('app/private/legacy-import');
-        File::ensureDirectoryExists($directory);
+        $disk = Storage::disk('local');
+        $file = 'legacy-import/gambar-'.now()->format('Ymd-His').'.json';
 
-        $path = $directory.DIRECTORY_SEPARATOR.'gambar-'.now()->format('Ymd-His').'.json';
-
-        File::put($path, (string) json_encode([
+        $disk->put($file, (string) json_encode([
             'ran_at' => now()->toIso8601String(),
             'counts' => $this->counts,
             'missing' => $this->missing,
             'rejected' => $this->rejected,
         ], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 
-        return $path;
+        return $disk->path($file);
     }
 }

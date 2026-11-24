@@ -46,6 +46,8 @@ function legacyPublicFolder(): string
 
 beforeEach(function (): void {
     Storage::fake('public');
+    // Laporan impor ditulis di disk local; dipalsukan supaya tidak menumpuk di storage sungguhan.
+    Storage::fake('local');
     LegacyFixture::create();
     $this->artisan('legacy:import', ['--cutover' => '2026-09-14'])->assertSuccessful();
     $this->source = legacyPublicFolder();
@@ -59,6 +61,7 @@ afterEach(function (): void {
 it('menyalin gambar ke baris pemiliknya dan mencatat nama berkas lamanya', function (): void {
     $this->artisan('legacy:import-media', ['source' => $this->source])
         ->expectsOutputToContain('Ditolak')
+        ->expectsOutputToContain(Storage::disk('local')->path('legacy-import/gambar-'))
         ->assertSuccessful();
 
     $room = Room::query()->findOrFail(1);
@@ -76,6 +79,12 @@ it('menyalin gambar ke baris pemiliknya dan mencatat nama berkas lamanya', funct
 
     // Berkas asli tidak dipindahkan.
     expect(File::exists($this->source.'/assets/thumbnail/menu/room/kamar-a.png'))->toBeTrue();
+
+    // Laporan gambar tersimpan di disk local, di samping laporan impor data.
+    $reports = Storage::disk('local')->files('legacy-import');
+    $media = array_values(array_filter($reports, fn (string $file): bool => str_starts_with($file, 'legacy-import/gambar-')));
+    expect($media)->toHaveCount(1)
+        ->and(json_decode((string) Storage::disk('local')->get($media[0]), true)['rejected'])->toHaveCount(2);
 });
 
 it('tidak menyalin ulang gambar yang sudah dipindahkan', function (): void {

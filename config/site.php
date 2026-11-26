@@ -21,4 +21,11 @@ return [
     */
     'indexable' => (bool) env('SITE_INDEXABLE', env('APP_ENV') === 'production'),
 
+    /*
+    | HTTP Strict Transport Security: berapa detik browser hanya memakai HTTPS untuk host situs setelah membukanya
+    | lewat HTTPS (middleware SecurityHeaders). Bawaannya 1 tahun (diputuskan 27 November 2026). Tanpa
+    | includeSubDomains, supaya subdomain dominicgroups.com lain di luar aplikasi ini tidak ikut terkena. 0 mematikannya.
+    */
+    'hsts_max_age' => (int) env('SITE_HSTS_MAX_AGE', 31_536_000),
+
 ];

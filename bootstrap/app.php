@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Http\Controllers\DokuNotificationController;
 use App\Http\Middleware\PreventIndexing;
 use App\Http\Middleware\ResolveHotel;
+use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetLocale;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -39,6 +40,10 @@ return Application::configure(basePath: dirname(__DIR__))
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Header keamanan untuk semua jawaban. Dipasang paling luar, supaya halaman galat dari middleware global lain
+        // (misalnya mode pemeliharaan) juga mendapatkannya.
+        $middleware->prepend(SecurityHeaders::class);
+
         // Dari proxy yang dipercaya (config/trustedproxy.php) hanya alamat IP pengunjung dan skemanya yang dipakai.
         // X-Forwarded-Host tidak, karena Cloudflare meneruskannya dari pengunjung apa adanya, padahal hotel ditentukan
         // dari nama host.

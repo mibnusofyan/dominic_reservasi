@@ -1,0 +1,31 @@
+name: Audit dependensi
+
+# Advisori keamanan baru bisa terbit untuk paket yang sudah terpasang, tanpa ada perubahan kode. Pemeriksaan ini
+# berjalan setiap minggu terhadap composer.lock di main; pemeriksaan yang sama ada di CI setiap pull request.
+# Paket Node hanya dipakai untuk membangun aset dan tidak berjalan di server, jadi tidak ikut diperiksa.
+
+on:
+  schedule:
+    # Setiap Senin pukul 07.00 WIB.
+    - cron: '0 0 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  composer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pasang PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          coverage: none
+
+      - name: Audit keamanan paket PHP
+        run: composer audit --locked --no-interaction

@@ -17,7 +17,7 @@ final class FakePaymentGateway implements PaymentGateway
         return GatewayCode::Fake;
     }
 
-    public function isConfigured(): bool
+    public function isConfigured(int $hotelId): bool
     {
         return true;
     }

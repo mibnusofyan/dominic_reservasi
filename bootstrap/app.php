@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\DokuNotificationController;
 use App\Http\Middleware\PreventIndexing;
 use App\Http\Middleware\ResolveHotel;
 use App\Http\Middleware\SetLocale;
@@ -24,6 +25,17 @@ return Application::configure(basePath: dirname(__DIR__))
 
             // Alamat situs lama, dialihkan permanen ke situs baru.
             Route::middleware('web')->group(__DIR__.'/../routes/legacy.php');
+
+            // Notifikasi pembayaran dari Doku, di host mana pun: tanpa sesi, cookie, dan token CSRF, karena keasliannya
+            // diperiksa lewat tanda tangan. Alamatnya diatur di Back Office Doku. Alamat kedua diduga terdaftar untuk
+            // sistem lama (CEK-PRODUKSI.md §4.4), jadi notifikasi tetap diterima sebelum Back Office diganti.
+            Route::middleware('throttle:120,1')->group(function (): void {
+                Route::post('payments/doku/notification', DokuNotificationController::class)->name('payments.doku.notification');
+                Route::post('api/cek-payment-auto', DokuNotificationController::class);
+            });
+
+            // Pemicu rekonsiliasi sistem lama dari alamat publik. Rekonsiliasi kini terjadwal (payments:reconcile).
+            Route::get('cek-payment', static fn () => response('', 410));
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {

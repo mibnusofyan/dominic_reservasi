@@ -141,6 +141,7 @@ it('membuat booking lalu membawa tamu ke halaman bayar, dan menjadi lunas setela
         ->assertOk()
         ->assertSee('Menunggu pembayaran')
         ->assertSee('href="'.$this->base.'/payments/fake/'.$booking->code.'"', false)
+        ->assertSee('Sudah membayar? Status pesanan diperbarui otomatis dalam beberapa menit.')
         ->assertSeeInOrder(['Deluxe Twin × 1', 'Stasiun kereta', 'Siti Aminah', '0812 3456 7890', 'Tiba sekitar pukul 21.00', 'Total bayar', 'Rp650.000']);
 
     $this->actingAs($this->member, 'member')->get($this->base.'/payments/fake/'.$booking->code)
@@ -154,7 +155,8 @@ it('membuat booking lalu membawa tamu ke halaman bayar, dan menjadi lunas setela
     expect($booking->refresh()->status)->toBe(BookingStatus::Paid);
     $this->actingAs($this->member, 'member')->get($this->base.'/bookings/'.$booking->code)
         ->assertSee('Lunas')
-        ->assertDontSee('Bayar sekarang');
+        ->assertDontSee('Bayar sekarang')
+        ->assertDontSee('Sudah membayar?');
 });
 
 it('menggagalkan booking dari halaman bayar tiruan', function (): void {

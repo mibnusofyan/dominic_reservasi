@@ -39,7 +39,7 @@ final class PlaceBooking
      */
     public function place(Member $member, BookingRequest $request): Payment
     {
-        if (! $this->gateway->isConfigured()) {
+        if (! $this->gateway->isConfigured($request->hotel->id)) {
             throw new PaymentUnavailable('Penyedia pembayaran belum diatur.');
         }
 
@@ -72,7 +72,11 @@ final class PlaceBooking
             throw $exception;
         }
 
-        $payment->forceFill(['checkout_url' => $checkout->url, 'gateway_reference' => $checkout->reference])->save();
+        $payment->forceFill([
+            'checkout_url' => $checkout->url,
+            'gateway_reference' => $checkout->reference,
+            'payment_account_id' => $checkout->accountId,
+        ])->save();
         $this->notifier->placed($booking);
 
         return $payment->setRelation('booking', $booking);

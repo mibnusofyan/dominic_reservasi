@@ -14,6 +14,9 @@ Artisan::command('inspire', function () {
 // Di server, penjadwal dijalankan cron setiap menit: php artisan schedule:run.
 Schedule::command('bookings:expire')->everyMinute()->withoutOverlapping();
 
+// Tagihan Doku yang masih menunggu ditanyakan statusnya, untuk pembayaran yang notifikasinya tidak sampai.
+Schedule::command('payments:reconcile')->everyFiveMinutes()->withoutOverlapping();
+
 // Undangan ulasan sehari setelah tanggal check-out (matriks fitur D-07), dikirim pagi hari waktu hotel.
 Schedule::command('reviews:invite')->dailyAt('10:00')->withoutOverlapping();
 

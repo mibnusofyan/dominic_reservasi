@@ -14,12 +14,7 @@ final readonly class PaymentTerms
 
     public static function forHotel(int $hotelId): self
     {
-        $account = PaymentAccount::query()
-            ->where('gateway', GatewayCode::Doku)
-            ->where('is_active', true)
-            ->where(fn ($query) => $query->where('hotel_id', $hotelId)->orWhereNull('hotel_id'))
-            ->orderByRaw('hotel_id IS NULL')
-            ->first(['id', 'hotel_id', 'fee', 'due_minutes']);
+        $account = PaymentAccount::activeDokuFor($hotelId, ['id', 'hotel_id', 'fee', 'due_minutes']);
 
         return $account === null
             ? new self(0, (int) config('payment.default_due_minutes'))

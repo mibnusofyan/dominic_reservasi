@@ -2,6 +2,7 @@
     use App\Domain\Booking\BookingSource;
     use App\Domain\Booking\CancelBooking;
     use App\Domain\Payment\GatewayCode;
+    use App\Domain\Payment\PaymentStatus;
     use App\Http\Admin\ActivityEntry;
     use App\Support\Money;
 
@@ -186,7 +187,12 @@
                                         <div class="text-xs text-red-700">Dibayar {{ Money::rupiah($payment->paid_amount) }}</div>
                                     @endif
                                 </td>
-                                <td class="{{ $cell }}"><x-admin.payment-status :status="$payment->status" /></td>
+                                <td class="{{ $cell }}">
+                                    <x-admin.payment-status :status="$payment->status" />
+                                    @if ($payment->paid_amount !== null && $payment->status !== PaymentStatus::Paid)
+                                        <div class="mt-1 max-w-56 text-xs text-red-700">Pembayaran diterima Doku tanpa melunasi booking. Periksa dan kembalikan dana bila perlu.</div>
+                                    @endif
+                                </td>
                                 <td class="{{ $cell }}">{{ $payment->method ?? '—' }}</td>
                                 <td class="{{ $cell }} whitespace-nowrap">{{ $payment->created_at?->translatedFormat('j M Y, H:i') }}</td>
                                 <td class="{{ $cell }} whitespace-nowrap">{{ $payment->expires_at?->translatedFormat('j M Y, H:i') ?? '—' }}</td>

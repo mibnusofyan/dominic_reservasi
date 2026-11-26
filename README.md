@@ -45,6 +45,21 @@ Untuk membuat ulang ukuran turunan semua gambar, misalnya setelah impor gambar l
 php artisan media-library:regenerate
 ```
 
+## Pembayaran
+
+Lokal dan tes memakai pembayaran tiruan (`PAYMENT_GATEWAY=fake`). Untuk mencoba Doku sandbox, isi `PAYMENT_GATEWAY=doku`
+dan `DOKU_*` dari Back Office sandbox Doku di `.env`; di luar produksi, alamat API produksi Doku ditolak. Notifikasi
+Doku tidak bisa menjangkau lokal, jadi setelah membayar di simulator sandbox
+(`https://sandbox.doku.com/integration/simulator/`), lunasi booking lewat cek status, paling cepat semenit setelah
+booking dibuat:
+
+```bash
+php artisan payments:reconcile
+```
+
+Di server, penjadwal (`schedule:run` setiap menit) menjalankan `bookings:expire` setiap menit dan
+`payments:reconcile` setiap lima menit. Notification URL di Back Office Doku: `/payments/doku/notification`.
+
 ## Uji beban
 
 `scripts/load-test.mjs` mengukur halaman pencarian dan kamar (`browse`) serta checkout bersamaan (`checkout`), tanpa

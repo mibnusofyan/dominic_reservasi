@@ -7,8 +7,8 @@ namespace App\Domain\Payment;
 use App\Domain\Booking\Booking;
 
 /**
- * Pengganti sambungan Doku sampai sambungannya dipasang bersama kredensial sandbox. Checkout menolak dengan pesan
- * pembayaran belum tersedia, tanpa membuat booking.
+ * Penyedia pembayaran yang tidak dikenal di config/payment.php. Checkout menolak dengan pesan pembayaran belum
+ * tersedia, tanpa membuat booking.
  */
 final class UnconfiguredGateway implements PaymentGateway
 {
@@ -17,13 +17,13 @@ final class UnconfiguredGateway implements PaymentGateway
         return GatewayCode::Doku;
     }
 
-    public function isConfigured(): bool
+    public function isConfigured(int $hotelId): bool
     {
         return false;
     }
 
     public function createCheckout(Payment $payment, Booking $booking): Checkout
     {
-        throw new PaymentUnavailable('Sambungan Doku belum dipasang.');
+        throw new PaymentUnavailable('Penyedia pembayaran tidak dikenal.');
     }
 }

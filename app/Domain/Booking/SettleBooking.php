@@ -27,8 +27,8 @@ final class SettleBooking
     /**
      * Tagihan lunas dengan nominal yang sama persis: tagihan dan booking yang masih menunggu menjadi lunas.
      *
-     * Tagihan yang sudah kedaluwarsa atau gagal, dan nominal yang berbeda, tidak mengubah apa pun; penanganannya
-     * bagian dari rekonsiliasi Doku.
+     * Tagihan yang sudah kedaluwarsa atau gagal, dan nominal yang berbeda, tidak mengubah apa pun; pembayaran seperti
+     * itu dicatat lewat unsettled().
      *
      * Email konfirmasi ke tamu dan hotel dikirim setelah transaksi selesai, hanya bila booking benar-benar menjadi lunas.
      *
@@ -70,6 +70,35 @@ final class SettleBooking
         $this->notifier->paid($booking);
 
         return true;
+    }
+
+    /**
+     * Pembayaran yang diterima penyedia tetapi tidak melunasi booking, karena tagihannya sudah ditutup (kedaluwarsa,
+     * gagal, atau bookingnya dibatalkan) atau nominalnya berbeda. Status tidak diubah, karena kamarnya mungkin sudah
+     * dipesan tamu lain. Nominal, kanal, dan waktunya dicatat sekali di tagihan, beserta catatan di jejak status booking,
+     * supaya staf bisa memeriksanya dan mengembalikan dana bila perlu.
+     *
+     * @return bool true bila pembayaran itu baru dicatat
+     */
+    public function unsettled(Payment $payment, int $paidAmount, ?string $method = null): bool
+    {
+        return DB::transaction(function () use ($payment, $paidAmount, $method): bool {
+            $locked = Payment::query()->whereKey($payment->id)->lockForUpdate()->first();
+
+            if ($locked === null || $locked->status === PaymentStatus::Paid || $locked->paid_amount !== null) {
+                return false;
+            }
+
+            $locked->forceFill(['paid_amount' => $paidAmount, 'method' => $method, 'paid_at' => now()])->save();
+
+            $this->history->record(Booking::query()->findOrFail($locked->booking_id), BookingEvent::PaymentUnsettled, properties: [
+                'invoice_number' => $locked->invoice_number,
+                'amount' => $paidAmount,
+                'method' => $method,
+            ]);
+
+            return true;
+        });
     }
 
     /**

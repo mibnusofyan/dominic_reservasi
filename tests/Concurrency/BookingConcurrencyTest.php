@@ -3,13 +3,18 @@
 declare(strict_types=1);
 
 use App\Domain\Booking\Booking;
+use App\Domain\Booking\BookingEvent;
 use App\Domain\Booking\BookingStatus;
+use App\Domain\Booking\SettleBooking;
 use App\Domain\Catalog\Room;
 use App\Domain\Hotel\Hotel;
 use App\Domain\Inventory\ExtrabedRate;
 use App\Domain\Inventory\RoomRate;
 use App\Domain\Inventory\RoomRateSheet;
 use App\Domain\Member\Member;
+use App\Domain\Payment\Payment;
+use App\Domain\Payment\PaymentLog;
+use App\Domain\Payment\PaymentStatus;
 use App\Domain\Staff\Staff;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -47,7 +52,9 @@ function removeConcurrencyData(): void
     $bookingIds = DB::table('bookings')->whereIn('hotel_id', $hotelIds)->pluck('id');
     $roomIds = DB::table('rooms')->whereIn('hotel_id', $hotelIds)->pluck('id');
 
+    DB::table('payment_logs')->whereIn('payment_id', DB::table('payments')->whereIn('booking_id', $bookingIds)->pluck('id'))->delete();
     DB::table('payments')->whereIn('booking_id', $bookingIds)->delete();
+    DB::table('activity_log')->where('subject_type', Booking::class)->whereIn('subject_id', $bookingIds)->delete();
     DB::table('booking_discounts')->whereIn('booking_id', $bookingIds)->delete();
     DB::table('promo_codes')->where('code', CONCURRENCY_PROMO_CODE)->delete();
     DB::table('booking_nights')->whereIn('booking_id', $bookingIds)->delete();
@@ -296,4 +303,68 @@ it('menghitung extrabed yang terjual selama perubahan jatah extrabed menunggu ku
     }
 
     expect($results)->toBe([['result' => 'updated', 'changed' => 2, 'unchanged' => 0, 'below_sold' => 2]]);
+});
+
+/**
+ * Status booking dan jejak statusnya, untuk memeriksa bahwa pelunasan dan kedaluwarsa tidak bercampur.
+ *
+ * @return array{booking: BookingStatus, payment: PaymentStatus, paid_amount: int|null, events: list<string>}
+ */
+function settlementState(Payment $payment): array
+{
+    $payment->refresh();
+
+    return [
+        'booking' => Booking::query()->findOrFail($payment->booking_id)->status,
+        'payment' => $payment->status,
+        'paid_amount' => $payment->paid_amount,
+        'events' => Activity::query()->where('subject_type', Booking::class)->where('subject_id', $payment->booking_id)
+            ->oldest('id')->pluck('event')->all(),
+    ];
+}
+
+it('melunasi booking tepat satu kali walau dua cek status Doku berjalan bersamaan', function (): void {
+    $payment = pendingDokuPayment($this->room, 300_000, member: $this->members[0]);
+
+    $results = runWorkers([['doku_worker.php', 'check', (string) $payment->id], ['doku_worker.php', 'check', (string) $payment->id]]);
+
+    expect(collect($results)->pluck('result')->sort()->values()->all())->toBe(['paid', 'unchanged'], 'Hasil pekerja: '.json_encode($results))
+        ->and(settlementState($payment))->toBe([
+            'booking' => BookingStatus::Paid,
+            'payment' => PaymentStatus::Paid,
+            'paid_amount' => 300_000,
+            'events' => [BookingEvent::Paid->value],
+        ])
+        ->and(PaymentLog::query()->where('payment_id', $payment->id)->count())->toBe(2);
+});
+
+it('tidak mencampur pelunasan dan kedaluwarsa yang berjalan bersamaan pada booking yang sama', function (): void {
+    $payment = pendingDokuPayment($this->room, 300_000, expiresAt: CarbonImmutable::now()->subMinute(), member: $this->members[0]);
+
+    $results = runWorkers([['doku_worker.php', 'check', (string) $payment->id], ['doku_worker.php', 'expire', (string) $payment->id]]);
+    $state = settlementState($payment);
+
+    // Yang lebih dulu mengunci tagihan menang; pembayaran yang kalah tetap tercatat untuk staf.
+    $paidFirst = ['booking' => BookingStatus::Paid, 'payment' => PaymentStatus::Paid, 'paid_amount' => 300_000, 'events' => [BookingEvent::Paid->value]];
+    $expiredFirst = ['booking' => BookingStatus::Expired, 'payment' => PaymentStatus::Expired, 'paid_amount' => 300_000,
+        'events' => [BookingEvent::Expired->value, BookingEvent::PaymentUnsettled->value]];
+
+    expect($state === $paidFirst || $state === $expiredFirst)->toBeTrue('Keadaan akhir: '.json_encode($state).' Hasil pekerja: '.json_encode($results))
+        ->and($results[0]['result'])->toBe($state === $paidFirst ? 'paid' : 'unchanged')
+        ->and($results[1]['count'])->toBe($state === $paidFirst ? 0 : 1);
+});
+
+it('mencatat pembayaran yang datang setelah kedaluwarsa tepat satu kali walau dua cek status berjalan bersamaan', function (): void {
+    $payment = pendingDokuPayment($this->room, 300_000, expiresAt: CarbonImmutable::now()->subMinute(), member: $this->members[0]);
+    app(SettleBooking::class)->expireOverdue();
+
+    $results = runWorkers([['doku_worker.php', 'check', (string) $payment->id], ['doku_worker.php', 'check', (string) $payment->id]]);
+
+    expect(collect($results)->pluck('result')->all())->toBe(['unchanged', 'unchanged'], 'Hasil pekerja: '.json_encode($results))
+        ->and(settlementState($payment))->toBe([
+            'booking' => BookingStatus::Expired,
+            'payment' => PaymentStatus::Expired,
+            'paid_amount' => 300_000,
+            'events' => [BookingEvent::Expired->value, BookingEvent::PaymentUnsettled->value],
+        ]);
 });

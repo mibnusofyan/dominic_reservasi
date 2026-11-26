@@ -99,7 +99,10 @@ final class BookingNotifier
         return $this->hotelUrl($booking).URL::signedRoute('invoices.show', ['code' => $booking->code], absolute: false);
     }
 
-    private function statusUrl(Booking $booking): string
+    /**
+     * Halaman status booking di situs hotelnya, untuk email dan untuk kembali dari halaman bayar Doku.
+     */
+    public function statusUrl(Booking $booking): string
     {
         return $this->hotelUrl($booking).route('bookings.show', ['code' => $booking->code], false);
     }

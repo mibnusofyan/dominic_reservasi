@@ -16,6 +16,10 @@ use App\Domain\Inventory\RoomRate;
 use App\Domain\Member\Member;
 use App\Domain\Member\Review;
 use App\Domain\Member\ReviewStatus;
+use App\Domain\Payment\Doku\DokuSignature;
+use App\Domain\Payment\GatewayCode;
+use App\Domain\Payment\Payment;
+use App\Domain\Payment\PaymentStatus;
 use App\Domain\Promotion\BookingDiscountType;
 use App\Domain\Promotion\LoyaltyTier;
 use App\Domain\Promotion\PromoCode;
@@ -25,6 +29,7 @@ use Database\Seeders\LoyaltyTierSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 pest()->extend(TestCase::class)
@@ -223,4 +228,91 @@ function reviewFor(Room $room, int $rating, ReviewStatus $status = ReviewStatus:
         'rating' => $rating,
         'status' => $status,
     ]);
+}
+
+// Doku
+
+/** Kredensial sandbox tiruan untuk tes; bukan kredensial Doku sungguhan. */
+const DOKU_TEST_CLIENT_ID = 'BRN-0001-1700000000001';
+
+const DOKU_TEST_SECRET = 'SK-uji-bukan-rahasia-123';
+
+/**
+ * Doku sebagai penyedia pembayaran, dengan kredensial sandbox tiruan. Setiap panggilan ke Doku harus dipalsukan.
+ */
+function useDokuSandbox(): void
+{
+    config([
+        'payment.gateway' => 'doku',
+        'payment.doku.base_url' => 'https://api-sandbox.doku.com',
+        'payment.doku.client_id' => DOKU_TEST_CLIENT_ID,
+        'payment.doku.secret_key' => DOKU_TEST_SECRET,
+    ]);
+}
+
+/**
+ * Tagihan Doku yang menunggu pembayaran untuk booking satu malam.
+ */
+function pendingDokuPayment(Room $room, int $amount = 300_000, ?CarbonImmutable $expiresAt = null, ?CarbonImmutable $createdAt = null, ?Member $member = null): Payment
+{
+    $expiresAt ??= CarbonImmutable::now()->addMinutes(20);
+    $booking = bookNights($room, [CarbonImmutable::today()->addDays(10)->toDateString()], 1, BookingStatus::Pending, member: $member);
+    $booking->forceFill(['total' => $amount, 'expires_at' => $expiresAt])->save();
+
+    $payment = new Payment([
+        'gateway' => GatewayCode::Doku,
+        'invoice_number' => $booking->code,
+        'amount' => $amount,
+        'status' => PaymentStatus::Pending,
+        'expires_at' => $expiresAt,
+    ]);
+    $payment->booking()->associate($booking);
+    $payment->created_at = $createdAt ?? CarbonImmutable::now()->subMinutes(10);
+    $payment->save();
+
+    return $payment;
+}
+
+/**
+ * Jawaban cek status Doku (GET /orders/v1/status/{invoice}), dengan data tamu seperti jawaban sungguhan.
+ *
+ * @return array<string, mixed>
+ */
+function dokuStatusBody(string $invoice, int|string $amount, string $status = 'SUCCESS'): array
+{
+    return [
+        'order' => ['invoice_number' => $invoice, 'amount' => $amount],
+        'transaction' => ['status' => $status, 'date' => '2026-11-26T03:00:00Z', 'original_request_id' => 'a1b2c3'],
+        'service' => ['id' => 'VIRTUAL_ACCOUNT'],
+        'acquirer' => ['id' => 'BCA'],
+        'channel' => ['id' => 'VIRTUAL_ACCOUNT_BCA'],
+        'virtual_account_info' => ['virtual_account_number' => '1900800000000001'],
+        'customer' => ['name' => 'Siti Aminah', 'email' => 'siti@example.test'],
+    ];
+}
+
+/**
+ * Mengirim notifikasi Doku dengan isi apa adanya, bertanda tangan kecuali header-nya diberikan.
+ *
+ * @param  array<string, string>|null  $headers
+ */
+function postDokuNotification(string $body, ?array $headers = null, string $url = 'http://localhost/payments/doku/notification'): TestResponse
+{
+    if ($headers === null) {
+        $requestId = (string) Str::uuid();
+        $timestamp = now('UTC')->format('Y-m-d\TH:i:s\Z');
+        $headers = [
+            'Client-Id' => DOKU_TEST_CLIENT_ID,
+            'Request-Id' => $requestId,
+            'Request-Timestamp' => $timestamp,
+            'Signature' => DokuSignature::make(DOKU_TEST_CLIENT_ID, $requestId, $timestamp, '/payments/doku/notification', $body, DOKU_TEST_SECRET),
+        ];
+    }
+
+    $server = ['CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json'];
+    foreach ($headers as $name => $value) {
+        $server['HTTP_'.strtoupper(str_replace('-', '_', $name))] = $value;
+    }
+
+    return test()->call('POST', $url, [], [], [], $server, $body);
 }

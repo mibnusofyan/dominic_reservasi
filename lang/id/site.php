@@ -334,6 +334,7 @@ return [
             'stayed' => 'Pembayaran sudah kami terima. Terima kasih telah menginap.',
         ],
         'pay_now' => 'Bayar sekarang',
+        'paid_hint' => 'Sudah membayar? Status pesanan diperbarui otomatis dalam beberapa menit.',
         'details' => 'Rincian pesanan',
         'room' => 'Kamar',
         'check_in' => 'Check-in',

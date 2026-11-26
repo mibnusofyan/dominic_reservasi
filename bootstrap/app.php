@@ -58,6 +58,9 @@ return Application::configure(basePath: dirname(__DIR__))
         );
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // Isian yang tidak dikembalikan ke formulir setelah validasi gagal, supaya tidak tersimpan di sesi (database).
+        $exceptions->dontFlash(['secret_key']);
+
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );

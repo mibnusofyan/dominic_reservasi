@@ -39,6 +39,11 @@ return Application::configure(basePath: dirname(__DIR__))
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Dari proxy yang dipercaya (config/trustedproxy.php) hanya alamat IP pengunjung dan skemanya yang dipakai.
+        // X-Forwarded-Host tidak, karena Cloudflare meneruskannya dari pengunjung apa adanya, padahal hotel ditentukan
+        // dari nama host.
+        $middleware->trustProxies(headers: Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_PROTO);
+
         // Setiap request web ditentukan dulu hotelnya dari nama host.
         $middleware->web(prepend: [ResolveHotel::class], append: [SetLocale::class, PreventIndexing::class]);
 

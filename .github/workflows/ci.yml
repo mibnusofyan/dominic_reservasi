@@ -55,6 +55,11 @@ jobs:
       - name: Pasang dependensi PHP
         run: composer install --no-interaction --prefer-dist --no-progress
 
+      # Gagal bila ada paket PHP dengan advisori keamanan yang diketahui. Pemeriksaan yang sama berjalan setiap minggu
+      # (audit.yml), supaya advisori baru tetap ketahuan walau tidak ada perubahan kode.
+      - name: Audit keamanan paket PHP
+        run: composer audit --no-interaction
+
       - name: Pasang Node
         uses: actions/setup-node@v4
         with:

@@ -114,10 +114,15 @@ Route::middleware(['auth:staff', ShareAdminContext::class])->group(function (): 
         Route::delete('{hotel}/domains/{domain}', [HotelDomainController::class, 'destroy'])->whereNumber(['hotel', 'domain'])->name('domains.destroy');
     });
 
-    // Biaya admin dan batas bayar akun Doku (matriks fitur E-23), hanya untuk super admin.
+    // Akun Doku (matriks fitur E-23): biaya admin, batas bayar, kredensial, dan akun khusus hotel, hanya untuk super admin.
+    // Kredensial baru dicoba ke Doku sebelum disimpan, jadi formulirnya dibatasi.
     Route::middleware('can:payment-settings.manage')->prefix('payment-settings')->name('payment-settings.')->group(function (): void {
         Route::get('/', [PaymentSettingsController::class, 'index'])->name('index');
+        Route::post('/', [PaymentSettingsController::class, 'store'])->middleware('throttle:10,1')->name('store');
         Route::put('{account}', [PaymentSettingsController::class, 'update'])->whereNumber('account')->name('update');
+        Route::put('{account}/credentials', [PaymentSettingsController::class, 'credentials'])->whereNumber('account')
+            ->middleware('throttle:10,1')->name('credentials');
+        Route::put('{account}/status', [PaymentSettingsController::class, 'status'])->whereNumber('account')->name('status');
     });
 
     // Akun staf serta posisi dan haknya (matriks fitur E-21), hanya untuk super admin.

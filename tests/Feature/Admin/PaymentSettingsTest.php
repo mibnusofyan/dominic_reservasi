@@ -47,12 +47,11 @@ it('menampilkan akun Doku tanpa kredensialnya', function (): void {
         ->assertSeeInOrder(['Akun Doku untuk semua hotel', 'Dipakai semua hotel yang tidak punya akun khusus.', 'Aktif',
             'Akun Doku untuk Hotel Satu', 'Dipakai lebih dulu untuk Hotel Satu, menggantikan akun untuk semua hotel.', 'Nonaktif',
             'Akun nonaktif tidak dipakai checkout.'])
-        ->assertSee('Client ID dan secret key tersimpan terenkripsi dan tidak ditampilkan di sini.')
+        ->assertSee('Client ID dan secret key tersimpan terenkripsi dan tidak ditampilkan di sini; keduanya hanya bisa diganti.')
         ->assertDontSee('klien-rahasia-uji')
         ->assertDontSee('kunci-rahasia-uji')
         ->assertDontSee('klien-hotel-uji')
-        ->assertDontSee('name="client_id"', false)
-        ->assertDontSee('name="secret_key"', false)
+        ->assertDontSee('kunci-hotel-uji')
         ->assertDontSee('id="akun-'.$fake->id.'"', false)
         ->assertSee('Belum ada perubahan yang tercatat.')
         ->getContent();
@@ -69,7 +68,13 @@ it('menampilkan akun Doku tanpa kredensialnya', function (): void {
 });
 
 it('membuka pengaturan pembayaran hanya untuk super admin', function (): void {
-    $requests = [['get', '/admin/payment-settings'], ['put', '/admin/payment-settings/'.$this->account->id]];
+    $requests = [
+        ['get', '/admin/payment-settings'],
+        ['put', '/admin/payment-settings/'.$this->account->id],
+        ['post', '/admin/payment-settings'],
+        ['put', '/admin/payment-settings/'.$this->account->id.'/credentials'],
+        ['put', '/admin/payment-settings/'.$this->account->id.'/status'],
+    ];
 
     foreach ($requests as [$method, $uri]) {
         $this->{$method}($uri)->assertRedirect(route('admin.login'));
@@ -90,7 +95,9 @@ it('membuka pengaturan pembayaran hanya untuk super admin', function (): void {
     $menu = 'href="'.route('admin.payment-settings.index').'"';
     $this->actingAs($staff, 'staff')->get('/admin')->assertOk()->assertDontSee($menu, false);
     $this->actingAs($this->admin, 'staff')->get('/admin')->assertOk()->assertSee($menu, false);
-    expect($this->account->fresh()?->only(['fee', 'due_minutes']))->toBe(['fee' => 0, 'due_minutes' => 30]);
+    expect($this->account->fresh()?->only(['fee', 'due_minutes', 'is_active']))->toBe(['fee' => 0, 'due_minutes' => 30, 'is_active' => true])
+        ->and($this->account->fresh()?->secret_key)->toBe('kunci-rahasia-uji')
+        ->and(PaymentAccount::query()->count())->toBe(1);
 });
 
 it('mengubah biaya admin dan batas bayar untuk booking baru lalu mencatatnya', function (): void {

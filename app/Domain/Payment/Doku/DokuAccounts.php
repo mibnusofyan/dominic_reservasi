@@ -77,13 +77,20 @@ final class DokuAccounts
         return null;
     }
 
+    /**
+     * Apakah alamat API di config/payment.php adalah API Doku produksi.
+     */
+    public static function usesProductionHost(): bool
+    {
+        return strtolower((string) parse_url((string) config('payment.doku.base_url'), PHP_URL_HOST)) === self::PRODUCTION_HOST;
+    }
+
     private function sandbox(): ?DokuCredentials
     {
         $clientId = config('payment.doku.client_id');
         $secretKey = config('payment.doku.secret_key');
-        $host = strtolower((string) parse_url((string) config('payment.doku.base_url'), PHP_URL_HOST));
 
-        if ($host === self::PRODUCTION_HOST || ! is_string($clientId) || $clientId === '' || ! is_string($secretKey) || $secretKey === '') {
+        if (self::usesProductionHost() || ! is_string($clientId) || $clientId === '' || ! is_string($secretKey) || $secretKey === '') {
             return null;
         }
 

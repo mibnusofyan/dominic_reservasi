@@ -15,6 +15,10 @@ return [
     // Batas bayar bila belum ada akun pembayaran aktif di tabel payment_accounts (matriks fitur C-12).
     'default_due_minutes' => 30,
 
+    // Masa simpan catatan komunikasi dengan penyedia pembayaran (payment_logs), dalam bulan. Catatan yang lebih tua
+    // dihapus setiap malam; tagihan di tabel payments tetap disimpan. Diputuskan 26 November 2026.
+    'log_retention_months' => 12,
+
     /*
     | Sambungan Doku Checkout. Di produksi, kredensial diambil dari akun pembayaran di database (terenkripsi; akun
     | khusus hotel didahulukan). Di luar produksi, kredensial selalu dari .env dan tidak pernah dari akun hasil impor,

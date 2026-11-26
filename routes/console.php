@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Domain\Payment\PaymentLog;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -16,6 +17,9 @@ Schedule::command('bookings:expire')->everyMinute()->withoutOverlapping();
 
 // Tagihan Doku yang masih menunggu ditanyakan statusnya, untuk pembayaran yang notifikasinya tidak sampai.
 Schedule::command('payments:reconcile')->everyFiveMinutes()->withoutOverlapping();
+
+// Catatan komunikasi dengan penyedia pembayaran yang lewat masa simpannya (config/payment.php) dihapus setiap malam.
+Schedule::command('model:prune', ['--model' => [PaymentLog::class]])->dailyAt('03:00')->withoutOverlapping();
 
 // Undangan ulasan sehari setelah tanggal check-out (matriks fitur D-07), dikirim pagi hari waktu hotel.
 Schedule::command('reviews:invite')->dailyAt('10:00')->withoutOverlapping();

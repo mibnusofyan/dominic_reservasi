@@ -40,6 +40,8 @@
             </p>
             @if ($status === BookingStatus::Pending && $payment !== null)
                 <a href="{{ $payment->checkout_url }}" class="btn-brand mt-4 inline-block">{{ __('site.booking.pay_now') }}</a>
+                {{-- Setelah membayar, tamu dikembalikan Doku ke halaman ini, kadang sebelum notifikasi pembayarannya sampai. --}}
+                <p class="mt-3 text-xs">{{ __('site.booking.paid_hint') }}</p>
             @endif
             @if ($invoiceUrl !== null)
                 <a href="{{ $invoiceUrl }}" class="btn-brand mt-4 inline-block">{{ __('site.invoice.download') }}</a>

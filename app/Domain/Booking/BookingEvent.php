@@ -15,6 +15,9 @@ enum BookingEvent: string
     case Expired = 'expired';
     case Cancelled = 'cancelled';
 
+    /** Doku menerima pembayaran yang tidak melunasi booking: tagihannya sudah ditutup atau nominalnya berbeda. */
+    case PaymentUnsettled = 'payment_unsettled';
+
     /**
      * Keterangan untuk panel admin, yang hanya berbahasa Indonesia.
      */
@@ -26,6 +29,7 @@ enum BookingEvent: string
             self::Failed => 'Tagihan gagal',
             self::Expired => 'Batas bayar lewat',
             self::Cancelled => 'Dibatalkan staf hotel',
+            self::PaymentUnsettled => 'Pembayaran diterima tanpa melunasi booking',
         };
     }
 }

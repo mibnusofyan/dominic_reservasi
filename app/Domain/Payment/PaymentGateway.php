@@ -15,9 +15,10 @@ interface PaymentGateway
     public function code(): GatewayCode;
 
     /**
-     * Apakah tagihan bisa dibuat, diperiksa sebelum booking ditulis supaya booking tidak dibuat lalu langsung gagal.
+     * Apakah tagihan untuk hotel ini bisa dibuat, diperiksa sebelum booking ditulis supaya booking tidak dibuat lalu
+     * langsung gagal.
      */
-    public function isConfigured(): bool;
+    public function isConfigured(int $hotelId): bool;
 
     /**
      * @throws PaymentUnavailable bila penyedia tidak bisa dihubungi atau menolak tagihan

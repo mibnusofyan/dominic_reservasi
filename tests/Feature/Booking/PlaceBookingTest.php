@@ -225,7 +225,7 @@ it('menandai booking gagal dan mengembalikan stok bila tagihan gagal dibuat', fu
             return GatewayCode::Fake;
         }
 
-        public function isConfigured(): bool
+        public function isConfigured(int $hotelId): bool
         {
             return true;
         }

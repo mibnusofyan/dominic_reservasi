@@ -31,6 +31,9 @@
         <env name="DB_URL" value=""/>
         <env name="MAIL_MAILER" value="array"/>
         <env name="PAYMENT_GATEWAY" value="fake"/>
+        <env name="DOKU_BASE_URL" value="https://api-sandbox.doku.com"/>
+        <env name="DOKU_CLIENT_ID" value=""/>
+        <env name="DOKU_SECRET_KEY" value=""/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
         <env name="PULSE_ENABLED" value="false"/>

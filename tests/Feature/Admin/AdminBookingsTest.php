@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Domain\Booking\Booking;
 use App\Domain\Booking\BookingStatus;
+use App\Domain\Booking\SettleBooking;
 use App\Domain\Catalog\Room;
 use App\Domain\Catalog\RoomType;
 use App\Domain\Hotel\Hotel;
@@ -147,7 +148,21 @@ it('menampilkan rincian booking dengan harga per malam, potongan, riwayat tagiha
             'Biaya admin', 'Rp4.500', 'Total tagihan', 'Rp604.500'])
         // Tagihan terbaru lebih dulu.
         ->assertSeeInOrder(['DM-RINCI1-B', 'Ref. REF-778899', 'Doku', 'Lunas', 'VIRTUAL_ACCOUNT_BCA', 'DM-RINCI1-A', 'Kedaluwarsa'])
+        ->assertDontSee('tanpa melunasi booking')
         ->assertSeeInOrder(['Undangan ulasan', 'Ulasan tamu', '4 dari 5', 'Menunggu moderasi', 'Kamar bersih.']);
+});
+
+it('menandai pembayaran yang diterima Doku tanpa melunasi booking', function (): void {
+    $booking = adminBooking($this->room, ['code' => 'DM-TELAT1'], BookingStatus::Expired);
+    $payment = $booking->payments()->create(['gateway' => GatewayCode::Doku, 'invoice_number' => 'DM-TELAT1', 'amount' => 300_000,
+        'status' => PaymentStatus::Expired]);
+    app(SettleBooking::class)->unsettled($payment, 300_000, 'VIRTUAL_ACCOUNT_BCA');
+
+    $this->actingAs($this->staff, 'staff')->get('/admin/bookings/DM-TELAT1')
+        ->assertOk()
+        ->assertSeeInOrder(['DM-TELAT1', 'Doku', 'Rp300.000', 'Kedaluwarsa',
+            'Pembayaran diterima Doku tanpa melunasi booking. Periksa dan kembalikan dana bila perlu.', 'VIRTUAL_ACCOUNT_BCA'])
+        ->assertSeeInOrder(['Pembayaran diterima tanpa melunasi booking', 'Tagihan DM-TELAT1', 'Rp300.000', 'VIRTUAL_ACCOUNT_BCA']);
 });
 
 it('kembali ke daftar booking dengan filter yang tadi dipakai', function (): void {

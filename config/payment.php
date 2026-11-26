@@ -7,13 +7,25 @@ return [
     /*
     | Penyedia pembayaran untuk booking baru.
     |
-    | "fake" hanya untuk lokal dan tes: tagihan dibuat tanpa memanggil penyedia sungguhan, dan halaman pembayaran
-    | tiruan bisa menandai booking lunas atau gagal. Nilai ini ditolak di produksi. Sambungan Doku dipasang bersama
-    | kredensial sandbox; sampai itu, "doku" membuat pembuatan tagihan gagal dengan aman dan booking dibatalkan.
+    | "doku" untuk staging dan produksi. "fake" hanya untuk lokal dan tes: tagihan dibuat tanpa memanggil penyedia
+    | sungguhan, dan halaman pembayaran tiruan bisa menandai booking lunas atau gagal. Nilai itu ditolak di produksi.
     */
     'gateway' => env('PAYMENT_GATEWAY', 'doku'),
 
     // Batas bayar bila belum ada akun pembayaran aktif di tabel payment_accounts (matriks fitur C-12).
     'default_due_minutes' => 30,
+
+    /*
+    | Sambungan Doku Checkout. Di produksi, kredensial diambil dari akun pembayaran di database (terenkripsi; akun
+    | khusus hotel didahulukan). Di luar produksi, kredensial selalu dari .env dan tidak pernah dari akun hasil impor,
+    | supaya salinan data produksi di lokal dan staging tidak memakai kredensial produksi.
+    */
+    'doku' => [
+        'base_url' => env('DOKU_BASE_URL', 'https://api.doku.com'),
+        'client_id' => env('DOKU_CLIENT_ID'),
+        'secret_key' => env('DOKU_SECRET_KEY'),
+        // Detik menunggu jawaban Doku sebelum tagihan dianggap gagal dibuat.
+        'timeout' => 15,
+    ],
 
 ];

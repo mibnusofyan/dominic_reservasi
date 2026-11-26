@@ -334,6 +334,7 @@ return [
             'stayed' => 'We have received your payment. Thank you for staying with us.',
         ],
         'pay_now' => 'Pay now',
+        'paid_hint' => 'Already paid? Your booking status updates automatically within a few minutes.',
         'details' => 'Booking details',
         'room' => 'Room',
         'check_in' => 'Check-in',

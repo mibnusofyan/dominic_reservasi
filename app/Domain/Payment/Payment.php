@@ -16,13 +16,14 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property int $booking_id
  * @property GatewayCode $gateway
+ * @property int|null $payment_account_id akun Doku yang membuat tagihan; kosong untuk tagihan lama, tiruan, dan sandbox
  * @property string|null $invoice_number
  * @property int $amount
  * @property PaymentStatus $status
  * @property string|null $method
  * @property string|null $checkout_url
  * @property string|null $gateway_reference
- * @property int|null $paid_amount
+ * @property int|null $paid_amount nominal dari Doku; juga dicatat bila pembayaran datang setelah tagihan ditutup
  * @property Carbon|null $expires_at
  * @property Carbon|null $paid_at
  */

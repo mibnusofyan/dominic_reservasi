@@ -89,6 +89,19 @@ document.addEventListener('keydown', (event) => {
 });
 
 /*
+ | Pilihan yang langsung mengirim formulirnya saat diganti, misalnya pilihan hotel di panel admin. Tanpa JavaScript,
+ | formulirnya punya tombol kirim di <noscript>. Dipasang di sini, bukan lewat atribut onchange, karena
+ | Content-Security-Policy melarang JavaScript inline.
+ */
+document.addEventListener('change', (event) => {
+    const field = event.target;
+
+    if (field instanceof HTMLSelectElement && field.matches('[data-submit-on-change]')) {
+        field.form?.requestSubmit();
+    }
+});
+
+/*
  | Lightbox foto. Tautan dengan data-lightbox="kelompok" dibuka di <dialog>; tombol panah dan tombol
  | kiri/kanan berpindah antarfoto dalam kelompok yang sama. Tanpa JavaScript, tautan membuka berkas gambarnya.
  */

@@ -28,4 +28,11 @@ return [
     */
     'hsts_max_age' => (int) env('SITE_HSTS_MAX_AGE', 31_536_000),
 
+    /*
+    | Content-Security-Policy di halaman HTML (App\Support\ContentSecurityPolicy): "enforce" menolak skrip, gaya, dan
+    | bingkai dari luar kebijakan (bawaan, diputuskan 27 November 2026); "report-only" hanya melaporkan pelanggaran di
+    | konsol browser; "off" mematikannya. Nilai lain dianggap "enforce".
+    */
+    'csp' => env('SITE_CSP', 'enforce'),
+
 ];

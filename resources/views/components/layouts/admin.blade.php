@@ -99,7 +99,7 @@
                     @if ($adminHotels->isEmpty())
                         <span class="font-medium text-amber-700">Belum ada hotel yang ditugaskan</span>
                     @else
-                        <select id="active-hotel" name="hotel_id" onchange="this.form.submit()"
+                        <select id="active-hotel" name="hotel_id" data-submit-on-change
                                 class="rounded-md border border-slate-300 bg-white px-2 py-1.5 font-medium">
                             @foreach ($adminHotels as $hotel)
                                 <option value="{{ $hotel->id }}" @selected($adminActiveHotel?->is($hotel))>{{ $hotel->name }}{{ $hotel->is_active ? '' : ' (nonaktif)' }}</option>

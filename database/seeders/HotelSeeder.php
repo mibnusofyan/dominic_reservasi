@@ -9,7 +9,8 @@ use Illuminate\Database\Seeder;
 
 /**
  * Lima hotel dengan ID dan kode yang sama dengan sistem lama, untuk pengembangan lokal.
- * Di staging dan produksi, data hotel berasal dari perintah impor (Fase 2), bukan dari seeder ini.
+ * Di staging dan produksi, data hotel berasal dari perintah impor (Fase 2), bukan dari seeder ini. Di staging, host
+ * staging dijadikan domain utama dengan perintah hotels:staging-domains.
  *
  * Host lokal memakai akhiran .localhost, yang oleh browser diarahkan ke komputer sendiri
  * tanpa perlu mengubah berkas hosts.

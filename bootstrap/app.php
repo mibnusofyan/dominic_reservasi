@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Controllers\DokuNotificationController;
 use App\Http\Middleware\PreventIndexing;
+use App\Http\Middleware\RequireSitePassword;
 use App\Http\Middleware\ResolveHotel;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetLocale;
@@ -49,8 +50,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // dari nama host.
         $middleware->trustProxies(headers: Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_PROTO);
 
-        // Setiap request web ditentukan dulu hotelnya dari nama host.
-        $middleware->web(prepend: [ResolveHotel::class], append: [SetLocale::class, PreventIndexing::class]);
+        // Setiap request web ditentukan dulu hotelnya dari nama host. Sebelum itu, dan sebelum sesi dibuka, kata sandi
+        // situs diperiksa bila diatur (staging, config/site.php).
+        $middleware->web(prepend: [RequireSitePassword::class, ResolveHotel::class], append: [SetLocale::class, PreventIndexing::class]);
 
         // Berhenti berlangganan sekali klik dari aplikasi email (List-Unsubscribe-Post) tidak membawa token CSRF;
         // alamatnya bertanda tangan, jadi tetap tidak bisa dipakai untuk member lain.

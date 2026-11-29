@@ -17,9 +17,20 @@ return [
     /*
     | Boleh diindeks mesin pencari. Bawaannya hanya di produksi. Lokal dan staging diberi tanda noindex lewat
     | tag robots dan header X-Robots-Tag; robots.txt di sana tetap membolehkan perayapan supaya tanda itu
-    | terbaca. Staging sebaiknya juga dilindungi kata sandi, karena memuat salinan data produksi.
+    | terbaca. Staging juga dilindungi kata sandi (site.access di bawah), karena memuat salinan data produksi.
     */
     'indexable' => (bool) env('SITE_INDEXABLE', env('APP_ENV') === 'production'),
+
+    /*
+    | Kata sandi situs di luar produksi (middleware RequireSitePassword), diputuskan 29 November 2026 untuk staging.
+    | Bila keduanya terisi, setiap halaman di semua host meminta nama pengguna dan kata sandi lewat browser (HTTP
+    | Basic); keduanya kosong mematikannya, dan terisi sebagian menolak semua request. Notifikasi Doku dan /up tidak
+    | terkena. Di produksi tidak berlaku. Nama pengguna tidak boleh memuat titik dua.
+    */
+    'access' => [
+        'user' => env('SITE_ACCESS_USER'),
+        'password' => env('SITE_ACCESS_PASSWORD'),
+    ],
 
     /*
     | HTTP Strict Transport Security: berapa detik browser hanya memakai HTTPS untuk host situs setelah membukanya

@@ -1,0 +1,29 @@
+{
+    "data": [
+        {
+            "id": 601,
+            "name": "Kamar",
+            "photos": [
+                {
+                    "id": 702,
+                    "title": "Lorong",
+                    "subcategory": null,
+                    "image": {
+                        "thumb": "https://example.test/storage/9010/conversions/lorong-thumb.webp",
+                        "large": "https://example.test/storage/9010/conversions/lorong-large.webp"
+                    }
+                },
+                {
+                    "id": 701,
+                    "title": "Kamar Deluxe",
+                    "subcategory": "Deluxe",
+                    "image": {
+                        "thumb": "https://example.test/storage/9009/conversions/galeri-deluxe-thumb.webp",
+                        "large": "https://example.test/storage/9009/conversions/galeri-deluxe-large.webp"
+                    }
+                }
+            ]
+        }
+    ],
+    "meta": {}
+}

@@ -1,0 +1,17 @@
+{
+    "error": {
+        "code": "VALIDATION_FAILED",
+        "message": "Data belum lengkap atau tidak valid.",
+        "fields": {
+            "check_in": [
+                "Tanggal check-in sudah lewat."
+            ],
+            "check_out": [
+                "Lama menginap paling lama 7 malam."
+            ],
+            "rooms": [
+                "Jumlah kamar harus antara 1 dan 5."
+            ]
+        }
+    }
+}

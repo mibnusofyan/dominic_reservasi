@@ -25,4 +25,13 @@ return [
     | seperti kebijakan privasi. Harus bisa dijangkau ponsel; di produksi host situs grup, https://dominicgroups.com.
     */
     'site_url' => env('MOBILE_SITE_URL', env('APP_URL', 'http://localhost')),
+
+    /*
+    | Hotel yang tampil di aplikasi (keputusan M-03): kode hotel dipisah koma, misalnya "DM,VN". Kosong berarti semua
+    | hotel aktif, sama dengan pencarian situs. Hotel di luar daftar diperlakukan seperti tidak ada (HotelScope).
+    */
+    'hotels' => array_values(array_filter(array_map(
+        static fn (string $code): string => strtoupper(trim($code)),
+        explode(',', (string) env('MOBILE_HOTELS', '')),
+    ))),
 ];

@@ -1,0 +1,58 @@
+{
+    "data": {
+        "id": 1,
+        "code": "DM",
+        "name": "Dominic Hotel Purwokerto",
+        "address": "Jl. Kom. Bambang Suprapto No. 39-41, Purwokerto",
+        "logo": {
+            "thumb": "https://example.test/storage/9001/conversions/logo-dm-thumb.webp",
+            "large": "https://example.test/storage/9001/conversions/logo-dm-large.webp"
+        },
+        "cover_image": {
+            "thumb": "https://example.test/storage/9002/conversions/lobby-thumb.webp",
+            "large": "https://example.test/storage/9002/conversions/lobby-large.webp"
+        },
+        "rating": {
+            "average": 5.0,
+            "count": 1
+        },
+        "price_from": 450000,
+        "description_title": "Tentang Dominic",
+        "description": "Hotel di pusat kota Purwokerto.\n\nLima menit dari alun-alun.",
+        "images": [
+            {
+                "thumb": "https://example.test/storage/9003/conversions/tampak-depan-thumb.webp",
+                "large": "https://example.test/storage/9003/conversions/tampak-depan-large.webp"
+            }
+        ],
+        "facilities": [
+            {
+                "id": 101,
+                "name": "Kolam Renang",
+                "description": "Buka pukul 06.00–20.00.",
+                "image": {
+                    "thumb": "https://example.test/storage/9004/conversions/kolam-thumb.webp",
+                    "large": "https://example.test/storage/9004/conversions/kolam-large.webp"
+                }
+            }
+        ],
+        "contact": {
+            "phone": "(0281) 631331",
+            "mobile": "0812-2700-1234",
+            "whatsapp_url": "https://wa.me/6281227001234",
+            "email": "info@dominic.example.test",
+            "maps_url": "https://maps.example.test/dominic",
+            "website_url": "http://dominic.example.test"
+        },
+        "social_links": [
+            {
+                "network": "instagram",
+                "url": "https://instagram.com/dominichotel",
+                "label": "@dominichotel"
+            }
+        ],
+        "offers_pickup": true,
+        "rooms_count": 2
+    },
+    "meta": {}
+}

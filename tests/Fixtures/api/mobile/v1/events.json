@@ -1,0 +1,21 @@
+{
+    "data": [
+        {
+            "id": 501,
+            "hotel": {
+                "id": 1,
+                "name": "Dominic Hotel Purwokerto"
+            },
+            "title": "Malam Tahun Baru",
+            "starts_on": "2026-12-31",
+            "ends_on": "2027-01-01",
+            "summary": "Pesta kembang api di rooftop.",
+            "description": "Pesta kembang api di rooftop.",
+            "image": {
+                "thumb": "https://example.test/storage/9008/conversions/tahun-baru-thumb.webp",
+                "large": "https://example.test/storage/9008/conversions/tahun-baru-large.webp"
+            }
+        }
+    ],
+    "meta": {}
+}

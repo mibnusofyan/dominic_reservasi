@@ -1,0 +1,16 @@
+{
+    "data": [
+        {
+            "id": 401,
+            "hotel": {
+                "id": 1,
+                "name": "Dominic Hotel Purwokerto"
+            },
+            "name": "Hemat Akhir Pekan",
+            "summary": "Potongan 10% setiap Sabtu.",
+            "description": "Potongan 10% setiap Sabtu.",
+            "image": null
+        }
+    ],
+    "meta": {}
+}

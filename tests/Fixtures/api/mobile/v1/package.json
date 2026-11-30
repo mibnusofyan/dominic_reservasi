@@ -1,0 +1,17 @@
+{
+    "data": {
+        "id": 301,
+        "hotel": {
+            "id": 1,
+            "name": "Dominic Hotel Purwokerto"
+        },
+        "name": "Paket Bulan Madu",
+        "summary": "Dua malam di kamar Deluxe dengan makan malam romantis dan dekorasi bunga.",
+        "description": "Dua malam di kamar Deluxe dengan makan malam romantis dan dekorasi bunga.",
+        "image": {
+            "thumb": "https://example.test/storage/9007/conversions/bulan-madu-thumb.webp",
+            "large": "https://example.test/storage/9007/conversions/bulan-madu-large.webp"
+        }
+    },
+    "meta": {}
+}

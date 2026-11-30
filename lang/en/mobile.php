@@ -18,4 +18,21 @@ return [
         'MOBILE_API_DISABLED' => 'The app service is not available yet.',
         'SERVICE_UNAVAILABLE' => 'The service is temporarily unavailable. Please try again later.',
     ],
+
+    'attributes' => [
+        'hotel_id' => 'hotel',
+        'check_in' => 'check-in date',
+        'check_out' => 'check-out date',
+        'rooms' => 'number of rooms',
+        'guests' => 'number of guests',
+        'sort' => 'sort order',
+        'page' => 'page',
+        'per_page' => 'page size',
+    ],
+
+    'validation' => [
+        'check_in_past' => 'The check-in date has passed.',
+        'check_out_order' => 'The check-out date must be after the check-in date.',
+        'max_nights' => 'A stay can last at most :max nights.',
+    ],
 ];

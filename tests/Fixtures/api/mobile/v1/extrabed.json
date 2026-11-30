@@ -1,0 +1,22 @@
+{
+    "data": {
+        "check_in": "2026-12-04",
+        "check_out": "2026-12-06",
+        "nights": 2,
+        "available": true,
+        "units_left": 3,
+        "max_quantity": 3,
+        "price_per_unit": 325000,
+        "nightly_prices": [
+            {
+                "date": "2026-12-04",
+                "price": 150000
+            },
+            {
+                "date": "2026-12-05",
+                "price": 175000
+            }
+        ]
+    },
+    "meta": {}
+}

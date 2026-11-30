@@ -1,7 +1,8 @@
 # Dominic Groups — Website Reservasi
 
 Project baru pengganti website reservasi lama. Rencana, rancangan skema, dan matriks fitur ada di
-repositori lama, folder `docs/rewrite/`.
+repositori lama, folder `docs/rewrite/`. Rencana dan kontrak API aplikasi mobile ada di
+`docs/mobile/`.
 
 ## Kebutuhan
 

@@ -24,10 +24,15 @@ use App\Domain\Promotion\BookingDiscountType;
 use App\Domain\Promotion\LoyaltyTier;
 use App\Domain\Promotion\PromoCode;
 use App\Domain\Promotion\PromoDiscountType;
+use App\Http\Api\Mobile\Support\ApiResponse;
 use Carbon\CarbonImmutable;
 use Database\Seeders\LoyaltyTierSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
@@ -315,4 +320,47 @@ function postDokuNotification(string $body, ?array $headers = null, string $url 
     }
 
     return test()->call('POST', $url, [], [], [], $server, $body);
+}
+
+// API mobile
+
+/**
+ * Route khusus tes di bawah API mobile, dengan grup middleware yang sama, untuk memeriksa format galat dan guard token
+ * sebelum ada endpoint yang memakainya: validasi masa menginap, member dari token Bearer, dan galat server.
+ */
+function mobileTestRoutes(): void
+{
+    Route::middleware('mobile')->prefix('api/mobile/v1/__test')->group(function (): void {
+        Route::get('stay', static function (Request $request): JsonResponse {
+            $request->validate(
+                ['check_in' => ['required', 'date_format:Y-m-d'], 'check_out' => ['required', 'date_format:Y-m-d', 'after:check_in']],
+                ['check_out.after' => 'Check-out harus setelah check-in.'],
+            );
+
+            return ApiResponse::ok(null);
+        });
+        Route::get('me', static fn (Request $request): JsonResponse => ApiResponse::ok(['id' => $request->user('mobile')?->getAuthIdentifier()]))
+            ->middleware('auth:mobile');
+        Route::get('boom', static fn () => throw new RuntimeException('Rincian internal yang tidak boleh terkirim.'));
+    });
+}
+
+/**
+ * Jawaban API mobile harus sama persis dengan contoh kontrak tests/Fixtures/api/mobile/v1/{name}.json, sampai tipe nilainya
+ * ({} lawan [], 5.0 lawan 5). Contoh yang sama didekode tes aplikasi Flutter. Setelah perubahan kontrak yang disengaja,
+ * buat ulang contohnya dengan UPDATE_CONTRACT=1 php artisan test --filter=ContractTest.
+ */
+function assertMobileContract(TestResponse $response, string $name): void
+{
+    $file = base_path('tests/Fixtures/api/mobile/v1/'.$name.'.json');
+    $decoded = json_decode((string) $response->getContent(), flags: JSON_THROW_ON_ERROR);
+    $actual = json_encode($decoded, JSON_PRETTY_PRINT | ApiResponse::JSON_FLAGS | JSON_THROW_ON_ERROR)."\n";
+
+    if (getenv('UPDATE_CONTRACT') === '1') {
+        File::ensureDirectoryExists(dirname($file));
+        File::put($file, $actual);
+    }
+
+    expect(File::exists($file))->toBeTrue("Contoh kontrak {$name}.json belum ada; buat dengan UPDATE_CONTRACT=1.")
+        ->and($actual)->toBe(File::get($file));
 }

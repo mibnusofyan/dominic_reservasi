@@ -2,6 +2,10 @@
 
 declare(strict_types=1);
 
+use App\Http\Api\Mobile\Middleware\EnsureMobileApiEnabled;
+use App\Http\Api\Mobile\Middleware\RequireApiAccessKey;
+use App\Http\Api\Mobile\Middleware\SetApiLocale;
+use App\Http\Api\Mobile\Support\ApiExceptions;
 use App\Http\Controllers\DokuNotificationController;
 use App\Http\Middleware\PreventIndexing;
 use App\Http\Middleware\RequireSitePassword;
@@ -12,6 +16,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Support\Facades\Route;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -27,6 +32,13 @@ return Application::configure(basePath: dirname(__DIR__))
 
             // Alamat situs lama, dialihkan permanen ke situs baru.
             Route::middleware('web')->group(__DIR__.'/../routes/legacy.php');
+
+            // API aplikasi mobile (docs/mobile/RENCANA-PENGEMBANGAN.md), di luar grup web: tanpa sesi, cookie, token CSRF,
+            // dan hotel dari nama host. Hotel dipilih lewat parameter, dan member dikenali dari token Bearer.
+            Route::middleware('mobile')
+                ->prefix('api/mobile/v1')
+                ->name('mobile.')
+                ->group(__DIR__.'/../routes/mobile.php');
 
             // Notifikasi pembayaran dari Doku, di host mana pun: tanpa sesi, cookie, dan token CSRF, karena keasliannya
             // diperiksa lewat tanda tangan. Alamatnya diatur di Back Office Doku. Alamat kedua diduga terdaftar untuk
@@ -54,6 +66,16 @@ return Application::configure(basePath: dirname(__DIR__))
         // situs diperiksa bila diatur (staging, config/site.php).
         $middleware->web(prepend: [RequireSitePassword::class, ResolveHotel::class], append: [SetLocale::class, PreventIndexing::class]);
 
+        // API aplikasi mobile: bahasa dari Accept-Language lebih dulu, supaya galat sesudahnya juga berbahasa tamu; lalu
+        // saklar API, kunci akses staging (pengganti kata sandi situs), dan batas permintaan per IP.
+        $middleware->group('mobile', [
+            SetApiLocale::class,
+            EnsureMobileApiEnabled::class,
+            RequireApiAccessKey::class,
+            'throttle:mobile-read',
+            SubstituteBindings::class,
+        ]);
+
         // Berhenti berlangganan sekali klik dari aplikasi email (List-Unsubscribe-Post) tidak membawa token CSRF;
         // alamatnya bertanda tangan, jadi tetap tidak bisa dipakai untuk member lain.
         $middleware->preventRequestForgery(except: ['unsubscribe/*']);
@@ -75,5 +97,11 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
+        );
+
+        // Galat di bawah /api/mobile memakai format kontrak API mobile ({"error": {"code", "message", "fields"}}), termasuk
+        // alamat yang tidak ada dan metode yang salah. Galat lain tetap memakai jawaban bawaan di atas.
+        $exceptions->render(
+            static fn (Throwable $exception, Request $request) => ApiExceptions::handles($request) ? ApiExceptions::render($exception) : null,
         );
     })->create();

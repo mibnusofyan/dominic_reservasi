@@ -13,10 +13,13 @@ use App\Domain\Payment\PaymentGateway;
 use App\Domain\Payment\UnconfiguredGateway;
 use App\Domain\Staff\Staff;
 use App\View\Composers\SiteLayoutComposer;
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use LogicException;
@@ -75,5 +78,9 @@ class AppServiceProvider extends ServiceProvider
 
         // Akun member: juga menerima password MD5 dari sistem lama, lalu menggantinya saat login.
         Auth::provider('members', static fn (Application $app): MemberUserProvider => new MemberUserProvider($app->make('hash'), Member::class));
+
+        // Batas permintaan semua endpoint API mobile, per IP. Cukup longgar untuk banyak ponsel di belakang satu IP
+        // operator seluler (CGNAT); endpoint akun dan booking mendapat batas sendiri yang lebih ketat.
+        RateLimiter::for('mobile-read', static fn (Request $request): Limit => Limit::perMinute(120)->by((string) $request->ip()));
     }
 }

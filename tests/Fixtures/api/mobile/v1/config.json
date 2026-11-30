@@ -1,0 +1,21 @@
+{
+    "data": {
+        "booking": {
+            "max_nights": 7,
+            "max_rooms": 5,
+            "max_guests": 10,
+            "max_extrabeds": 5,
+            "max_special_request": 500,
+            "max_review_comment": 2000
+        },
+        "account": {
+            "min_password_length": 8
+        },
+        "locales": [
+            "id",
+            "en"
+        ],
+        "privacy_policy_url": "https://example.test/privacy-policy"
+    },
+    "meta": {}
+}

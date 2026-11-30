@@ -1,0 +1,469 @@
+# Rencana Pengembangan API Mobile dan Refactor Aplikasi Flutter — Dominic Groups
+
+> **Status:** Draf v0.1, hasil analisis kode; acuan sebelum Inkremen 0 dimulai
+> **Tanggal:** 30 November 2026
+> **Cakupan:**
+> 1. API mobile baru di project ini (`dominic-reservasi`, Laravel 13, PHP 8.5) sebagai backend aplikasi.
+> 2. Refactor aplikasi Flutter `dominic_app` dari kontrak API lama (v0.4) ke API baru.
+>
+> **Dasar analisis:** `dominic-reservasi` @ `b02c58d`; `dominic_app` @ `origin/main` `402d511` (PR #5 sudah di-merge);
+> dokumen repo lama `Dominic web app/docs/mobile-api/` (RENCANA v0.2, KONTRAK v0.4) dan `docs/rewrite/`;
+> `Tabel Rumusan Masalah.xlsx` proposal penelitian.
+
+---
+
+## 0. Ringkasan
+
+- **Mengapa dibangun ulang.** API mobile lama (`app/Mobile` di repo lama, Laravel 10) membaca dan menulis skema lama
+  (`reservasi`, `rooms_price`, `voucher`, dan lainnya). Project rewrite memakai skema baru dan mematikan API lama saat
+  cutover (K-02 rewrite). Aplikasi Flutter sepenuhnya tersambung ke kontrak lama v0.4: katalog, akun, booking,
+  pembayaran, dan voucher.
+- **Pendekatan.** API mobile menjadi lapisan HTTP tipis di atas inti domain yang sama dengan situs (`app/Domain`):
+  `AvailabilitySearch`, `Quoter`, `PlaceBooking`, `SettleBooking`, `Discounts`, `MemberUserProvider`, `GoogleSignIn`.
+  Tidak ada aturan harga, stok, atau pembayaran yang ditulis ulang untuk mobile. Booking dari aplikasi masuk ke tabel
+  `bookings` yang sama dengan `source = mobile`, sehingga tampil di panel admin, ekspor, email, undangan ulasan, dan
+  hitungan tamu berulang tanpa kode tambahan. Ini sesuai prinsip "satu inti domain" di `RENCANA-REWRITE.md`.
+- **Kontrak.** Prefix tetap `/api/mobile/v1`; API lama tidak pernah dipakai pengguna di produksi, jadi tidak ada klien
+  yang harus dijaga. Konvensi v0.4 dipertahankan: amplop `{data, meta}`, error `{error: {code, message, fields}}`,
+  `snake_case`, tanggal ISO, rupiah integer, `Idempotency-Key`. Dengan begitu `ApiClient`, peta error, mapper
+  `JsonFields`, dan pola tes kontrak di Flutter tetap terpakai. Yang berubah adalah isi objek, mengikuti domain baru.
+- **Perubahan terbesar bagi aplikasi:**
+  1. Poin dan voucher tidak ada di sistem baru. Penggantinya kode promo (dimasukkan saat checkout) dan diskon tamu
+     berulang (otomatis). Ini menyentuh RM1 proposal (§1.3, M-01).
+  2. Extrabed dihargai dan distok per malam, bukan harga tanggal check-in yang ditagih sekali.
+  3. Status booking menjadi `awaiting_payment`, `paid`, `completed`, `expired`, `failed`, `cancelled`; `checked_in`
+     dan `under_review` hilang.
+  4. Checkout butuh email terverifikasi, nama tamu, dan telepon minimal 11 digit. `quote_id` diganti
+     `expected_amount`, seperti checkout situs.
+  5. Metode bayar dipilih di halaman Doku (rekomendasi M-04), jadi daftar metode di aplikasi dihapus.
+- **Keputusan yang perlu dikonfirmasi:** 14 butir di §3. M-01 dan M-02 mengubah rumusan masalah proposal, jadi
+  sebaiknya dibicarakan dengan pembimbing sebelum Inkremen 1, yang sudah mengganti menu Voucher dengan Promo.
+- **Tahapan:** enam inkremen (§5), sesuai model inkremental proposal: 0 fondasi, 1 katalog, 2 akun, 3 booking dan
+  pembayaran, 4 ulasan dan keanggotaan, 5 UAT dan rilis. Setiap inkremen ditutup dengan uji black-box dan menghasilkan
+  aplikasi yang bisa dipakai.
+
+---
+
+## 1. Hasil analisis
+
+### 1.1 Backend baru: `dominic-reservasi`
+
+| Aspek | Kondisi | Implikasi untuk API mobile |
+| --- | --- | --- |
+| Stack | Laravel 13.17, PHP 8.5, MariaDB 11.8 (Docker lokal port 3311), Livewire 4, Pest 5, Larastan level 7, Pint. CI menjalankan `composer check` dan `composer audit` | Kode API melewati gerbang yang sama. Sanctum belum terpasang; `install:api` di framework ini memasang `laravel/sanctum:^4.0`. `firebase/php-jwt` sudah ada sebagai dependensi tidak langsung |
+| Struktur | Inti domain di `app/Domain/{Hotel,Catalog,Inventory,Booking,Payment,Promotion,Member,Staff}`; HTTP situs di `app/Http`, panel admin di `app/Http/Admin` | API ditaruh sejajar panel admin: `app/Http/Api/Mobile`. Controller hanya menerjemahkan request ke kelas domain |
+| Multitenant | `ResolveHotel` di grup `web` memilih hotel dari nama host; host tak dikenal dijawab 404 | Route API di luar grup `web`: hotel dipilih lewat `hotel_id`, bukan host. API bisa dilayani di host situs grup |
+| Gambar | Spatie Media Library dengan turunan WebP `thumb` (640 px) dan `large` (1.920 px) yang dibuat antrean. URL disk `public` sengaja relatif (`/storage/...`) karena situs dilayani dari beberapa domain | API wajib membentuk URL absolut dari konfigurasi (`MOBILE_SITE_URL`, kelas `SiteUrl`), seperti `AssetUrl` modul lama. Koleksi: hotel `logo` dan `landing`; konten beranda `overview`; kamar `images`; fasilitas, paket, promo, event, dan foto galeri `image` |
+| Katalog | `rooms` (kapasitas, `bed_type` double/twin/single, sarapan, wifi, merokok, `allows_extrabed`, `base_price`, urutan, aktif), `room_types`, `facilities`/`packages`/`promos` (nama, deskripsi, satu gambar), `events` (judul, isi, tanggal), galeri dua tingkat, `hotel_contents` dua bahasa (JSON `id`/`en`) | Pembagian area kamar (building/cottage) sudah dihapus. Promo (konten) kini punya tabel dan halaman |
+| Stok dan harga | `room_rates` dan `extrabed_rates` per malam (harga + jatah). Terjual = jumlah `booking_nights` milik booking `pending` atau `paid` (`SoldRooms`). Status `rate_not_set`, `sold_out`, `too_small`, `available`. Extrabed: jumlah × jumlah harga semua malam, stok per malam | Ketersediaan dan quote API memanggil kelas yang sama dengan halaman cari dan checkout situs |
+| Booking | `Quoter::quote` dan `lockAndQuote`. `PlaceBooking::place` menulis booking, kamar, malam, potongan, dan tagihan dalam satu transaksi READ COMMITTED dengan urutan kunci tetap, menolak bila tagihan berbeda dari `expected_amount` (`PriceChanged`), membuat halaman Doku sesudah commit, dan menandai gagal bila Doku gagal. `source` di-hardcode `Web`. Kode booking acak, misalnya `DM-7K3QXM` | Perlu perubahan kecil: `source` dari `BookingRequest` (§4.1.3) |
+| Pembayaran | `PaymentGateway` (`doku`, `fake`). Doku Checkout dengan `callback_url` = halaman status booking di situs hotel. Notifikasi bertanda tangan di `/payments/doku/notification` masuk ke `SettleBooking`. `payments:reconcile` tiap 5 menit, `bookings:expire` tiap menit (dengan cek status terakhir). Akun Doku per hotel atau untuk semua hotel (biaya admin, batas bayar) | Booking aplikasi ikut alur notifikasi dan jadwal yang sama; tidak perlu rekonsiliasi khusus mobile seperti di modul lama. Yang perlu diubah hanya alamat kembali setelah bayar untuk booking aplikasi |
+| Potongan | `Discounts`: kode promo (nominal atau persen, batas potongan, minimum belanja, periode, kuota, batas per member, satu hotel atau semua) atau diskon tamu berulang (`loyalty_tiers`, dari jumlah menginap lunas). Yang lebih besar dipakai, tidak digabung. Poin dan voucher sudah dihapus (K-05 rewrite) | Endpoint voucher dan poin lama tidak punya padanan (M-01) |
+| Member | Password bcrypt; MD5 lama di `legacy_password` diterima lalu di-hash ulang saat login pertama (`MemberUserProvider`). Member impor yang punya email dianggap terverifikasi. Ada `country_id` dan `accepts_marketing`. Daftar: akun dibuat lalu tautan verifikasi dikirim, jawaban sama untuk email baru dan terdaftar, dilindungi Turnstile. Lupa password: tautan broker. Login Google: Socialite + `GoogleSignIn` | Login API memakai provider yang sama. Verifikasi dan reset di aplikasi memakai kode 6 digit (M-05, M-06), karena tautan web membuka browser, bukan aplikasi |
+| Checkout situs | Wajib email terverifikasi, `guest_name`, dan telepon minimal 11 digit. Penjemputan hanya bila `hotels.offers_pickup`. Telepon disalin ke profil yang masih kosong | Aturan yang sama dipakai API |
+| Ulasan | Satu per booking lunas yang tanggal check-out-nya sudah lewat. Undangan lewat email bertanda tangan (`reviews:invite`). Moderasi `pending`/`published`/`hidden`, dengan balasan hotel | Aplikasi bisa menulis ulasan dari riwayat booking (M-12) |
+| Email | Notifikasi booking dan akun lewat antrean (`QUEUE_CONNECTION=database`) | Kode verifikasi butuh pekerja antrean yang berjalan |
+| Pengecualian | `shouldRenderJsonWhen` untuk `api/*` memakai format JSON bawaan Laravel (`message`, `errors`) | Perlu renderer khusus `api/mobile/*` agar formatnya sesuai kontrak |
+| Staging | Host hotel di bawah satu induk staging (contoh di `hotels:staging-domains`: `dominicgroups.satriatech.com`). Kata sandi situs (HTTP Basic) hanya untuk grup `web` | Header Basic bentrok dengan `Authorization: Bearer`; API staging dilindungi kunci akses sendiri (M-10) |
+| Batas booking | `config/booking.php`: 7 malam, 5 kamar, 10 tamu, 5 extrabed, catatan 500 karakter | API lama memakai 14 malam dan 30 tamu. Aplikasi membaca batas dari `GET /config` |
+
+### 1.2 Aplikasi Flutter: `dominic_app`
+
+| Aspek | Kondisi |
+| --- | --- |
+| Toolchain | Flutter 3.35.6, Dart 3.9.2; `http`, `flutter_secure_storage`, `google_sign_in` 7, `url_launcher`, `cached_network_image`, `flutter_markdown_plus` |
+| Arsitektur | `lib/domain` (model, antarmuka repository, `AppFailure`) bebas Flutter dan dijaga `tool/check_domain_boundaries.dart`. `lib/data`: `ApiClient`, mapper `JsonFields`, repository API dan demo, `SecureSessionStore`, Google ID token, peluncur halaman bayar. `lib/presentation`: atoms/molecules/organisms, halaman, state. Tanpa pustaka state management: `InheritedWidget` (`AccountScope`, `BookingScope`, `CatalogScope`) dan `ValueNotifier` (`DemoAppState`). Navigator bernama (`AppRoutes`, 32 route) dan tab shell `MainTabPage` |
+| Ukuran | ±19.200 baris di `lib/`, ±11.100 baris tes dan tooling |
+| Status integrasi | Ketiga fase API lama tersambung (PR #3, #4, #5). Menurut `docs/FLUTTER_API_BOOKING.md`: 397 tes lulus, 34 contoh JSON kontrak disalin dari Laravel, polling status bayar (`PaymentStatusWatcher`), dan satu `Idempotency-Key` per pesanan. Halaman Doku belum pernah terbuka (kredensial sandbox tidak ada), kembali otomatis dari Doku belum ada, dan alur booking belum diuji di HP |
+| Mode demo | Setiap fitur punya implementasi demo (`demo_*_repositories.dart`, `data/dummy/*`) yang meniru aturan server |
+| Keterikatan ke kontrak lama | Voucher dan poin muncul di 32 berkas `lib/`, OTP registrasi di 8, metode bayar di 16 |
+| Kondisi repo lokal | Branch aktif `api-booking-2026-10-26`; `main` lokal tertinggal dari `origin/main`; ada perubahan dokumen yang belum di-commit dan worktree sisa `.claude/worktrees/keen-zhukovsky-2267eb` |
+| Distribusi | ID paket `app.dominic.demo` (APK demo/internal) |
+
+### 1.3 Kaitan dengan proposal penelitian
+
+Judul: *Pengembangan Aplikasi Mobile Reservasi Hotel Terintegrasi dengan Sistem Web Menggunakan Model Inkremental (Studi
+Kasus: Hotel Dominic Purwokerto)*.
+
+| Rumusan masalah | Pengaruh perubahan backend |
+| --- | --- |
+| RM1: aplikasi dengan informasi hotel dan kamar, ketersediaan, pemesanan dan pembayaran daring, serta pengelolaan akun, **poin, dan voucher** anggota | Sistem web baru tidak lagi punya poin dan voucher. Bila aplikasi tetap memakainya, aplikasi dan web tidak konsisten, yang bertentangan dengan RM2. Padanannya kode promo dan diskon tamu berulang (M-01) |
+| RM2: integrasi agar harga, ketersediaan, akun, dan data pemesanan konsisten **tanpa mengubah kode dan skema basis data lama** | Konsistensi justru lebih kuat karena aturannya dipakai bersama. Namun API baru memerlukan beberapa perubahan kecil pada kode sistem baru dan menambah tabel (M-02, §4.1.3) |
+| RM3: black-box testing dan UAT | Tidak berubah. Setiap inkremen menghasilkan kasus uji black-box; UAT di staging pada Inkremen 5 (§6) |
+
+Bila BAB III sudah menetapkan pembagian inkremen, penomoran §5 disesuaikan dengan BAB III.
+
+---
+
+## 2. Selisih kontrak lama (v0.4) dengan sistem baru
+
+| Area | API lama v0.4 | Sistem baru dan kontrak baru | Dampak di Flutter |
+| --- | --- | --- | --- |
+| Hotel | `alias`; gambar dari folder thumbnail; `website_url`, `instagram_url` | `code`; gambar `{thumb, large}` dari media library; `social_links` (facebook, instagram, twitter, youtube); WhatsApp dari `mobile_phone`; `offers_pickup` baru | `Hotel`, `HotelContact` disesuaikan |
+| Kamar | `category` building/cottage; `bed` dari `["Double"]` | `category` dihapus; `bed_type` `double` atau `twin`; `allows_extrabed`; `images` `{thumb, large}` | `HotelRoom` tanpa `category` |
+| Ketersediaan | 1–14 malam, tamu ≤ 30, tiga status, `fits_guests` | Batas dari `config/booking.php`; status ditambah `too_small`; urutan `recommended`, `price_asc`, `price_desc` seperti situs | `AvailabilityStatus.tooSmall`; validasi `StayQuery` dari `GET /config` |
+| Extrabed | Harga tanggal check-in, ditagih sekali; `?check_in` | Harga dan stok per malam; `?check_in&check_out` menjawab harga per malam, harga per unit (jumlah semua malam), dan `max_qty` | `ExtrabedOffer` per masa menginap |
+| Ulasan | Status `aktif`; tanpa balasan | `published`; `reply` dan `replied_at`; nama pengulas dari `Member::publicName()` | `Review` mendapat balasan hotel |
+| Promo (konten) | Ditunda | `GET /promos` | Layar Promo, pengganti menu Voucher |
+| Token | Tabel modul `mobile_access_tokens` | Sanctum `personal_access_tokens`, satu token per perangkat (M-08) | Tidak ada; token tetap string Bearer |
+| Password | Ditulis MD5 | Ditulis bcrypt; MD5 lama diterima sekali lalu di-hash ulang | Tidak ada |
+| Registrasi | `name`; member dibuat setelah OTP; 422 bila email terdaftar | `first_name`, `last_name`, `country_id` (bawaan Indonesia), persetujuan kebijakan privasi, `accepts_marketing`; jawaban 202 selalu sama agar email tidak bisa ditebak (M-05) | Form Register bertambah isian; alur OTP tetap |
+| Ganti password | `PASSWORD_NOT_SET` untuk akun Google | Akun tanpa password boleh membuat password pertama, seperti profil situs | Change Password tidak lagi mengarah ke lupa password |
+| Profil | Nama, telepon, `points` | Ditambah negara, `accepts_marketing`, `email_verified`; poin dihapus; `GET /me/loyalty` baru | `UserProfile` tanpa poin; kartu tamu berulang |
+| Quote | `quote_id` disimpan 10 menit; `member_voucher_id` | Tanpa penyimpanan; `promo_code`; jawaban memuat potongan terpilih (kode promo atau tamu berulang), hasil pemeriksaan kode promo, harga per malam kamar dan extrabed, biaya admin, dan tagihan | `OrderDraft` menyimpan kode promo, bukan voucher |
+| Booking | `quote_id`, `payment_method`, `pickup`, `note`; syarat profil (`PROFILE_INCOMPLETE`) | Parameter masa menginap + `expected_amount`, `guest_name`, `phone`, `pickup_point` (hanya hotel yang menyediakan), `special_request`; `EMAIL_NOT_VERIFIED`; `Idempotency-Key` tetap | `BookingRequest` dibentuk dari draft dan quote |
+| Status | `awaiting_payment`, `expired`, `paid`, `checked_in`, `completed`, `under_review`, `failed` | `awaiting_payment`, `paid`, `completed` (lunas dan check-out sudah lewat), `expired`, `failed`, `cancelled` (dibatalkan hotel); penanda pembayaran yang masuk setelah tagihan ditutup | Enum `BookingStatus` diganti |
+| Pembayaran | `GET /payment-methods`, metode dipilih di aplikasi; halaman kembali `/mobile/return?code=` | Metode dipilih di halaman Doku (M-04); halaman kembali `/mobile/return/{code}` dengan tombol ke skema aplikasi (M-09) | Daftar metode dan logo dihapus; deep link ditambah |
+| Status bayar | Modul bertanya ke Doku dan menyelesaikan booking sendiri | Notifikasi Doku bersama situs; `payment-status` membaca database dan bertanya ke Doku bila perlu | Polling tetap |
+| Invoice | Tidak ada | `GET /me/bookings/{code}/invoice` (PDF yang sama dengan situs) | Tombol unduh invoice |
+| Voucher dan poin | `GET /vouchers`, klaim, `GET /me/vouchers`, `GET /me/points` | Dihapus | Halaman voucher dan poin dihapus |
+
+---
+
+## 3. Keputusan yang perlu dikonfirmasi
+
+| ID | Keputusan | Rekomendasi | Alasan dan dampak |
+| --- | --- | --- | --- |
+| **M-01** | Poin dan voucher di aplikasi | Ikuti sistem baru: kode promo saat checkout dan diskon tamu berulang otomatis. RM1 menjadi "... pengelolaan akun, kode promo, dan diskon tamu berulang anggota" | Poin dan voucher sudah dihapus hotel (K-05 rewrite). Menghidupkannya hanya untuk aplikasi membuat dua sistem loyalitas yang tidak konsisten (RM2). Perlu persetujuan pembimbing |
+| **M-02** | Prinsip integrasi (RM2) | "API di atas inti domain yang sama, tanpa menduplikasi aturan bisnis dan tanpa mengubah tabel inti; hanya menambah tabel milik API dan perubahan kecil yang bawaannya tidak mengubah perilaku situs" | Rumusan lama ditulis untuk sistem lama. Daftar perubahannya tertutup (§4.1.3) dan dibuktikan dengan seluruh tes situs tetap lulus. Perlu persetujuan pembimbing |
+| M-03 | Hotel yang tampil di aplikasi | Semua hotel aktif, sama dengan pencarian situs; bisa dibatasi lewat `MOBILE_HOTELS` (kode hotel) | Studi kasus tetap Hotel Dominic Purwokerto; UAT bisa dibatasi ke DM bila pembimbing menghendaki |
+| M-04 | Metode bayar | Dipilih di halaman Doku Checkout; aplikasi hanya membuka halaman bayar | Sama dengan situs, tanpa risiko memilih metode yang tidak aktif di akun merchant. Pilihan metode di aplikasi (`payment_method_types`) bisa ditambah kelak |
+| M-05 | Verifikasi email saat daftar | Kode 6 digit lewat email, memakai layar OTP yang ada. Semantik mengikuti situs: email baru → akun dibuat dan kode dikirim; email terdaftar dan terverifikasi → email "sudah terdaftar"; belum terverifikasi → kode dikirim ulang. Jawaban selalu 202. Password dari pendaftaran yang kodenya dibuktikan yang berlaku | Prinsipnya sama dengan `GoogleSignIn`: password yang belum terbukti milik pemilik email tidak dipertahankan |
+| M-06 | Lupa password | Kode 6 digit lewat email (layar Input Reset yang ada), berlaku 30 menit, maksimal 5 percobaan; semua token member dicabut | Tautan broker tetap dipakai situs |
+| M-07 | Mode demo Flutter | Dihentikan. Repository demo dan `data/dummy` dihapus per inkremen. Untuk tampilan tanpa server dipakai `FixtureHttpClient` yang menjawab dari contoh JSON kontrak | Mencegah aturan bisnis tertulis tiga kali: server, aplikasi, dan demo |
+| M-08 | Token | Laravel Sanctum: guard `mobile` dengan provider `members`, nama token = `device_id`, satu token per perangkat, berlaku 30 hari, ditolak bila 14 hari tidak dipakai (lewat `Sanctum::authenticateAccessTokensUsing`) | Masalah guard Sanctum di sistem lama (KA4 lama) tidak ada di project baru. Paket resmi, dan sesuai rujukan [11] proposal (Laravel, Sanctum, Flutter, `flutter_secure_storage`) |
+| M-09 | Kembali ke aplikasi setelah bayar | Halaman `/mobile/return/{code}` dengan tombol ke `dominic://bookings/{code}`; status tetap dipastikan lewat polling | Android App Links (perlu `assetlinks.json` di domain) bisa ditambah kelak |
+| M-10 | Akses API di staging | API dikecualikan dari kata sandi situs, tetapi di luar produksi wajib header `X-Api-Key` (`MOBILE_API_ACCESS_KEY`) | Staging memuat salinan data produksi; HTTP Basic tidak bisa dipakai bersama token Bearer |
+| M-11 | Hapus akun dari aplikasi | Wajib sebelum rilis Play Store. Usulan: `DELETE /me` menghapus lunak member dan mencabut tokennya; booking tetap disimpan. Aturan retensi diputuskan hotel | Kebijakan Google Play untuk aplikasi yang bisa membuat akun |
+| M-12 | Ulasan dari aplikasi | Ya, untuk booking lunas yang check-out-nya sudah lewat; tetap dimoderasi staf | Melengkapi riwayat booking dengan aturan yang sama dengan formulir situs |
+| M-13 | Notifikasi push | Di luar cakupan v1. Layar Notifikasi disembunyikan; pemberitahuan tetap lewat email situs | FCM butuh project Firebase milik hotel; bisa menjadi pekerjaan lanjutan |
+| M-14 | Identitas rilis | ID paket produksi (misalnya `com.dominicgroups.app`), kunci rilis baru, client OAuth Android di project Google Cloud hotel | `app.dominic.demo` hanya untuk APK demo |
+
+---
+
+## 4. Arsitektur target
+
+### 4.1 Backend
+
+#### 4.1.1 Letak kode
+
+```
+app/Http/Api/Mobile/
+  Controllers/   Health, Config, Hotel, Room, Availability, Catalog (paket, promo, event), Auth, Profile,
+                 Booking, PaymentReturn, Review
+  Requests/      satu FormRequest per endpoint yang menerima input
+  Resources/     Hotel, HotelDetail, Room, RoomDetail, Availability, Extrabed, CatalogItem, Event,
+                 GalleryCategory, Review, Member, Loyalty, Quote, Booking, BookingDetail
+  Middleware/    EnsureMobileApiEnabled, RequireApiAccessKey, SetApiLocale, Idempotent
+  Support/       ApiResponse, ApiError, ErrorCode, ApiExceptions (renderer), SiteUrl, HotelScope
+app/Domain/Member/                      MemberAuthCodes dan AuthCode (kode daftar, verifikasi email, reset);
+                                        GoogleIdToken (verifikasi ID token)
+config/mobile.php
+routes/mobile.php                       prefix api/mobile/v1, nama route mobile.*
+database/migrations/                    personal_access_tokens, member_auth_codes, api_idempotency_keys
+tests/Feature/Api/Mobile/               tes per endpoint dan ContractTest
+tests/Fixtures/api/mobile/v1/*.json     contoh kontrak, disalin ke Flutter
+docs/mobile/KONTRAK-API.md              rincian field, ditulis per inkremen
+```
+
+Validasi mengikuti form situs: pola telepon `Member::PHONE_PATTERN`, minimal 11 digit untuk booking, batas
+`config/booking.php`, dan panjang kolom yang sama.
+
+#### 4.1.2 Konvensi
+
+- Respons, tipe nilai, dan pola error mengikuti KONTRAK v0.4 §1, yang sudah dipakai `ApiClient` Flutter. Endpoint
+  ber-token mengirim `Cache-Control: no-store`.
+- `Accept-Language` (`id` atau `en`) memilih bahasa teks dua bahasa (`Translatable::translated`) dan pesan validasi.
+- Pemetaan error: `ValidationException` → 422 `VALIDATION_FAILED` dengan `fields`; token tidak sah → 401
+  `UNAUTHENTICATED`; data tidak ada atau di luar cakupan hotel → 404 `NOT_FOUND`; metode salah → 405; batas permintaan
+  → 429 `RATE_LIMITED` dengan `Retry-After`; API nonaktif → 503 `MOBILE_API_DISABLED`; pemeliharaan → 503
+  `SERVICE_UNAVAILABLE`; selebihnya 500 tanpa detail. Path tak dikenal dan metode yang salah di bawah `/api/mobile`
+  dijawab renderer yang sama, jadi tidak perlu route fallback.
+- Pembatas permintaan: `mobile-read` 120/menit/IP (longgar karena banyak ponsel bisa berbagi satu IP operator, CGNAT); `mobile-auth` 5/menit per email dan IP, 20/jam/IP; `mobile-code`
+  5/jam per email dengan jeda kirim ulang 60 detik; `mobile-booking` 10/jam/member; `mobile-payment-status`
+  20/menit/member. IP dibaca lewat proxy tepercaya yang sudah diatur (Cloudflare).
+- `MOBILE_API_ENABLED=false` membuat semua endpoint menjawab 503. Bawaan di produksi sampai aplikasi dirilis.
+
+#### 4.1.3 Perubahan pada kode yang sudah ada (daftar tertutup, M-02)
+
+| # | Berkas | Perubahan | Pengaman |
+| --- | --- | --- | --- |
+| 1 | `bootstrap/app.php` | Daftarkan `routes/mobile.php` dengan grup middleware `mobile` (di luar grup `web`), halaman `/mobile/return/{code}`, dan renderer error untuk `api/mobile/*` | Seluruh tes situs dan panel admin tetap lulus; tes bahwa error di luar `api/mobile` tidak berubah |
+| 2 | `config/auth.php`, `config/sanctum.php` | Guard `mobile` (driver `sanctum`, provider `members`); `sanctum.guard` kosong (tanpa sesi); masa berlaku 30 hari diatur per token (`expires_at`) saat token dibuat | Guard `member` dan `staff` tidak berubah |
+| 3 | `App\Domain\Member\Member` | `use HasApiTokens` | — |
+| 4 | `BookingRequest`, `PlaceBooking` | Properti `source` dengan bawaan `BookingSource::Web`, dipakai saat menulis booking | Booking situs tetap `web`; tes yang ada tetap lulus |
+| 5 | `DokuGateway`, `FakePaymentGateway` | `callback_url` booking `mobile` menuju `/mobile/return/{code}`. Pembayaran tiruan booking `mobile` lewat alamat bertanda tangan tanpa sesi (hanya lokal dan tes) | Tes Doku yang ada tetap lulus |
+| 6 | `routes/console.php` | Jadwal `sanctum:prune-expired` dan pembersihan kode kedaluwarsa serta kunci idempoten | — |
+| 7 | `App\Providers\AppServiceProvider` | Pembatas permintaan `mobile-*` (`RateLimiter::for`, §4.1.2) | Pembatas situs tidak berubah |
+
+Tabel baru: `personal_access_tokens` (Sanctum), `member_auth_codes`, `api_idempotency_keys`. Tabel inti (`members`,
+`bookings`, `payments`, `rooms`, dan lainnya) tidak diubah.
+
+Di luar kode aplikasi, berkas pendukung yang ikut berubah: `composer.json` dan `composer.lock` (Sanctum), `.env.example`
+dan `phpunit.xml` (pengaturan `MOBILE_*`), `tests/Pest.php` (bantuan tes API), dan `README.md`.
+
+#### 4.1.4 Alur yang dipakai ulang
+
+- **Ketersediaan:** `RoomListing::searchable` → `AvailabilitySearch::forRooms` → `SearchOrder::apply`.
+- **Quote:** `Quoter::quote(room, stay, extrabeds, member, promo_code)`. Jawaban memuat `Quote::problem()`, hasil
+  `PromoCheck`, `LoyaltyCheck`, dan potongan terpilih (`Discounts::choose`), jadi aplikasi bisa menjelaskan mengapa
+  kode promo ditolak atau mengapa diskon tamu berulang yang dipakai.
+- **Booking:** `PlaceBooking::place(member, new BookingRequest(..., source: BookingSource::Mobile))`.
+  - `PriceChanged` → 409 `PRICE_CHANGED` dengan quote baru di `error.quote`.
+  - `BookingUnavailable` → 409 `ROOM_UNAVAILABLE` (dengan `availability_status`) atau `EXTRABED_UNAVAILABLE`, atau 422
+    `PROMO_CODE_REJECTED` dengan alasan dari `PromoCheck::$problem` (`not_found`, `wrong_hotel`, `not_started`, `ended`,
+    `min_spend`, `too_large`, `quota_reached`, `already_used`).
+  - `PaymentUnavailable` → 502 `PAYMENT_PROVIDER_UNAVAILABLE`, atau 503 bila akun pembayaran belum diatur.
+  - Email belum terverifikasi → 403 `EMAIL_NOT_VERIFIED`. Telepon disalin ke profil yang kosong, seperti
+    `CheckoutController`.
+- **Status bayar:** baca `bookings.status`. Bila masih `pending`, tagihan berumur minimal 60 detik (anjuran Doku), dan
+  belum ditanyakan dalam 15 detik terakhir (kunci cache per tagihan), panggil `DokuPayments::check`.
+- **Login email:** provider `members` (`retrieveByCredentials`, `validateCredentials`, `rehashPasswordIfRequired`).
+- **Login Google:** ID token diverifikasi dengan kunci publik Google (`firebase/php-jwt`; `aud` = client ID Web hotel,
+  `iss`, `exp`, `email_verified`), dibentuk menjadi pengguna Socialite, lalu `GoogleSignIn::resolve` dipakai apa adanya.
+- **Tamu berulang:** `Discounts::paidStays()` dan `LoyaltyTier` yang aktif.
+- **Ulasan:** `Booking::isReviewable()` dan pembuatan `Review` berstatus `pending`, seperti `ReviewController`.
+
+Dari modul lama (`Dominic web app/app/Mobile`) yang layak diadaptasi: `ErrorCode`, `ApiResponse`, `ExceptionRenderer`,
+`RouteFallbackController`, `IdempotencyGuard`, `GoogleIdTokenVerifier`, `AuthCodeService` dan `AuthCodeMail`,
+`PaymentReturnController`, `AssetUrl`, dan pola `ContractTest`. Yang **tidak** dibawa: `PricingService`,
+`BookingService`, `BookingReleaser`, `PaymentStatusService`, `ReconcileBookingsCommand`, `VoucherService`,
+`LegacyPassword`, dan `QuoteStore`, karena perannya sudah dipegang inti domain baru.
+
+#### 4.1.5 Daftar endpoint
+
+| Metode dan path | Auth | Inkremen | Catatan |
+| --- | --- | --- | --- |
+| `GET /health` | — | 0 | Status dan waktu server |
+| `GET /config` | — | 0 | Batas booking dari `config/booking.php`, bahasa, alamat kebijakan privasi |
+| `GET /hotels`, `GET /hotels/{id}` | — | 1 | Profil, konten dua bahasa, fasilitas, kontak, `offers_pickup`, rating |
+| `GET /hotels/{id}/gallery` | — | 1 | Kategori utama dan subkategori, foto `{thumb, large}` |
+| `GET /hotels/{id}/reviews` | — | 1 | Ulasan `published` dengan balasan, ringkasan rating, berhalaman |
+| `GET /hotels/{id}/extrabed?check_in&check_out` | — | 1 | Harga per malam, harga per unit, `max_qty` |
+| `GET /rooms?hotel_id`, `GET /rooms/{id}` | — | 1 | Harga malam ini atau harga normal |
+| `GET /availability?hotel_id&check_in&check_out&rooms&guests&sort` | — | 1 | Status, sisa, subtotal, rata-rata per malam, harga normal |
+| `GET /packages`, `/packages/{id}`, `GET /promos`, `/promos/{id}`, `GET /events`, `/events/{id}` | — | 1 | Konten hotel |
+| `POST /auth/login`, `POST /auth/google` | — | 2 | Dengan `device_id` → AuthSession |
+| `POST /auth/register`, `/auth/register/verify`, `/auth/register/resend` | — | 2 | M-05 |
+| `POST /auth/forgot-password`, `/auth/reset-password` | — | 2 | M-06 |
+| `GET /countries` | — | 2 | Untuk Register dan Edit Profile |
+| `POST /auth/logout` | token | 2 | Mencabut token perangkat ini |
+| `GET /me`, `PATCH /me` | token | 2 | Nama, telepon, negara, `accepts_marketing`; email hanya dibaca |
+| `PUT /me/password` | token | 2 | Ganti password, atau buat password pertama; token perangkat lain dicabut |
+| `POST /me/email/verification`, `POST /me/email/verify` | token | 2 | Untuk member situs yang belum memverifikasi email |
+| `GET /me/loyalty` | token | 2 | Jumlah menginap lunas, tingkat sekarang dan berikutnya |
+| `POST /bookings/quote` | token | 3 | 200 Quote |
+| `POST /bookings` | token | 3 | `Idempotency-Key`; 201 BookingDetail dengan `payment_url` |
+| `GET /me/bookings`, `GET /me/bookings/{code}` | token | 3 | Semua booking member (situs, aplikasi, impor) beserta `source` |
+| `GET /me/bookings/{code}/payment-status` | token | 3 | §4.1.4 |
+| `GET /me/bookings/{code}/invoice` | token | 3 | PDF, hanya booking lunas |
+| `GET /mobile/return/{code}` | — | 3 | Halaman HTML di luar prefix; tidak membaca data |
+| `POST /me/bookings/{code}/review` | token | 4 | M-12 |
+| `DELETE /me` | token | 5 | M-11 |
+
+Rincian field setiap objek ditulis di `docs/mobile/KONTRAK-API.md` pada awal inkremen yang memakainya, lalu dikunci
+dengan contoh JSON.
+
+#### 4.1.6 Pemetaan status booking
+
+| `bookings.status` | Syarat tambahan | `status` di API |
+| --- | --- | --- |
+| `pending` | Sekarang sebelum `expires_at` | `awaiting_payment` |
+| `pending` | `expires_at` sudah lewat, sebelum `bookings:expire` berjalan | `expired` |
+| `paid` | Tanggal check-out hari ini atau sesudahnya | `paid` |
+| `paid` | Tanggal check-out sudah lewat | `completed` (bisa diulas bila belum ada ulasan) |
+| `expired`, `failed`, `cancelled` | — | Sama |
+
+Pembayaran yang diterima Doku setelah tagihan ditutup (`SettleBooking::unsettled`) tidak mengubah status, tetapi
+ditandai di detail booking agar aplikasi meminta tamu menghubungi hotel.
+
+### 4.2 Flutter
+
+- **Arsitektur dipertahankan:** lapisan domain/data/presentation, antarmuka repository, scope `InheritedWidget`,
+  Navigator bernama. Tidak ada pustaka state management baru; yang berubah isi model, mapper, repository, dan layar.
+- **Sesi:** repository demo dan `data/dummy` dihapus per inkremen (M-07). `DemoAppState` diganti nama menjadi
+  `SessionState` (token, profil, bahasa) setelah demo terakhir dihapus di Inkremen 3, supaya berkas yang sama tidak diubah
+  dua kali. `FixtureHttpClient` (`--dart-define=API_FIXTURES=true`), yang menjawab dari contoh kontrak untuk
+  pengembangan tampilan tanpa server, dibuat di Inkremen 1 bila masih dibutuhkan setelah demo katalog dihapus.
+- **Lingkungan:** `--dart-define-from-file=env/<dev|staging|prod>.json` berisi `API_BASE_URL`, `API_ACCESS_KEY`
+  (staging), dan `GOOGLE_SERVER_CLIENT_ID`.
+- **Kontrak:** contoh JSON disalin dari `dominic-reservasi/tests/Fixtures/api/mobile/v1/` ke `test/fixtures/api/` dengan
+  skrip `tool/sync_contract_fixtures.ps1`. Setiap perubahan kontrak memperbarui kedua repo bersamaan.
+- **Deep link:** paket `app_links` dan intent filter skema `dominic` untuk `dominic://bookings/{code}` (M-09).
+
+| Area | Perubahan | Inkremen |
+| --- | --- | --- |
+| `ApiClient`, `AppFailure` | Header `X-Api-Key` opsional; kode error baru (`EMAIL_NOT_VERIFIED`, `PROMO_CODE_REJECTED`, `EXTRABED_NOT_ALLOWED`); kode voucher, poin, dan `QUOTE_EXPIRED` dihapus | 0–3 |
+| `Hotel`, `HotelProfile`, `HotelContact` | `code`, gambar `{thumb, large}`, tautan media sosial, WhatsApp, `offersPickup` | 1 |
+| `HotelRoom`, `RoomAvailability`, `StayQuery` | Tanpa `category`; jenis tempat tidur; `AvailabilityStatus.tooSmall`; batas dari `GET /config` | 1 |
+| `ExtrabedOffer` | Per masa menginap: harga per malam, harga per unit, `maxQty` | 1 |
+| `Review` | Balasan hotel dan tanggalnya | 1 |
+| Layar Promo | Daftar promo hotel, menggantikan menu Voucher di Home | 1 |
+| `UserProfile`, `LoyaltyStatus` | Poin dihapus; negara, `acceptsMarketing`, `emailVerified`; kartu tamu berulang di Profile | 2 |
+| Register, OTP | Nama depan dan belakang, negara (bawaan Indonesia), persetujuan kebijakan privasi, opsi email promosi; alur OTP tetap | 2 |
+| Change Password, Edit Profile | Buat password pertama untuk akun Google; pilihan negara | 2 |
+| `OrderDraft`, `Quote`, Checkout | Isian kode promo; potongan dari server beserta alasan kode ditolak; nama tamu dan telepon (terisi dari profil); penjemputan hanya bila hotel menyediakan; extrabed per malam | 3 |
+| Payment, Order Confirmation | Tanpa daftar metode: ringkasan, hitung mundur, tombol "Bayar" membuka `payment_url`; `PaymentStatusWatcher` tetap; deep link kembali | 3 |
+| `BookingStatus`, Booking, Booking Detail | Enum baru (§4.1.6), label potongan, unduh invoice, status `cancelled` | 3 |
+| Dihapus | Voucher (model, mapper, halaman, `voucher_add`), metode bayar (model, widget, logo), poin, repository demo | 1–3 |
+| Ulasan | Formulir ulasan dari Booking Detail; ulasan sendiri dan balasan hotel | 4 |
+| Notifikasi, hapus akun | Layar Notifikasi disembunyikan (M-13); menu Hapus Akun (M-11) | 4–5 |
+
+---
+
+## 5. Tahapan pengerjaan (model inkremental)
+
+Setiap inkremen melewati analisis kebutuhan, rancangan (rincian field di `KONTRAK-API.md`), implementasi Laravel,
+implementasi Flutter, uji black-box, dan laporan inkremen seperti laporan `docs/FLUTTER_API_*.md` yang sudah ada. Satu
+PR per repo per inkremen. Gerbang: `composer check` di Laravel; `flutter analyze --no-pub --fatal-infos`,
+`dart run tool/check_domain_boundaries.dart`, dan `flutter test` di Flutter.
+
+### Inkremen 0 — Fondasi
+
+| Sisi | Pekerjaan |
+| --- | --- |
+| Laravel | Sanctum, guard `mobile`, `config/mobile.php`, `routes/mobile.php`, middleware §4.1.2, renderer galat, `GET /health`, `GET /config`, `SiteUrl`, tes kontrak; `KONTRAK-API.md` §1 (konvensi) dan §2 |
+| Flutter | Rapikan repo: `git switch main` lalu `git pull`, hapus worktree sisa, tag `api-lama-v0.4` di `402d511`. Lalu env `dart-define-from-file`, header `X-Api-Key`, kode galat baru, `AppConfig` dari `GET /config`, skrip sinkron contoh kontrak |
+| Selesai bila | Tes kontrak `health`, `config`, dan galat lulus; seluruh tes situs tetap lulus; aplikasi membaca `/health` dan `/config` dari server lokal, lalu dari staging setelah API dipasang di sana |
+
+**Status Inkremen 0 (30 November 2026).** Laravel di branch `mobile-api-foundation`, Flutter di branch
+`api-baru-fondasi-2026-11-30`:
+- **Laravel:**
+  - Sanctum 4.5 dengan guard `mobile` (provider `members`, tanpa sesi), tabel `personal_access_tokens`, dan
+    `HasApiTokens` di `Member`.
+  - `config/mobile.php` (`MOBILE_API_ENABLED`, `MOBILE_API_ACCESS_KEY`, `MOBILE_SITE_URL`) dan grup middleware `mobile`:
+    bahasa, saklar, kunci akses staging, dan batas 120/menit/IP.
+  - Renderer galat kontrak untuk semua alamat di bawah `/api/mobile`, `GET /health`, `GET /config`, `SiteUrl`, serta
+    `KONTRAK-API.md` v1.0-draf §1–§2.
+  - Tes: 30 tes baru (fondasi dan tujuh contoh kontrak). Seluruh 780 tes lulus; Pint dan Larastan bersih.
+- **Flutter:** repo dirapikan (tag `api-lama-v0.4`), berkas `env/`, `X-Api-Key`, `ACCESS_KEY_INVALID`, `AppConfig`, dan
+  `tool/sync_contract_fixtures.ps1`; 403 tes lulus. Uji asap live ke server lokal lulus. Laporan:
+  `dominic_app/docs/FLUTTER_API_FONDASI.md`.
+- **Penyesuaian dari rencana:** route fallback tidak diperlukan (renderer galat sudah menjawab 404 dan 405);
+  `AssetUrl` menjadi `SiteUrl` (`MOBILE_SITE_URL`), karena dipakai untuk gambar dan halaman situs; `default_locale` tidak
+  dikirim, karena `app()->setLocale()` ikut mengubah `app.locale`; `HotelScope` pindah ke Inkremen 1 bersama
+  endpoint yang memakainya; `SessionState` dan `FixtureHttpClient` ditunda (§4.2).
+- **Belum:** staging (API belum dipasang di sana); migrasi `personal_access_tokens` belum dijalankan di database
+  pengembangan lokal (tes memakai database tes).
+
+### Inkremen 1 — Informasi hotel, kamar, dan ketersediaan
+
+| Sisi | Pekerjaan |
+| --- | --- |
+| Laravel | 14 endpoint katalog (§4.1.5) dan `HotelScope` (M-03). Tes per endpoint: cakupan hotel, validasi, data kosong, bahasa, gambar absolut. Tes bahwa hasil `/availability` sama dengan pencarian situs untuk masa menginap yang sama |
+| Flutter | Model dan mapper §4.2; Home, Hotel Detail, Gallery, Review, Room, Searching, Result, Package, Event, Promo; hapus demo katalog |
+| Black-box | Malam 0/1/7/8, kamar 0/1/5/6, tamu melebihi kapasitas (`too_small`), check-in kemarin, hotel nonaktif, kamar tanpa tarif (`rate_not_set`), jatah habis (`sold_out`) |
+| Selesai bila | Contoh kontrak katalog lulus di kedua repo; layar katalog menampilkan data staging |
+
+### Inkremen 2 — Akun dan profil
+
+| Sisi | Pekerjaan |
+| --- | --- |
+| Laravel | Login (termasuk MD5 lama), Google, daftar dengan kode, kirim ulang, lupa dan reset password, logout, `me`, password, verifikasi email, negara, tamu berulang. Tabel `member_auth_codes`; notifikasi kode dua bahasa lewat antrean |
+| Flutter | Login, Register, OTP, Reset Password, Profile, Edit Profile, Change Password; hapus demo akun dan poin |
+| Black-box | Email tak terdaftar dan password salah dijawab sama; kode salah 5 kali; kode kedaluwarsa; kirim ulang sebelum 60 detik; telepon 10/11/19/20 digit; akun Google baru dan yang sudah tertaut |
+| Selesai bila | Akun dari aplikasi bisa masuk di situs dan sebaliknya; member impor bisa masuk dan password-nya di-hash ulang; token kedaluwarsa dan idle ditolak |
+
+### Inkremen 3 — Pemesanan dan pembayaran
+
+| Sisi | Pekerjaan |
+| --- | --- |
+| Laravel | Perubahan §4.1.3 #4–#5; quote; booking dengan idempoten; status bayar; riwayat dan detail; invoice; halaman kembali; tabel `api_idempotency_keys` |
+| Flutter | Checkout dengan kode promo, Payment, Order Confirmation, Booking, Booking Detail, deep link; hapus voucher, metode bayar, dan demo booking |
+| Black-box | Delapan alasan kode promo ditolak; kode promo vs tamu berulang (yang lebih besar dipakai); harga berubah di antara quote dan pesan; kamar terakhir dipesan orang lain; tombol pesan ditekan dua kali; email belum terverifikasi; extrabed di kamar yang tidak mengizinkan; batas bayar lewat; booking dibatalkan staf |
+| Selesai bila | Booking aplikasi tampil di panel admin dan ekspor dengan `source = mobile`; satu pembayaran Doku sandbox di staging lunas lewat notifikasi dan, saat notifikasi dimatikan, lewat polling; kirim ulang `POST /bookings` dengan kunci sama menghasilkan satu booking |
+
+### Inkremen 4 — Ulasan dan keanggotaan
+
+| Sisi | Pekerjaan |
+| --- | --- |
+| Laravel | `POST /me/bookings/{code}/review`; status ulasan di detail booking |
+| Flutter | Formulir ulasan, tampilan balasan hotel, kartu tamu berulang dirapikan, layar Notifikasi disembunyikan, terjemahan `en` dilengkapi |
+| Black-box | Rating 0/1/5/6; komentar melebihi batas; booking belum check-out; ulasan kedua untuk booking yang sama |
+| Selesai bila | Ulasan dari aplikasi masuk moderasi panel admin; setelah diterbitkan tampil di aplikasi dan situs |
+
+### Inkremen 5 — UAT dan rilis
+
+| Sisi | Pekerjaan |
+| --- | --- |
+| Laravel | `DELETE /me` (M-11); skenario API di `scripts/load-test.mjs`; aktifkan `MOBILE_API_ENABLED` di produksi setelah cutover |
+| Flutter | ID paket dan kunci rilis (M-14), client OAuth Android, kebijakan privasi, formulir Data Safety, uji di HP |
+| Pengujian | Dokumen black-box seluruh inkremen; UAT di staging (§6) |
+| Selesai bila | UAT mencapai ambang yang ditetapkan di BAB III; aplikasi dan API berjalan di produksi |
+
+**Ketergantungan:**
+- Inkremen 1 dan 2 bisa dikerjakan bersamaan setelah Inkremen 0; Inkremen 3 butuh keduanya.
+- Rilis produksi menunggu cutover sistem baru (RENCANA-REWRITE Fase 8), karena aplikasi menulis ke database baru.
+  Pengembangan dan UAT bisa berjalan lebih dulu di lokal dan staging.
+- Uji pembayaran sungguhan butuh kredensial Doku sandbox di staging. Sebelum itu dipakai pembayaran tiruan.
+
+---
+
+## 6. Pengujian
+
+| Lapisan | Isi |
+| --- | --- |
+| Laravel, per endpoint | Pest: jalur berhasil, validasi, 401 dan 404, isolasi data antar-member, cakupan hotel, bahasa |
+| Kontrak | Respons dicocokkan persis dengan `tests/Fixtures/api/mobile/v1/*.json`, sampai tipe nilai (`{}` vs `[]`, `5.0` vs `5`). `UPDATE_CONTRACT=1` membuat ulang berkas setelah perubahan yang disengaja. Flutter mendekode berkas yang sama |
+| Konsistensi (RM2) | Quote API sama dengan `Quoter` untuk kasus `GoldenPriceTest`; ketersediaan API sama dengan pencarian situs; booking aplikasi dihitung untuk tamu berulang dan kuota kode promo; booking aplikasi tampil di panel admin |
+| Konkurensi | Uji proses paralel `PlaceBooking` yang sudah ada tetap; ditambah kirim ulang `POST /bookings` dengan kunci sama |
+| Keamanan | Token member lain, token kedaluwarsa dan idle, kode salah berulang, batas permintaan, tanpa `X-Api-Key` di staging |
+| Flutter | Tes kontrak mapper, widget test dengan repository palsu, uji integrasi live ke staging, uji HP (Custom Tabs, deep link, polling) |
+| Black-box (RM3) | Kasus uji per inkremen dengan *equivalence partitioning* dan *boundary value analysis* (contoh di §5). Format: ID, skenario, masukan, hasil yang diharapkan, hasil, status |
+| UAT (RM3) | Di staging dengan Doku sandbox; responden tamu, bukan hanya staf; skenario tugas: cari kamar, pesan, bayar, lihat booking, tulis ulasan; kuesioner Likert sesuai BAB III |
+
+---
+
+## 7. Lingkungan
+
+| Lingkungan | Pengaturan |
+| --- | --- |
+| Lokal | Server di port 8010 seperti `.claude/launch.json` (`php artisan serve --port=8010`), dengan pekerja antrean berjalan; `adb reverse tcp:8010 tcp:8010`; `API_BASE_URL=http://127.0.0.1:8010/api/mobile/v1`; `PAYMENT_GATEWAY=fake` dengan halaman bayar tiruan bertanda tangan untuk booking aplikasi; `MAIL_MAILER=log` (kode verifikasi terbaca di log); `MOBILE_SITE_URL` diisi alamat yang bisa dijangkau HP |
+| Staging | `/api/mobile/v1` di host situs grup staging; `MOBILE_API_ACCESS_KEY`; Doku sandbox dengan Notification URL ke staging; pekerja antrean aktif |
+| Produksi | `https://dominicgroups.com/api/mobile/v1` setelah cutover; flag mati sampai rilis. Rollback: matikan flag; booking yang sudah dibuat tetap diproses notifikasi Doku dan jadwal biasa |
+
+---
+
+## 8. Risiko
+
+| Risiko | Mitigasi |
+| --- | --- |
+| Rumusan masalah tidak lagi sesuai sistem baru (poin dan voucher, "tanpa mengubah kode") | Putuskan M-01 dan M-02 bersama pembimbing sebelum Inkremen 1 |
+| Cutover sistem baru tertunda | API dan UAT di staging tidak bergantung pada cutover; hanya rilis yang menunggu |
+| Kredensial Doku sandbox belum ada (seperti K-04 lama) | Pembayaran tiruan untuk pengembangan; minta kredensial sandbox sejak Inkremen 0 |
+| Email kode terlambat karena antrean | Pekerja antrean dipantau; kirim ulang dengan jeda 60 detik |
+| Pendaftaran oleh bot tanpa Turnstile | Pembatas per IP dan per email; akun baru tidak bisa booking sebelum emailnya terbukti |
+| URL gambar relatif | `SiteUrl` dan `MOBILE_SITE_URL`, diperiksa tes kontrak |
+| Aturan bisnis bercabang antara situs dan aplikasi | API hanya memanggil `app/Domain`, tidak menyalin aturan; tes konsistensi §6 |
+| Login Google gagal di HP | Client OAuth Android (nama paket dan SHA-1 kunci rilis serta Play App Signing) dibuat di project hotel sejak Inkremen 2 |
+| Persyaratan Play Store | Kebijakan privasi (halaman situs sudah ada), hapus akun (M-11), Data Safety, target SDK 36 |
+
+---
+
+## 9. Langkah berikutnya
+
+1. Konfirmasi M-01 sampai M-14; M-01 dan M-02 bersama pembimbing.
+2. Rapikan repo Flutter (Inkremen 0).
+3. Mulai Inkremen 0 di branch baru project ini.
+
+---
+
+## Lampiran A — Layar Flutter dan endpoint baru
+
+| Layar | Endpoint |
+| --- | --- |
+| Splash, Welcome | `GET /health`, `GET /config` |
+| Home | `GET /hotels`, `GET /rooms` |
+| Hotel Detail, Gallery, Review | `GET /hotels/{id}`, `/gallery`, `/reviews`; `GET /packages`, `GET /promos` |
+| Searching, Result | `GET /availability` |
+| Room | `GET /rooms/{id}`, `GET /availability`, `GET /hotels/{id}/extrabed` |
+| Package, Event, Promo (dan detailnya) | `GET /packages`, `/events`, `/promos` |
+| Login | `POST /auth/login`, `POST /auth/google` |
+| Register, OTP Verification | `POST /auth/register`, `/auth/register/verify`, `/auth/register/resend`; `GET /countries` |
+| Reset Password, Cek Email, Input Reset | `POST /auth/forgot-password`, `/auth/reset-password` |
+| Profile | `GET /me`, `GET /me/loyalty`, `POST /auth/logout` |
+| Edit Profile | `PATCH /me`, `GET /countries`, `POST /me/email/verification`, `/me/email/verify` |
+| Change Password | `PUT /me/password` |
+| Checkout | `POST /bookings/quote` |
+| Payment, Order Confirmation | `POST /bookings`, `GET /me/bookings/{code}/payment-status`, deep link dari `/mobile/return/{code}` |
+| Booking, Booking Detail | `GET /me/bookings`, `/me/bookings/{code}`, `/invoice`; `POST /me/bookings/{code}/review` |

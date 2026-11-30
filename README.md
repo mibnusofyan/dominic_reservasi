@@ -72,3 +72,26 @@ node scripts/load-test.mjs browse --bases=http://127.0.0.1:8101,http://127.0.0.1
 ```
 
 Skenario `checkout` membuat booking sungguhan untuk member uji. Pilihan lengkap dan peringatannya ada di kepala berkas.
+
+## Deploy
+
+Server tidak punya Node, jadi aset tidak dibangun di sana. Aset setiap commit `main` yang lolos CI diterbitkan job
+`publish-build` ke branch `build-assets` (`scripts/publish-build.sh`), satu commit untuk setiap commit `main`. Branch itu
+hanya berisi isi `public/build` dan tidak di-merge ke mana pun.
+
+Di server, dari folder project:
+
+```bash
+PHP=/usr/local/lsws/lsphp85/bin/php bash scripts/deploy.sh
+```
+
+Skrip itu mengambil `main` dan aset yang dibangun dari commit yang sama. Lalu skrip memasang kode, aset, dan dependensi
+PHP, menjalankan migrasi, menyimpan cache, dan memulai ulang antrean. Sebelum mengubah apa pun, skrip berhenti bila:
+
+- project tidak berada di branch `main`;
+- ada perubahan pada berkas yang dilacak git;
+- commit di server tidak ada di riwayat `main`;
+- aset untuk commit `main` terbaru belum diterbitkan.
+
+Keluaran setiap langkah dicatat di `storage/logs/deploy.log`. Migrasi berjalan tanpa mode pemeliharaan. Langkah server
+staging ada di `docs/rewrite/RUNBOOK-STAGING.md` repositori lama, dan cutover produksi mengikuti `RUNBOOK-CUTOVER.md`.

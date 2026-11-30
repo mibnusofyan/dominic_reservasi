@@ -36,8 +36,8 @@
   4. Checkout butuh email terverifikasi, nama tamu, dan telepon minimal 11 digit. `quote_id` diganti
      `expected_amount`, seperti checkout situs.
   5. Metode bayar dipilih di halaman Doku (rekomendasi M-04), jadi daftar metode di aplikasi dihapus.
-- **Keputusan yang perlu dikonfirmasi:** 14 butir di §3. M-01 dan M-02 mengubah rumusan masalah proposal, jadi
-  sebaiknya dibicarakan dengan pembimbing sebelum Inkremen 1, yang sudah mengganti menu Voucher dengan Promo.
+- **Keputusan:** 14 butir di §3, semuanya disetujui dosen pembimbing sesuai rekomendasi. M-01 dan M-02 mengubah
+  rumusan masalah proposal (RM1 dan RM2, §1.3).
 - **Tahapan:** enam inkremen (§5), sesuai model inkremental proposal: 0 fondasi, 1 katalog, 2 akun, 3 booking dan
   pembayaran, 4 ulasan dan keanggotaan, 5 UAT dan rilis. Setiap inkremen ditutup dengan uji black-box dan menghasilkan
   aplikasi yang bisa dipakai.
@@ -120,12 +120,14 @@ Bila BAB III sudah menetapkan pembagian inkremen, penomoran §5 disesuaikan deng
 
 ---
 
-## 3. Keputusan yang perlu dikonfirmasi
+## 3. Keputusan
+
+Seluruh rekomendasi di bawah disetujui dosen pembimbing (dicatat 30 November 2026) dan menjadi keputusan yang berlaku.
 
 | ID | Keputusan | Rekomendasi | Alasan dan dampak |
 | --- | --- | --- | --- |
-| **M-01** | Poin dan voucher di aplikasi | Ikuti sistem baru: kode promo saat checkout dan diskon tamu berulang otomatis. RM1 menjadi "... pengelolaan akun, kode promo, dan diskon tamu berulang anggota" | Poin dan voucher sudah dihapus hotel (K-05 rewrite). Menghidupkannya hanya untuk aplikasi membuat dua sistem loyalitas yang tidak konsisten (RM2). Perlu persetujuan pembimbing |
-| **M-02** | Prinsip integrasi (RM2) | "API di atas inti domain yang sama, tanpa menduplikasi aturan bisnis dan tanpa mengubah tabel inti; hanya menambah tabel milik API dan perubahan kecil yang bawaannya tidak mengubah perilaku situs" | Rumusan lama ditulis untuk sistem lama. Daftar perubahannya tertutup (§4.1.3) dan dibuktikan dengan seluruh tes situs tetap lulus. Perlu persetujuan pembimbing |
+| **M-01** | Poin dan voucher di aplikasi | Ikuti sistem baru: kode promo saat checkout dan diskon tamu berulang otomatis. RM1 menjadi "... pengelolaan akun, kode promo, dan diskon tamu berulang anggota" | Poin dan voucher sudah dihapus hotel (K-05 rewrite). Menghidupkannya hanya untuk aplikasi membuat dua sistem loyalitas yang tidak konsisten (RM2). Disetujui pembimbing |
+| **M-02** | Prinsip integrasi (RM2) | "API di atas inti domain yang sama, tanpa menduplikasi aturan bisnis dan tanpa mengubah tabel inti; hanya menambah tabel milik API dan perubahan kecil yang bawaannya tidak mengubah perilaku situs" | Rumusan lama ditulis untuk sistem lama. Daftar perubahannya tertutup (§4.1.3) dan dibuktikan dengan seluruh tes situs tetap lulus. Disetujui pembimbing |
 | M-03 | Hotel yang tampil di aplikasi | Semua hotel aktif, sama dengan pencarian situs; bisa dibatasi lewat `MOBILE_HOTELS` (kode hotel) | Studi kasus tetap Hotel Dominic Purwokerto; UAT bisa dibatasi ke DM bila pembimbing menghendaki |
 | M-04 | Metode bayar | Dipilih di halaman Doku Checkout; aplikasi hanya membuka halaman bayar | Sama dengan situs, tanpa risiko memilih metode yang tidak aktif di akun merchant. Pilihan metode di aplikasi (`payment_method_types`) bisa ditambah kelak |
 | M-05 | Verifikasi email saat daftar | Kode 6 digit lewat email, memakai layar OTP yang ada. Semantik mengikuti situs: email baru → akun dibuat dan kode dikirim; email terdaftar dan terverifikasi → email "sudah terdaftar"; belum terverifikasi → kode dikirim ulang. Jawaban selalu 202. Password dari pendaftaran yang kodenya dibuktikan yang berlaku | Prinsipnya sama dengan `GoogleSignIn`: password yang belum terbukti milik pemilik email tidak dipertahankan |
@@ -326,8 +328,10 @@ PR per repo per inkremen. Gerbang: `composer check` di Laravel; `flutter analyze
 | Flutter | Rapikan repo: `git switch main` lalu `git pull`, hapus worktree sisa, tag `api-lama-v0.4` di `402d511`. Lalu env `dart-define-from-file`, header `X-Api-Key`, kode galat baru, `AppConfig` dari `GET /config`, skrip sinkron contoh kontrak |
 | Selesai bila | Tes kontrak `health`, `config`, dan galat lulus; seluruh tes situs tetap lulus; aplikasi membaca `/health` dan `/config` dari server lokal, lalu dari staging setelah API dipasang di sana |
 
-**Status Inkremen 0 (30 November 2026).** Laravel di branch `mobile-api-foundation`, Flutter di branch
-`api-baru-fondasi-2026-11-30`:
+**Status Inkremen 0 (30 November 2026).** Di-merge lewat
+[mibnusofyan/dominic_reservasi#52](https://github.com/mibnusofyan/dominic_reservasi/pull/52) (Laravel, branch
+`mobile-api-foundation`) dan [mibnusofyan/dominic_mobile#6](https://github.com/mibnusofyan/dominic_mobile/pull/6)
+(Flutter, branch `api-baru-fondasi-2026-11-30`):
 - **Laravel:**
   - Sanctum 4.5 dengan guard `mobile` (provider `members`, tanpa sesi), tabel `personal_access_tokens`, dan
     `HasApiTokens` di `Member`.
@@ -428,7 +432,7 @@ PR per repo per inkremen. Gerbang: `composer check` di Laravel; `flutter analyze
 
 | Risiko | Mitigasi |
 | --- | --- |
-| Rumusan masalah tidak lagi sesuai sistem baru (poin dan voucher, "tanpa mengubah kode") | Putuskan M-01 dan M-02 bersama pembimbing sebelum Inkremen 1 |
+| Rumusan masalah tidak lagi sesuai sistem baru (poin dan voucher, "tanpa mengubah kode") | M-01 dan M-02 disetujui pembimbing; rumusan RM1 dan RM2 di proposal disesuaikan dengan keduanya |
 | Cutover sistem baru tertunda | API dan UAT di staging tidak bergantung pada cutover; hanya rilis yang menunggu |
 | Kredensial Doku sandbox belum ada (seperti K-04 lama) | Pembayaran tiruan untuk pengembangan; minta kredensial sandbox sejak Inkremen 0 |
 | Email kode terlambat karena antrean | Pekerja antrean dipantau; kirim ulang dengan jeda 60 detik |
@@ -442,9 +446,13 @@ PR per repo per inkremen. Gerbang: `composer check` di Laravel; `flutter analyze
 
 ## 9. Langkah berikutnya
 
-1. Konfirmasi M-01 sampai M-14; M-01 dan M-02 bersama pembimbing.
-2. Rapikan repo Flutter (Inkremen 0).
-3. Mulai Inkremen 0 di branch baru project ini.
+Sudah selesai per 30 November 2026: M-01 sampai M-14 disetujui pembimbing, repo Flutter dirapikan, dan Inkremen 0
+di-merge.
+
+1. Sesuaikan rumusan RM1 dan RM2 di proposal dengan M-01 dan M-02.
+2. Pasang API di staging, lalu baca `/health` dan `/config` dari sana. Ini syarat selesai Inkremen 0 yang tersisa.
+3. Minta kredensial Doku sandbox (§8), yang dibutuhkan Inkremen 3.
+4. Mulai Inkremen 1 (§5) di branch baru.
 
 ---
 

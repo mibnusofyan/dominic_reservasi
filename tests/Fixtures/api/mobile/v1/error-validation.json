@@ -1,0 +1,11 @@
+{
+    "error": {
+        "code": "VALIDATION_FAILED",
+        "message": "Data belum lengkap atau tidak valid.",
+        "fields": {
+            "check_out": [
+                "Check-out harus setelah check-in."
+            ]
+        }
+    }
+}

@@ -1,0 +1,6 @@
+{
+    "error": {
+        "code": "ACCESS_KEY_INVALID",
+        "message": "Aplikasi ini tidak diizinkan memakai layanan ini."
+    }
+}

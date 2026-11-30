@@ -20,6 +20,8 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\URL;
+use Laravel\Sanctum\HasApiTokens;
+use Laravel\Sanctum\PersonalAccessToken;
 
 /**
  * @property int $id
@@ -37,6 +39,13 @@ use Illuminate\Support\Facades\URL;
  */
 class Member extends Authenticatable implements MustVerifyEmail
 {
+    /**
+     * Token Bearer aplikasi mobile (guard "mobile").
+     *
+     * @use HasApiTokens<PersonalAccessToken>
+     */
+    use HasApiTokens;
+
     /** @use HasFactory<MemberFactory> */
     use HasFactory;
 

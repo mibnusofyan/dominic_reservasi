@@ -26,6 +26,12 @@ return [
             'driver' => 'session',
             'provider' => 'staff',
         ],
+        // Member di API aplikasi mobile, lewat token Bearer Sanctum (config/sanctum.php). Hanya token milik member yang
+        // diterima; sesi situs tidak pernah dipakai.
+        'mobile' => [
+            'driver' => 'sanctum',
+            'provider' => 'members',
+        ],
     ],
 
     'providers' => [

@@ -39,6 +39,9 @@
         <env name="DOKU_CLIENT_ID" value=""/>
         <env name="DOKU_SECRET_KEY" value=""/>
         <env name="QUEUE_CONNECTION" value="sync"/>
+        <env name="MOBILE_API_ENABLED" value="true"/>
+        <env name="MOBILE_API_ACCESS_KEY" value=""/>
+        <env name="MOBILE_SITE_URL" value="https://example.test"/>
         <env name="SESSION_DRIVER" value="array"/>
         <env name="SESSION_SECURE_COOKIE" value="null"/>
         <env name="PULSE_ENABLED" value="false"/>

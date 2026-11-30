@@ -1,0 +1,6 @@
+{
+    "error": {
+        "code": "MOBILE_API_DISABLED",
+        "message": "Layanan aplikasi belum tersedia."
+    }
+}

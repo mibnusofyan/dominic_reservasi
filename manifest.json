@@ -1,0 +1,61 @@
+{
+  "_fonts-jXSnEjFF.css": {
+    "file": "assets/fonts-jXSnEjFF.css",
+    "src": "_fonts-jXSnEjFF.css"
+  },
+  "_lato-400-normal-B11PyLys.woff": {
+    "file": "assets/lato-400-normal-B11PyLys.woff",
+    "src": "_lato-400-normal-B11PyLys.woff"
+  },
+  "_lato-400-normal-BEhtfm5r.woff2": {
+    "file": "assets/lato-400-normal-BEhtfm5r.woff2",
+    "src": "_lato-400-normal-BEhtfm5r.woff2"
+  },
+  "_lato-700-normal-BUGMgin4.woff2": {
+    "file": "assets/lato-700-normal-BUGMgin4.woff2",
+    "src": "_lato-700-normal-BUGMgin4.woff2"
+  },
+  "_lato-700-normal-DAdL7O4w.woff": {
+    "file": "assets/lato-700-normal-DAdL7O4w.woff",
+    "src": "_lato-700-normal-DAdL7O4w.woff"
+  },
+  "_lato-900-normal-C3uaq3BA.woff2": {
+    "file": "assets/lato-900-normal-C3uaq3BA.woff2",
+    "src": "_lato-900-normal-C3uaq3BA.woff2"
+  },
+  "_lato-900-normal-CZBfLiEO.woff": {
+    "file": "assets/lato-900-normal-CZBfLiEO.woff",
+    "src": "_lato-900-normal-CZBfLiEO.woff"
+  },
+  "_raleway-500-normal-D-8sZNrj.woff2": {
+    "file": "assets/raleway-500-normal-D-8sZNrj.woff2",
+    "src": "_raleway-500-normal-D-8sZNrj.woff2"
+  },
+  "_raleway-500-normal-tXW-zgej.woff": {
+    "file": "assets/raleway-500-normal-tXW-zgej.woff",
+    "src": "_raleway-500-normal-tXW-zgej.woff"
+  },
+  "_raleway-700-normal-BVpQLp0x.woff2": {
+    "file": "assets/raleway-700-normal-BVpQLp0x.woff2",
+    "src": "_raleway-700-normal-BVpQLp0x.woff2"
+  },
+  "_raleway-700-normal-JVwBSLev.woff": {
+    "file": "assets/raleway-700-normal-JVwBSLev.woff",
+    "src": "_raleway-700-normal-JVwBSLev.woff"
+  },
+  "resources/css/app.css": {
+    "file": "assets/app-CAncVXXD.css",
+    "name": "app",
+    "names": [
+      "app.css"
+    ],
+    "src": "resources/css/app.css",
+    "isEntry": true
+  },
+  "resources/js/app.js": {
+    "file": "assets/app-D-R0cthf.js",
+    "name": "app",
+    "src": "resources/js/app.js",
+    "isEntry": true
+  }
+}

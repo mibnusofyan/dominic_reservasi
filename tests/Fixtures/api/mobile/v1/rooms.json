@@ -1,0 +1,44 @@
+{
+    "data": [
+        {
+            "id": 11,
+            "hotel": {
+                "id": 1,
+                "name": "Dominic Hotel Purwokerto"
+            },
+            "name": "Deluxe Double",
+            "type": "Deluxe",
+            "capacity": 2,
+            "bed_type": "double",
+            "includes_breakfast": true,
+            "has_wifi": true,
+            "is_smoking": false,
+            "allows_extrabed": true,
+            "base_price": 500000,
+            "image": {
+                "thumb": "https://example.test/storage/9005/conversions/deluxe-1-thumb.webp",
+                "large": "https://example.test/storage/9005/conversions/deluxe-1-large.webp"
+            },
+            "nightly_price": 450000
+        },
+        {
+            "id": 12,
+            "hotel": {
+                "id": 1,
+                "name": "Dominic Hotel Purwokerto"
+            },
+            "name": "Deluxe Twin",
+            "type": "Deluxe",
+            "capacity": 2,
+            "bed_type": "twin",
+            "includes_breakfast": false,
+            "has_wifi": true,
+            "is_smoking": false,
+            "allows_extrabed": false,
+            "base_price": 480000,
+            "image": null,
+            "nightly_price": 480000
+        }
+    ],
+    "meta": {}
+}

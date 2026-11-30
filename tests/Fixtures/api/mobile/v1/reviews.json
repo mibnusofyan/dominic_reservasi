@@ -1,0 +1,23 @@
+{
+    "data": [
+        {
+            "id": 1001,
+            "reviewer_name": "Rina W.",
+            "rating": 5,
+            "comment": "Kamarnya bersih dan sarapannya enak.",
+            "stay_month": "2026-10",
+            "reply": "Terima kasih, Kak Rina. Sampai jumpa lagi!",
+            "replied_at": "2026-10-15T10:00:00+07:00"
+        }
+    ],
+    "meta": {
+        "page": 1,
+        "per_page": 20,
+        "total": 1,
+        "last_page": 1,
+        "rating": {
+            "average": 5.0,
+            "count": 1
+        }
+    }
+}

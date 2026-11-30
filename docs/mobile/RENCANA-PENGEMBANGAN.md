@@ -283,10 +283,11 @@ ditandai di detail booking agar aplikasi meminta tamu menghubungi hotel.
 
 - **Arsitektur dipertahankan:** lapisan domain/data/presentation, antarmuka repository, scope `InheritedWidget`,
   Navigator bernama. Tidak ada pustaka state management baru; yang berubah isi model, mapper, repository, dan layar.
-- **Sesi:** repository demo dan `data/dummy` dihapus per inkremen (M-07). `DemoAppState` diganti nama menjadi
-  `SessionState` (token, profil, bahasa) setelah demo terakhir dihapus di Inkremen 3, supaya berkas yang sama tidak diubah
-  dua kali. `FixtureHttpClient` (`--dart-define=API_FIXTURES=true`), yang menjawab dari contoh kontrak untuk
-  pengembangan tampilan tanpa server, dibuat di Inkremen 1 bila masih dibutuhkan setelah demo katalog dihapus.
+- **Sesi:** repository demo dan `data/dummy` dihapus per inkremen (M-07). Demo katalog baru dihapus di Inkremen 3 bersama
+  demo booking, karena demo booking memesan kamar demo itu; sampai saat itu demo katalog menjawab dengan aturan kontrak.
+  `DemoAppState` diganti nama menjadi `SessionState` (token, profil, bahasa) setelah demo terakhir dihapus di Inkremen 3,
+  supaya berkas yang sama tidak diubah dua kali. `FixtureHttpClient` tidak dibuat: tes widget memakai repository palsu
+  dan contoh kontrak, dan pengembangan tampilan memakai server lokal (`env/dev.json`).
 - **Lingkungan:** `--dart-define-from-file=env/<dev|staging|prod>.json` berisi `API_BASE_URL`, `API_ACCESS_KEY`
   (staging), dan `GOOGLE_SERVER_CLIENT_ID`.
 - **Kontrak:** contoh JSON disalin dari `dominic-reservasi/tests/Fixtures/api/mobile/v1/` ke `test/fixtures/api/` dengan
@@ -358,6 +359,28 @@ PR per repo per inkremen. Gerbang: `composer check` di Laravel; `flutter analyze
 | Flutter | Model dan mapper §4.2; Home, Hotel Detail, Gallery, Review, Room, Searching, Result, Package, Event, Promo; hapus demo katalog |
 | Black-box | Malam 0/1/7/8, kamar 0/1/5/6, tamu melebihi kapasitas (`too_small`), check-in kemarin, hotel nonaktif, kamar tanpa tarif (`rate_not_set`), jatah habis (`sold_out`) |
 | Selesai bila | Contoh kontrak katalog lulus di kedua repo; layar katalog menampilkan data staging |
+
+**Status Inkremen 1 (30 November 2026).** Laravel di branch `mobile-api-catalog`, Flutter di branch
+`api-baru-katalog-2026-11-30`:
+- **Laravel:**
+  - 14 endpoint §4.1.5 di `HotelController`, `RoomController`, `AvailabilityController`, dan `CatalogController`;
+    bentuk JSON di `Resources/`, validasi di `Requests/`. Semuanya memanggil kelas domain dan urutan halaman situs.
+  - `HotelScope` (M-03, `MOBILE_HOTELS` berisi kode hotel); teks dari `PlainText` situs; gambar `{thumb, large}` absolut.
+  - Tes: 53 baru, yaitu 15 contoh kontrak (data tetap dari `tests/Support/MobileCatalog.php`), 11 tes katalog, dan 27 tes
+    ketersediaan dan extrabed. Kasus black-box di atas ada di `AvailabilityTest`, termasuk perbandingan dengan halaman
+    pencarian situs untuk tiga urutan (RM2). Seluruh 833 tes lulus; Pint dan Larastan bersih.
+  - `KONTRAK-API.md` v1.1-draf §3. Tidak ada perubahan pada kode situs; daftar §4.1.3 tetap.
+- **Flutter:** model dan mapper §4.2, layar katalog, layar Promo pengganti menu Voucher, kontak hotel, urutan hasil, dan
+  batas dari `GET /config` (`ConfigScope`). 414 tes lulus (11 baru). Uji asap live ke server lokal (5 hotel, 76 kamar)
+  dan uji integrasi layar katalog di Windows desktop lulus. Laporan: `dominic_app/docs/FLUTTER_API_INKREMEN_1_KATALOG.md`.
+- **Penyesuaian dari rencana:**
+  - Demo katalog dihapus di Inkremen 3, bersama demo booking yang memesan kamarnya (§4.2).
+  - `FixtureHttpClient` tidak dibuat.
+  - Pencarian tanpa hotel di aplikasi ikut menampilkan hotel tanpa domain; situs grup menyembunyikannya hanya karena
+    kamarnya tidak bisa ditautkan.
+  - Acara dikirim seperti halaman acara situs (semua, terbaru lebih dulu); filter tanggal aplikasi berjalan di perangkat.
+  - Subkategori galeri dikirim, tetapi belum ditampilkan aplikasi.
+- **Belum:** staging, jadi syarat "layar katalog menampilkan data staging" menunggu API dipasang di sana.
 
 ### Inkremen 2 — Akun dan profil
 
@@ -452,7 +475,7 @@ di-merge.
 1. Sesuaikan rumusan RM1 dan RM2 di proposal dengan M-01 dan M-02.
 2. Pasang API di staging, lalu baca `/health` dan `/config` dari sana. Ini syarat selesai Inkremen 0 yang tersisa.
 3. Minta kredensial Doku sandbox (§8), yang dibutuhkan Inkremen 3.
-4. Mulai Inkremen 1 (§5) di branch baru.
+4. Tinjau dan merge Inkremen 1, lalu mulai Inkremen 2 (§5) di branch baru.
 
 ---
 

@@ -18,4 +18,22 @@ return [
         'MOBILE_API_DISABLED' => 'Layanan aplikasi belum tersedia.',
         'SERVICE_UNAVAILABLE' => 'Layanan sedang tidak tersedia. Coba lagi nanti.',
     ],
+
+    // Nama isian di pesan validasi (MobileRequest).
+    'attributes' => [
+        'hotel_id' => 'hotel',
+        'check_in' => 'tanggal check-in',
+        'check_out' => 'tanggal check-out',
+        'rooms' => 'jumlah kamar',
+        'guests' => 'jumlah tamu',
+        'sort' => 'urutan',
+        'page' => 'halaman',
+        'per_page' => 'jumlah per halaman',
+    ],
+
+    'validation' => [
+        'check_in_past' => 'Tanggal check-in sudah lewat.',
+        'check_out_order' => 'Tanggal check-out harus setelah tanggal check-in.',
+        'max_nights' => 'Lama menginap paling lama :max malam.',
+    ],
 ];

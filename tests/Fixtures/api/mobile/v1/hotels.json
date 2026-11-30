@@ -1,0 +1,24 @@
+{
+    "data": [
+        {
+            "id": 1,
+            "code": "DM",
+            "name": "Dominic Hotel Purwokerto",
+            "address": "Jl. Kom. Bambang Suprapto No. 39-41, Purwokerto",
+            "logo": {
+                "thumb": "https://example.test/storage/9001/conversions/logo-dm-thumb.webp",
+                "large": "https://example.test/storage/9001/conversions/logo-dm-large.webp"
+            },
+            "cover_image": {
+                "thumb": "https://example.test/storage/9002/conversions/lobby-thumb.webp",
+                "large": "https://example.test/storage/9002/conversions/lobby-large.webp"
+            },
+            "rating": {
+                "average": 5.0,
+                "count": 1
+            },
+            "price_from": 450000
+        }
+    ],
+    "meta": {}
+}

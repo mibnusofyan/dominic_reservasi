@@ -188,15 +188,19 @@ Validasi mengikuti form situs: pola telepon `Member::PHONE_PATTERN`, minimal 11 
 
 | # | Berkas | Perubahan | Pengaman |
 | --- | --- | --- | --- |
-| 1 | `bootstrap/app.php` | Daftarkan `routes/mobile.php` di grup `api` (di luar grup `web`), halaman `/mobile/return/{code}`, dan renderer error untuk `api/mobile/*` | Seluruh tes situs dan panel admin tetap lulus; tes bahwa error di luar `api/mobile` tidak berubah |
+| 1 | `bootstrap/app.php` | Daftarkan `routes/mobile.php` dengan grup middleware `mobile` (di luar grup `web`), halaman `/mobile/return/{code}`, dan renderer error untuk `api/mobile/*` | Seluruh tes situs dan panel admin tetap lulus; tes bahwa error di luar `api/mobile` tidak berubah |
 | 2 | `config/auth.php`, `config/sanctum.php` | Guard `mobile` (driver `sanctum`, provider `members`); `sanctum.guard` kosong (tanpa sesi); masa berlaku 30 hari diatur per token (`expires_at`) saat token dibuat | Guard `member` dan `staff` tidak berubah |
 | 3 | `App\Domain\Member\Member` | `use HasApiTokens` | — |
 | 4 | `BookingRequest`, `PlaceBooking` | Properti `source` dengan bawaan `BookingSource::Web`, dipakai saat menulis booking | Booking situs tetap `web`; tes yang ada tetap lulus |
 | 5 | `DokuGateway`, `FakePaymentGateway` | `callback_url` booking `mobile` menuju `/mobile/return/{code}`. Pembayaran tiruan booking `mobile` lewat alamat bertanda tangan tanpa sesi (hanya lokal dan tes) | Tes Doku yang ada tetap lulus |
 | 6 | `routes/console.php` | Jadwal `sanctum:prune-expired` dan pembersihan kode kedaluwarsa serta kunci idempoten | — |
+| 7 | `App\Providers\AppServiceProvider` | Pembatas permintaan `mobile-*` (`RateLimiter::for`, §4.1.2) | Pembatas situs tidak berubah |
 
 Tabel baru: `personal_access_tokens` (Sanctum), `member_auth_codes`, `api_idempotency_keys`. Tabel inti (`members`,
 `bookings`, `payments`, `rooms`, dan lainnya) tidak diubah.
+
+Di luar kode aplikasi, berkas pendukung yang ikut berubah: `composer.json` dan `composer.lock` (Sanctum), `.env.example`
+dan `phpunit.xml` (pengaturan `MOBILE_*`), `tests/Pest.php` (bantuan tes API), dan `README.md`.
 
 #### 4.1.4 Alur yang dipakai ulang
 

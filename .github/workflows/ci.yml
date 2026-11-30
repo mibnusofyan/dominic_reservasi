@@ -88,3 +88,42 @@ jobs:
 
       - name: Tes (Pest)
         run: composer test
+
+      # Hanya untuk main yang lolos semua pemeriksaan di atas: aset ini diterbitkan job publish-build.
+      - name: Simpan aset untuk diterbitkan
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: build
+          path: public/build
+          if-no-files-found: error
+          retention-days: 1
+
+  # Aset dari setiap commit main yang lolos CI masuk ke branch build-assets (scripts/publish-build.sh). Server
+  # mengambilnya dengan deploy key yang hanya bisa membaca (scripts/deploy.sh), jadi server tidak perlu Node dan tidak ada
+  # kunci server yang disimpan di GitHub.
+  publish-build:
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    permissions:
+      contents: write
+
+    # Satu penerbitan pada satu waktu, supaya commit di build-assets selalu menyambung commit sebelumnya.
+    concurrency:
+      group: publish-build
+      cancel-in-progress: false
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Ambil aset
+        uses: actions/download-artifact@v4
+        with:
+          name: build
+          path: ${{ runner.temp }}/build
+
+      - name: Terbitkan aset ke branch build-assets
+        run: bash scripts/publish-build.sh "$RUNNER_TEMP/build" "$GITHUB_SHA"

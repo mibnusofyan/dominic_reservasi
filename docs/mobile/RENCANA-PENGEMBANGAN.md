@@ -348,8 +348,10 @@ PR per repo per inkremen. Gerbang: `composer check` di Laravel; `flutter analyze
   `AssetUrl` menjadi `SiteUrl` (`MOBILE_SITE_URL`), karena dipakai untuk gambar dan halaman situs; `default_locale` tidak
   dikirim, karena `app()->setLocale()` ikut mengubah `app.locale`; `HotelScope` pindah ke Inkremen 1 bersama
   endpoint yang memakainya; `SessionState` dan `FixtureHttpClient` ditunda (§4.2).
-- **Belum:** staging (API belum dipasang di sana); migrasi `personal_access_tokens` belum dijalankan di database
-  pengembangan lokal (tes memakai database tes).
+- **Staging:** API Inkremen 0 terpasang di `dominicgroups.satriatech.com` sejak deploy 30 November 2026
+  (`docs/rewrite/RUNBOOK-STAGING.md` §6.3 dan §10 di repo lama). Pada 1 Desember 2026 aplikasi membaca `/health` dan
+  `/config` dari sana dengan kunci akses staging, jadi syarat selesai Inkremen 0 terpenuhi.
+- **Belum:** migrasi `personal_access_tokens` di database pengembangan lokal (tes memakai database tes).
 
 ### Inkremen 1 — Informasi hotel, kamar, dan ketersediaan
 
@@ -380,7 +382,11 @@ PR per repo per inkremen. Gerbang: `composer check` di Laravel; `flutter analyze
     kamarnya tidak bisa ditautkan.
   - Acara dikirim seperti halaman acara situs (semua, terbaru lebih dulu); filter tanggal aplikasi berjalan di perangkat.
   - Subkategori galeri dikirim, tetapi belum ditampilkan aplikasi.
-- **Belum:** staging, jadi syarat "layar katalog menampilkan data staging" menunggu API dipasang di sana.
+- **Staging (1 Desember 2026):** setelah deploy commit `f142129`, uji asap `live_api_smoke_test.dart` dan uji layar
+  `live_catalog_test.dart` di Windows terhadap staging lulus. Terbaca 5 hotel, 76 kamar, dan 228 foto galeri. Untuk dua
+  malam mulai tujuh hari lagi, 25 kamar bisa dipesan dan 1 kamar terlalu kecil. Syarat selesai Inkremen 1 terpenuhi.
+  Data staging belum punya ulasan yang tampil, acara, promo, atau tarif extrabed untuk tanggal itu, jadi bagian itu
+  masih diuji lewat contoh kontrak.
 
 ### Inkremen 2 — Akun dan profil
 
@@ -457,7 +463,7 @@ PR per repo per inkremen. Gerbang: `composer check` di Laravel; `flutter analyze
 | --- | --- |
 | Rumusan masalah tidak lagi sesuai sistem baru (poin dan voucher, "tanpa mengubah kode") | M-01 dan M-02 disetujui pembimbing; rumusan RM1 dan RM2 di proposal disesuaikan dengan keduanya |
 | Cutover sistem baru tertunda | API dan UAT di staging tidak bergantung pada cutover; hanya rilis yang menunggu |
-| Kredensial Doku sandbox belum ada (seperti K-04 lama) | Pembayaran tiruan untuk pengembangan; minta kredensial sandbox sejak Inkremen 0 |
+| Kredensial Doku sandbox belum ada (seperti K-04 lama) | Sudah terpasang di staging bersama Notification URL-nya (30 November 2026, `RUNBOOK-STAGING.md` §6.4); pengembangan lokal tetap memakai pembayaran tiruan |
 | Email kode terlambat karena antrean | Pekerja antrean dipantau; kirim ulang dengan jeda 60 detik |
 | Pendaftaran oleh bot tanpa Turnstile | Pembatas per IP dan per email; akun baru tidak bisa booking sebelum emailnya terbukti |
 | URL gambar relatif | `SiteUrl` dan `MOBILE_SITE_URL`, diperiksa tes kontrak |
@@ -469,13 +475,12 @@ PR per repo per inkremen. Gerbang: `composer check` di Laravel; `flutter analyze
 
 ## 9. Langkah berikutnya
 
-Sudah selesai per 30 November 2026: M-01 sampai M-14 disetujui pembimbing, repo Flutter dirapikan, dan Inkremen 0
-di-merge.
+Sudah selesai per 1 Desember 2026: M-01 sampai M-14 disetujui pembimbing, repo Flutter dirapikan, Inkremen 0 dan 1
+di-merge dan diuji di staging, dan kredensial Doku sandbox terpasang di staging.
 
 1. Sesuaikan rumusan RM1 dan RM2 di proposal dengan M-01 dan M-02.
-2. Pasang API di staging, lalu baca `/health` dan `/config` dari sana. Ini syarat selesai Inkremen 0 yang tersisa.
-3. Minta kredensial Doku sandbox (§8), yang dibutuhkan Inkremen 3.
-4. Tinjau dan merge Inkremen 1, lalu mulai Inkremen 2 (§5) di branch baru.
+2. Mulai Inkremen 2 (§5) di branch baru.
+3. Buat host hotel staging (`RUNBOOK-STAGING.md` §7), supaya tautan situs hotel di aplikasi bisa dibuka.
 
 ---
 

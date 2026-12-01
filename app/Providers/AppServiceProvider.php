@@ -12,6 +12,7 @@ use App\Domain\Payment\FakePaymentGateway;
 use App\Domain\Payment\PaymentGateway;
 use App\Domain\Payment\UnconfiguredGateway;
 use App\Domain\Staff\Staff;
+use App\Http\Api\Mobile\Support\DeviceTokens;
 use App\View\Composers\SiteLayoutComposer;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Foundation\Application;
@@ -22,6 +23,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
+use Laravel\Sanctum\Sanctum;
 use LogicException;
 
 class AppServiceProvider extends ServiceProvider
@@ -82,5 +84,33 @@ class AppServiceProvider extends ServiceProvider
         // Batas permintaan semua endpoint API mobile, per IP. Cukup longgar untuk banyak ponsel di belakang satu IP
         // operator seluler (CGNAT); endpoint akun dan booking mendapat batas sendiri yang lebih ketat.
         RateLimiter::for('mobile-read', static fn (Request $request): Limit => Limit::perMinute(120)->by((string) $request->ip()));
+
+        // Endpoint akun API mobile yang memeriksa password atau kode (KONTRAK-API.md §4.5): per endpoint, untuk satu email
+        // atau member dari satu IP, dan dari satu IP.
+        RateLimiter::for('mobile-auth', static fn (Request $request): array => [
+            Limit::perMinute(5)->by(self::mobileAccountKey($request).'|'.$request->ip()),
+            Limit::perHour(20)->by($request->method().' '.$request->path().'|'.$request->ip()),
+        ]);
+
+        // Endpoint akun API mobile yang mengirim kode ke email: per endpoint untuk satu email atau member, dan dari satu IP.
+        // Jeda 60 detik antar kode diperiksa MemberAuthCodes.
+        RateLimiter::for('mobile-code', static fn (Request $request): array => [
+            Limit::perHour(5)->by(self::mobileAccountKey($request)),
+            Limit::perHour(20)->by($request->method().' '.$request->path().'|'.$request->ip()),
+        ]);
+
+        // Token aplikasi mobile yang 14 hari tidak dipakai ditolak (keputusan M-08); masa berlaku 30 hari diperiksa Sanctum.
+        Sanctum::authenticateAccessTokensUsing(DeviceTokens::isUsable(...));
+    }
+
+    /**
+     * Endpoint dan pemilik permintaan akun API mobile: member yang masuk, atau email yang dikirim dalam huruf kecil.
+     */
+    private static function mobileAccountKey(Request $request): string
+    {
+        $email = $request->input('email');
+        $subject = $request->user('mobile')?->getAuthIdentifier() ?? (is_string($email) ? strtolower(trim($email)) : '');
+
+        return $request->method().' '.$request->path().'|'.$subject;
     }
 }

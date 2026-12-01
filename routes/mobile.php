@@ -2,12 +2,19 @@
 
 declare(strict_types=1);
 
+use App\Http\Api\Mobile\Controllers\AuthController;
 use App\Http\Api\Mobile\Controllers\AvailabilityController;
 use App\Http\Api\Mobile\Controllers\CatalogController;
 use App\Http\Api\Mobile\Controllers\ConfigController;
+use App\Http\Api\Mobile\Controllers\CountryController;
+use App\Http\Api\Mobile\Controllers\EmailVerificationController;
 use App\Http\Api\Mobile\Controllers\HealthController;
 use App\Http\Api\Mobile\Controllers\HotelController;
+use App\Http\Api\Mobile\Controllers\PasswordController;
+use App\Http\Api\Mobile\Controllers\ProfileController;
+use App\Http\Api\Mobile\Controllers\RegisterController;
 use App\Http\Api\Mobile\Controllers\RoomController;
+use App\Http\Api\Mobile\Middleware\PreventCaching;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -37,3 +44,32 @@ Route::get('promos', [CatalogController::class, 'promos'])->name('promos.index')
 Route::get('promos/{promo}', [CatalogController::class, 'promo'])->where('promo', $id)->name('promos.show');
 Route::get('events', [CatalogController::class, 'events'])->name('events.index');
 Route::get('events/{event}', [CatalogController::class, 'event'])->where('event', $id)->name('events.show');
+
+// Inkremen 2: akun (KONTRAK-API.md §4). Jawaban akun tidak boleh disimpan cache, dan endpoint yang memeriksa password atau
+// kode, serta yang mengirim kode ke email, punya batas permintaan sendiri (§4.5).
+Route::get('countries', CountryController::class)->name('countries');
+
+Route::middleware(PreventCaching::class)->group(function (): void {
+    Route::middleware('throttle:mobile-auth')->group(function (): void {
+        Route::post('auth/login', [AuthController::class, 'login'])->name('auth.login');
+        Route::post('auth/google', [AuthController::class, 'google'])->name('auth.google');
+        Route::post('auth/register/verify', [RegisterController::class, 'verify'])->name('auth.register.verify');
+        Route::post('auth/reset-password', [PasswordController::class, 'reset'])->name('auth.reset-password');
+    });
+
+    Route::middleware('throttle:mobile-code')->group(function (): void {
+        Route::post('auth/register', [RegisterController::class, 'store'])->name('auth.register');
+        Route::post('auth/register/resend', [RegisterController::class, 'resend'])->name('auth.register.resend');
+        Route::post('auth/forgot-password', [PasswordController::class, 'forgot'])->name('auth.forgot-password');
+    });
+
+    Route::middleware('auth:mobile')->group(function (): void {
+        Route::post('auth/logout', [AuthController::class, 'logout'])->name('auth.logout');
+        Route::get('me', [ProfileController::class, 'show'])->name('me.show');
+        Route::patch('me', [ProfileController::class, 'update'])->name('me.update');
+        Route::get('me/loyalty', [ProfileController::class, 'loyalty'])->name('me.loyalty');
+        Route::put('me/password', [PasswordController::class, 'update'])->middleware('throttle:mobile-auth')->name('me.password');
+        Route::post('me/email/verification', [EmailVerificationController::class, 'send'])->middleware('throttle:mobile-code')->name('me.email.verification');
+        Route::post('me/email/verify', [EmailVerificationController::class, 'verify'])->middleware('throttle:mobile-auth')->name('me.email.verify');
+    });
+});

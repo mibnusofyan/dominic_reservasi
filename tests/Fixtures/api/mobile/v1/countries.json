@@ -1,0 +1,25 @@
+{
+    "data": [
+        {
+            "id": 100,
+            "iso2": "ID",
+            "name": "Indonesia",
+            "phone_code": "+62"
+        },
+        {
+            "id": 192,
+            "iso2": "SG",
+            "name": "Singapore",
+            "phone_code": "+65"
+        },
+        {
+            "id": 226,
+            "iso2": "US",
+            "name": "United States",
+            "phone_code": "+1"
+        }
+    ],
+    "meta": {
+        "default_country_id": 100
+    }
+}

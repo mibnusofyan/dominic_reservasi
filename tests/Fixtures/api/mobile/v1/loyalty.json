@@ -1,0 +1,17 @@
+{
+    "data": {
+        "paid_stays": 3,
+        "tier": {
+            "min_paid_stays": 3,
+            "discount_percent": 5,
+            "max_discount": null
+        },
+        "next_tier": {
+            "min_paid_stays": 5,
+            "discount_percent": 10,
+            "max_discount": 500000
+        },
+        "stays_to_next_tier": 2
+    },
+    "meta": {}
+}

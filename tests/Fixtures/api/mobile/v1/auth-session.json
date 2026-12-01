@@ -1,0 +1,26 @@
+{
+    "data": {
+        "token": "<token>",
+        "token_type": "Bearer",
+        "expires_at": "2026-12-30T09:00:00+07:00",
+        "member": {
+            "id": 7001,
+            "email": "rina@example.test",
+            "email_verified": true,
+            "first_name": "Rina",
+            "last_name": "Wulandari",
+            "phone": "0812-3456-7890",
+            "country": {
+                "id": 100,
+                "iso2": "ID",
+                "name": "Indonesia",
+                "phone_code": "+62"
+            },
+            "accepts_marketing": true,
+            "has_password": true,
+            "google_linked": false,
+            "member_since": "2026-10-01"
+        }
+    },
+    "meta": {}
+}

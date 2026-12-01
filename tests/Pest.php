@@ -354,6 +354,12 @@ function assertMobileContract(TestResponse $response, string $name): void
 {
     $file = base_path('tests/Fixtures/api/mobile/v1/'.$name.'.json');
     $decoded = json_decode((string) $response->getContent(), flags: JSON_THROW_ON_ERROR);
+
+    // Teks token memuat id baris token, yang berganti di setiap run (auto-increment MariaDB tidak mundur saat rollback).
+    if (isset($decoded->data->token) && is_string($decoded->data->token)) {
+        expect($decoded->data->token)->toMatch('/^\d+\|[A-Za-z0-9]{40,}$/');
+        $decoded->data->token = '<token>';
+    }
     $actual = json_encode($decoded, JSON_PRETTY_PRINT | ApiResponse::JSON_FLAGS | JSON_THROW_ON_ERROR)."\n";
 
     if (getenv('UPDATE_CONTRACT') === '1') {

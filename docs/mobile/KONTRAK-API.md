@@ -1,7 +1,7 @@
 # Kontrak API Mobile — Dominic Groups
 
-> **Status:** v1.1-draf, berlaku untuk `/api/mobile/v1` di project ini (Laravel 13); endpoint Inkremen 0 dan 1 sudah ada
-> **Tanggal:** 30 November 2026
+> **Status:** v1.2-draf, berlaku untuk `/api/mobile/v1` di project ini (Laravel 13); endpoint Inkremen 0–2 sudah ada
+> **Tanggal:** 1 Desember 2026
 > **Acuan:** `docs/mobile/RENCANA-PENGEMBANGAN.md` (§4.1, §5)
 >
 > Kontrak ini merinci setiap field: tipe, sumber, dan aturannya. Bila berbeda dengan rencana, kontrak ini yang berlaku dan
@@ -12,6 +12,8 @@
 > - v1.0-draf (30 November 2026): konvensi umum (§1) dan endpoint Inkremen 0 (§2).
 > - v1.1-draf (30 November 2026): katalog Inkremen 1 (§3): hotel, kamar, ketersediaan, galeri, ulasan, extrabed, paket,
 >   promo, dan acara.
+> - v1.2-draf (1 Desember 2026): akun Inkremen 2 (§4): login email dan Google, pendaftaran dengan kode, lupa password,
+>   profil, ganti password, verifikasi email, negara, dan tamu berulang. Perbedaan dengan kontrak lama pindah ke §5.
 
 ---
 
@@ -22,7 +24,7 @@
 - **Alamat dasar:** `https://<host situs>/api/mobile/v1`. Lokal: `http://127.0.0.1:8010/api/mobile/v1`. API tidak bergantung
   pada nama host (hotel dipilih lewat parameter), jadi bisa dilayani di host situs grup.
 - **Header permintaan:** `Accept: application/json`; `Accept-Language: id` atau `en` (§1.3); `Content-Type: application/json`
-  untuk permintaan yang membawa isi; `Authorization: Bearer <token>` untuk endpoint ber-token (Inkremen 2); `X-Api-Key` di
+  untuk permintaan yang membawa isi; `Authorization: Bearer <token>` untuk endpoint ber-token (§4.1); `X-Api-Key` di
   staging (§1.5).
 - **Berhasil:** `{ "data": …, "meta": { … } }`. `meta` selalu objek, `{}` bila kosong.
 - **Galat:** `{ "error": { "code": "…", "message": "…", "fields": { … } } }`. `fields` hanya ada untuk galat validasi.
@@ -82,9 +84,9 @@ metode yang salah dijawab sebelum middleware API berjalan, sehingga pesannya ber
   memakai header `Authorization` yang sama dengan token Bearer.
 - **Token:** Laravel Sanctum (guard `mobile`), dikirim sebagai `Authorization: Bearer <id>|<token>`. Sesi situs tidak
   pernah dipakai: member yang masuk di situs tetap 401 di API tanpa token. Token member yang sudah dihapus atau token yang
-  kedaluwarsa ditolak. Penerbitan dan masa berlaku token dirinci di Inkremen 2.
-- **Batas:** 120 permintaan per menit per IP untuk semua endpoint (`mobile-read`). Endpoint akun dan booking mendapat batas
-  sendiri di inkremennya.
+  kedaluwarsa ditolak. Penerbitan dan masa berlaku token: §4.1.
+- **Batas:** 120 permintaan per menit per IP untuk semua endpoint (`mobile-read`). Endpoint akun punya batas tambahan
+  (§4.5); endpoint booking mendapat batasnya di Inkremen 3.
 
 ### 1.6 Contoh kontrak
 
@@ -98,9 +100,12 @@ metode yang salah dijawab sebelum middleware API berjalan, sehingga pesannya ber
 - Contoh saat ini: `health`, `config`, `error-validation`, `error-not-found`, `error-unauthenticated`,
   `error-api-disabled`, `error-access-key-invalid`; katalog (§3): `hotels`, `hotel`, `gallery`, `reviews`, `extrabed`,
   `rooms`, `room`, `availability`, `packages`, `package`, `promos`, `promo`, `events`, `event`,
-  `error-validation-availability`.
+  `error-validation-availability`; akun (§4): `auth-session`, `pending-code`, `me`, `countries`, `loyalty`, `error-invalid-credentials`, `error-code-invalid`, `error-code-expired`, `error-rate-limited`,
+  `error-validation-register`.
 - Data katalog contoh ditulis `tests/Support/MobileCatalog.php` dengan id tetap; request contoh memakai alamat
-  `http://localhost`, supaya alamat situs hotel di contoh tidak bergantung pada `APP_URL`.
+  `http://localhost`, supaya alamat situs hotel di contoh tidak bergantung pada `APP_URL`. Member contoh ditulis
+  `tests/Support/MobileAccount.php`; teks rahasia token di contoh diganti `<token>`, karena id token berganti setiap kali
+  tes berjalan.
 
 ---
 
@@ -333,7 +338,194 @@ Acara dan berita hotel, seperti halaman acara situs: tanggal mulai terbaru lebih
 
 ---
 
-## 4. Perbedaan dengan kontrak lama v0.4
+## 4. Endpoint Inkremen 2: akun dan profil
+
+Akun aplikasi adalah akun member situs: tabel `members`, provider `members` (yang juga menerima password MD5 sistem lama),
+dan `GoogleSignIn` yang sama. Akun yang dibuat di aplikasi bisa masuk di situs, dan sebaliknya. Pesan galat yang juga
+muncul di situs memakai teks situs (`lang/{id,en}/site.php`).
+
+### 4.1 Token dan perangkat
+
+- Login, login Google, dan verifikasi pendaftaran menerbitkan token Sanctum (guard `mobile`) untuk satu perangkat. Endpoint
+  ber-token membawa `Authorization: Bearer <token>`; server hanya menyimpan hash SHA-256-nya.
+- `device_id` dibuat aplikasi sekali per pemasangan (UUID v4) dan disimpan di penyimpanan aman: 8–64 karakter
+  `A–Z a–z 0–9 . _ : -`. Nama token sama dengan `device_id`, dan setiap member hanya punya satu token per perangkat: login
+  ulang dari perangkat yang sama menghapus token lama perangkat itu (keputusan M-08). `device_name` kontrak lama tidak
+  dipakai lagi; bila dikirim, diabaikan.
+- Token berlaku 30 hari sejak diterbitkan (`expires_at`) dan ditolak bila 14 hari tidak dipakai. Masa idle dihitung dari
+  waktu pemakaian terakhir, yang dicatat setiap permintaan ber-token. Token kedaluwarsa dihapus terjadwal
+  (`sanctum:prune-expired`).
+- 401 `UNAUTHENTICATED` berarti token tidak ada, salah, dicabut, kedaluwarsa, lewat batas idle, atau membernya sudah dihapus.
+  Aplikasi menghapus token dan meminta login ulang.
+- Endpoint di bagian ini mengirim `Cache-Control: no-store, private`, kecuali `GET /countries`.
+
+### 4.2 Objek
+
+**Member**
+
+| Field | Tipe | Sumber | Aturan |
+| --- | --- | --- | --- |
+| `id` | int | `members.id` | |
+| `email` | string\|null | `members.email` | Huruf kecil. `null` hanya untuk member lama tanpa email. Hanya dibaca: diganti lewat situs, karena alamat baru harus dikonfirmasi lewat tautan |
+| `email_verified` | bool | `email_verified_at` terisi | Booking membutuhkan `true` (Inkremen 3); verifikasi lewat §4.4.8 |
+| `first_name` | string\|null | `members.first_name` | |
+| `last_name` | string\|null | `members.last_name` | |
+| `phone` | string\|null | `members.phone` | Seperti ditulis member |
+| `country` | Country\|null | `members.country_id` | |
+| `accepts_marketing` | bool | `members.accepts_marketing` | Bersedia menerima email promosi |
+| `has_password` | bool | `Member::hasPassword()` | `false` untuk akun yang selama ini hanya masuk lewat Google |
+| `google_linked` | bool | `member_social_accounts` | Akun Google sudah tertaut |
+| `member_since` | tanggal\|null | `members.joined_at` | |
+
+Tidak pernah dikirim: password dan hash MD5-nya, `remember_token`, `avatar_url`, `created_by_hotel_id`.
+
+**Country:** `id` (int), `iso2` (string, misalnya `"ID"`), `name` (string, nama bahasa Inggris seperti di situs),
+`phone_code` (string, misalnya `"+62"`).
+
+**AuthSession:** `token` (string, dikirim apa adanya), `token_type` (`"Bearer"`), `expires_at` (waktu), `member` (Member).
+
+**PendingCode** (kode dikirim ke email): `email` (huruf kecil), `expires_at` (waktu kode berakhir), `resend_available_at`
+(waktu kode baru paling cepat boleh diminta).
+
+**Loyalty** (diskon tamu berulang, keputusan M-01)
+
+| Field | Tipe | Aturan |
+| --- | --- | --- |
+| `paid_stays` | int | Menginap lunas yang tanggal check-out-nya sudah lewat, di semua hotel (`Discounts::paidStays`) |
+| `tier` | LoyaltyTier\|null | Tingkat yang berlaku: tingkat aktif dengan `min_paid_stays` terbesar yang sudah tercapai, sama dengan yang dipakai quote booking |
+| `next_tier` | LoyaltyTier\|null | Tingkat aktif berikutnya: `min_paid_stays` terkecil yang belum tercapai |
+| `stays_to_next_tier` | int\|null | `next_tier.min_paid_stays − paid_stays`; `null` tanpa tingkat berikutnya |
+
+**LoyaltyTier:** `min_paid_stays` (int), `discount_percent` (int), `max_discount` (int rupiah, atau `null` bila tanpa
+batas).
+
+### 4.3 Daftar endpoint
+
+| Endpoint | Token | Isi | Berhasil | Galat khusus |
+| --- | --- | --- | --- | --- |
+| `POST /auth/login` | — | `email`, `password`, `device_id` | 200 AuthSession | 401 `INVALID_CREDENTIALS` |
+| `POST /auth/google` | — | `id_token`, `device_id` | 200 AuthSession; 201 bila member baru dibuat. `meta.new_member` (bool) | 401 `GOOGLE_TOKEN_INVALID`; 403 `GOOGLE_EMAIL_UNVERIFIED`, `ACCOUNT_UNAVAILABLE`; 502 `PROVIDER_UNAVAILABLE`; 503 `SERVICE_UNAVAILABLE` |
+| `POST /auth/register` | — | `first_name`, `last_name`?, `email`, `phone`?, `country_id`, `password`, `password_confirmation`, `privacy`, `accepts_marketing`? | 202 PendingCode | 429 |
+| `POST /auth/register/verify` | — | `email`, `code`, `device_id` | 201 AuthSession | 422 `CODE_INVALID`, `CODE_EXPIRED` |
+| `POST /auth/register/resend` | — | `email` | 202 PendingCode | 422 `CODE_EXPIRED`; 429 |
+| `POST /auth/forgot-password` | — | `email` | 202 PendingCode | 429 |
+| `POST /auth/reset-password` | — | `email`, `code`, `password`, `password_confirmation` | 200, `data: null` | 422 `CODE_INVALID`, `CODE_EXPIRED` |
+| `GET /countries` | — | — | 200 Country[] urut nama; `meta.default_country_id` (Indonesia, pilihan awal form situs) | — |
+| `POST /auth/logout` | ya | — | 200, `data: null` | — |
+| `GET /me` | ya | — | 200 Member | — |
+| `PATCH /me` | ya | `first_name`?, `last_name`?, `phone`?, `country_id`?, `accepts_marketing`? | 200 Member | — |
+| `PUT /me/password` | ya | `current_password` (bila `has_password`), `password`, `password_confirmation` | 200 Member | 422 `fields.current_password` |
+| `POST /me/email/verification` | ya | — | 202 PendingCode | 409 `EMAIL_ALREADY_VERIFIED`; 429 |
+| `POST /me/email/verify` | ya | `code` | 200 Member | 422 `CODE_INVALID`, `CODE_EXPIRED` |
+| `GET /me/loyalty` | ya | — | 200 Loyalty | — |
+
+Aturan isian sama dengan form situs dan kolom `members`:
+- `email` ≤ 150 karakter; `first_name` ≤ 50; `last_name` ≤ 100.
+- `phone` ≤ 20 karakter dengan pola `Member::PHONE_PATTERN`: angka, boleh diawali `+`, dengan spasi dan `( ) . -`, minimal 7
+  karakter. Booking (Inkremen 3) menambah syarat minimal 11 digit, seperti checkout situs.
+- Password baru minimal `account.min_password_length` (§2.2) dan sama dengan `password_confirmation`. Saat login panjangnya
+  tidak diperiksa.
+- `privacy` harus disetujui (`true`); `accepts_marketing` boolean; `country_id` harus ada di `GET /countries`.
+- `code` tepat 6 angka.
+- Spasi di awal dan akhir dibuang, dan isian kosong dibaca sebagai tidak diisi. Galat isian: 422 `VALIDATION_FAILED`.
+
+### 4.4 Aturan per alur
+
+**4.4.1 Login email**
+- Email dicocokkan tanpa membedakan huruf besar kecil.
+- Email tidak terdaftar, password salah, akun tanpa password (hanya Google), dan akun yang dihapus mendapat jawaban yang
+  sama persis: 401 `INVALID_CREDENTIALS`, dengan pesan halaman masuk situs.
+- Password MD5 dari sistem lama diterima lalu langsung di-hash ulang, sama dengan login situs (`MemberUserProvider`).
+- Email yang belum terverifikasi tetap bisa masuk, seperti di situs; aplikasi membaca `email_verified`.
+
+**4.4.2 Login Google**
+- `id_token` dari Google Sign-In diverifikasi dengan kunci publik Google: tanda tangan RS256, `aud` salah satu
+  `MOBILE_GOOGLE_CLIENT_IDS` (bawaannya `GOOGLE_CLIENT_ID` situs), `iss`, masa berlaku dengan toleransi 60 detik, dan `sub`.
+  Karena itu `serverClientId` di aplikasi adalah client OAuth "Web" situs. Kunci disimpan sesuai `Cache-Control` Google;
+  `kid` yang belum dikenal memicu pengambilan ulang, paling sering sekali per menit.
+- Akun ditentukan `GoogleSignIn::resolve`, sama dengan login Google situs: ID Google yang sudah tertaut, lalu member dengan
+  email sama yang sudah diverifikasi Google (password member yang belum terverifikasi dihapus), lalu member baru yang
+  emailnya terverifikasi, tanpa password dan negara, dengan `accepts_marketing = false`.
+- Gagal: token tidak sah → 401 `GOOGLE_TOKEN_INVALID`; email Google belum diverifikasi Google dan ID-nya belum tertaut →
+  403 `GOOGLE_EMAIL_UNVERIFIED`; member yang cocok sudah dihapus → 403 `ACCOUNT_UNAVAILABLE`. Kunci publik Google tidak bisa
+  diambil → 502 `PROVIDER_UNAVAILABLE`; client ID belum diatur → 503 `SERVICE_UNAVAILABLE`.
+
+**4.4.3 Pendaftaran (keputusan M-05)**
+- Jawabannya selalu 202 PendingCode, apa pun keadaan emailnya, supaya tidak bisa dipakai menebak email member. Password
+  di-hash di setiap jalur, supaya lama prosesnya juga tidak membedakan.
+  - Email baru: member dibuat dengan data form (belum terverifikasi), lalu kode dikirim.
+  - Email terdaftar yang sudah terverifikasi: pemiliknya menerima email "sudah terdaftar" situs, berisi tautan masuk dan
+    lupa password. Tidak ada kode.
+  - Email terdaftar yang belum terverifikasi: kode dikirim. Data dan password member belum diubah.
+  - Email milik akun yang dihapus: tidak ada yang dikirim.
+- `POST /auth/register/verify` dengan kode yang benar: password dari pendaftaran yang kodenya dibuktikan menjadi password
+  member, MD5 lama dihapus, email terverifikasi, semua token lain dan sesi "ingat saya" situs diakhiri, lalu perangkat ini
+  masuk (201). Seperti `GoogleSignIn`, password yang belum terbukti milik pemilik email tidak dipertahankan.
+- Email yang tidak menerima kode tetap dijawab seperti kode yang salah (`CODE_INVALID`, lalu `CODE_EXPIRED` setelah 5 kali
+  atau 30 menit), supaya langkah verifikasi juga tidak membedakan email.
+- `POST /auth/register/resend` mengirim kode baru untuk pendaftaran terakhir email itu dalam 24 jam, dengan password
+  pendaftaran tersebut; email terverifikasi menerima email "sudah terdaftar" lagi. Tanpa pendaftaran dalam 24 jam: 422
+  `CODE_EXPIRED`, dan aplikasi kembali ke form daftar.
+
+**4.4.4 Kode email**
+- 6 angka, berlaku 30 menit, maksimal 5 percobaan. Percobaan salah pertama sampai keempat mendapat `CODE_INVALID`; yang
+  kelima menghabiskan kode dan mendapat `CODE_EXPIRED`, begitu pula percobaan sesudahnya, termasuk dengan kode yang benar.
+- Kode baru untuk tujuan dan email yang sama paling cepat 60 detik setelah kode sebelumnya (429 `RATE_LIMITED` dengan
+  `Retry-After`). Kode lama tidak berlaku lagi begitu kode baru dibuat.
+- Tujuan kode: daftar, reset password, dan verifikasi email; kode satu tujuan tidak berlaku untuk tujuan lain.
+- Disimpan sebagai HMAC dengan `APP_KEY` dan tidak pernah dicatat di log. Email dikirim lewat antrean dalam bahasa
+  permintaan, dengan muatan antrean terenkripsi.
+
+**4.4.5 Lupa dan reset password (keputusan M-06)**
+- `POST /auth/forgot-password` selalu 202 PendingCode; kode hanya dikirim bila email dipakai member yang tidak dihapus.
+  Jeda 60 detik berlaku untuk semua email.
+- `POST /auth/reset-password` dengan kode yang benar: password baru disimpan, MD5 lama dihapus, sesi "ingat saya" situs
+  diakhiri, email ditandai terverifikasi (kodenya dikirim ke email itu), dan semua token member dihapus. Tidak otomatis
+  masuk: aplikasi kembali ke Login.
+- Akun Google tanpa password juga bisa membuat password lewat alur ini.
+
+**4.4.6 Profil**
+- `PATCH /me` hanya mengubah isian yang dikirim. `last_name` dan `phone` yang kosong (`""` atau `null`) mengosongkan
+  isian itu; `first_name` dan `country_id` tidak bisa dikosongkan. Isian lain, termasuk `email`, diabaikan.
+
+**4.4.7 Ganti password**
+- Member yang punya password mengirim `current_password` yang benar (password MD5 lama juga diterima); salah → 422
+  `fields.current_password`. Member tanpa password (hanya Google) membuat password pertamanya tanpa `current_password`,
+  seperti di profil situs.
+- Token perangkat lain dihapus dan sesi "ingat saya" situs diakhiri; token yang sedang dipakai tetap berlaku.
+
+**4.4.8 Verifikasi email**
+- Untuk member yang masuk sebelum memverifikasi emailnya, misalnya yang mendaftar di situs. `POST /me/email/verification`
+  mengirim kode ke email member; `POST /me/email/verify` dengan kode yang benar menandai email terverifikasi.
+- Email yang sudah terverifikasi → 409 `EMAIL_ALREADY_VERIFIED`; member tanpa email → 422 `fields.email`.
+
+**4.4.9 Logout:** menghapus token perangkat ini saja.
+
+### 4.5 Batas permintaan
+
+| Pembatas | Endpoint | Batas |
+| --- | --- | --- |
+| `mobile-auth` | login, Google, verifikasi pendaftaran, reset password, ganti password, verifikasi email | 5 per menit per (endpoint, email atau member, IP) dan 20 per jam per (endpoint, IP) |
+| `mobile-code` | daftar, kirim ulang, lupa password, minta kode verifikasi email | 5 per jam per (endpoint, email atau member) dan 20 per jam per (endpoint, IP), ditambah jeda 60 detik antar kode (§4.4.4) |
+
+Semua tetap juga terkena `mobile-read` (§1.5). Lewat batas: 429 `RATE_LIMITED` dengan `Retry-After` (detik).
+
+### 4.6 Kode galat akun
+
+| HTTP | `code` | Kapan |
+| --- | --- | --- |
+| 401 | `INVALID_CREDENTIALS` | Email atau password salah (§4.4.1) |
+| 401 | `GOOGLE_TOKEN_INVALID` | ID token Google tidak sah, kedaluwarsa, atau untuk aplikasi lain |
+| 403 | `GOOGLE_EMAIL_UNVERIFIED` | Email akun Google belum diverifikasi Google dan belum tertaut ke member |
+| 403 | `ACCOUNT_UNAVAILABLE` | Member yang terhubung dengan akun Google itu sudah dihapus |
+| 409 | `EMAIL_ALREADY_VERIFIED` | Meminta kode verifikasi untuk email yang sudah terverifikasi |
+| 422 | `CODE_INVALID` | Kode salah; `fields.code` berisi pesan |
+| 422 | `CODE_EXPIRED` | Tidak ada kode yang berlaku: kedaluwarsa, sudah dipakai, percobaan habis, digantikan kode baru, atau tidak pernah diminta |
+| 502 | `PROVIDER_UNAVAILABLE` | Kunci publik Google tidak bisa diambil |
+
+---
+
+## 5. Perbedaan dengan kontrak lama v0.4
 
 | Kontrak lama | Kontrak ini |
 | --- | --- |
@@ -352,3 +544,17 @@ Acara dan berita hotel, seperti halaman acara situs: tanggal mulai terbaru lebih
 | Acara: yang belum berakhir, urut tanggal mulai naik, filter `from`/`to` | Semua acara seperti situs, tanggal mulai terbaru lebih dulu; tanpa filter tanggal |
 | — | `GET /promos`, `GET /promos/{id}` |
 | Daftar dengan `meta.total` | `meta` kosong (kecuali ketersediaan dan ulasan) |
+| Token modul sendiri, `device_name` | Token Sanctum; nama token = `device_id`; `device_name` tidak dipakai |
+| Member `points`, `profile_complete`; `GET /me/points` | Dihapus (M-01); `email_verified`, `country`, `accepts_marketing`, `google_linked`; `GET /me/loyalty` |
+| Daftar dengan `name`, `email`, `password` | Isian form daftar situs: `first_name`, `last_name`, `phone`, `country_id`, `password_confirmation`, `privacy`, `accepts_marketing` |
+| Member dibuat setelah OTP benar; email terdaftar ditolak (422 `fields.email`) | Member dibuat saat mendaftar seperti di situs; jawaban selalu 202 (M-05) |
+| `POST /auth/otp/resend` | `POST /auth/register/resend` |
+| OTP daftar 10 menit, kode reset 30 menit | Semua kode 30 menit |
+| Daftar, reset, dan ganti password menulis MD5 (K-01) | Password di-hash seperti situs; MD5 lama tetap diterima saat login lalu di-hash ulang |
+| `forgot-password` 202 `data: null` | 202 PendingCode; jeda 60 detik berlaku untuk semua email |
+| `PASSWORD_NOT_SET` | Tidak ada: akun tanpa password membuat password pertama lewat `PUT /me/password` |
+| `PUT /me/password` → `data: null` | 200 Member |
+| Telepon 11–19 angka | Pola dan panjang form profil situs (7–20 karakter); minimal 11 digit hanya untuk booking |
+| 502 bila email kode gagal dikirim | Email lewat antrean, jadi tidak ada galat kirim email |
+| — | `GET /countries`, `POST /me/email/verification`, `POST /me/email/verify` |
+| — | `GOOGLE_EMAIL_UNVERIFIED`, `ACCOUNT_UNAVAILABLE`, `EMAIL_ALREADY_VERIFIED` |

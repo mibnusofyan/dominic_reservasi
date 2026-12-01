@@ -2,7 +2,14 @@
 
 declare(strict_types=1);
 
+use App\Domain\Catalog\Room;
+use App\Domain\Member\AuthCodePurpose;
+use App\Domain\Member\Member;
+use App\Domain\Promotion\LoyaltyTier;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Testing\TestResponse;
+use Tests\Support\MobileAccount;
 use Tests\Support\MobileCatalog;
 
 /*
@@ -51,4 +58,92 @@ it('sama dengan contoh kontrak', function (string $name, string $path, int $stat
     'events' => ['events', '/api/mobile/v1/events', 200],
     'event' => ['event', '/api/mobile/v1/events/501', 200],
     'error-validation-availability' => ['error-validation-availability', '/api/mobile/v1/availability?check_in=2026-11-29&check_out=2026-12-09&rooms=6&guests=2', 422],
+]);
+
+/**
+ * @param  array<string, mixed>  $overrides
+ */
+function contractRegister(array $overrides = []): TestResponse
+{
+    return test()->postJson('http://localhost/api/mobile/v1/auth/register', [
+        'first_name' => 'Sari',
+        'last_name' => 'Lestari',
+        'email' => 'sari@example.test',
+        'phone' => '081298765432',
+        'country_id' => 100,
+        'password' => 'password-sari-1',
+        'password_confirmation' => 'password-sari-1',
+        'privacy' => true,
+        'accepts_marketing' => false,
+        ...$overrides,
+    ]);
+}
+
+// Inkremen 2: akun. Member contoh dari MobileAccount; email kode tidak benar-benar dikirim.
+it('sama dengan contoh kontrak akun', function (string $name, Closure $request, int $status): void {
+    Notification::fake();
+    MobileAccount::countries();
+
+    assertMobileContract($request()->assertStatus($status), $name);
+})->with([
+    'auth-session' => ['auth-session', function (): TestResponse {
+        MobileAccount::member();
+
+        return test()->postJson('http://localhost/api/mobile/v1/auth/login', [
+            'email' => MobileAccount::EMAIL,
+            'password' => MobileAccount::PASSWORD,
+            'device_id' => MobileAccount::DEVICE,
+        ]);
+    }, 200],
+    'pending-code' => ['pending-code', fn (): TestResponse => contractRegister(), 202],
+    'me' => ['me', fn (): TestResponse => test()->withToken(MobileAccount::token(MobileAccount::member()))
+        ->getJson('http://localhost/api/mobile/v1/me'), 200],
+    'countries' => ['countries', fn (): TestResponse => test()->getJson('http://localhost/api/mobile/v1/countries'), 200],
+    'loyalty' => ['loyalty', function (): TestResponse {
+        $member = MobileAccount::member();
+        LoyaltyTier::query()->create(['min_paid_stays' => 3, 'discount_percent' => 5, 'max_discount' => null, 'is_active' => true]);
+        LoyaltyTier::query()->create(['min_paid_stays' => 5, 'discount_percent' => 10, 'max_discount' => 500_000, 'is_active' => true]);
+        pastPaidStays($member, Room::query()->findOrFail(11), 3);
+
+        return test()->withToken(MobileAccount::token($member))->getJson('http://localhost/api/mobile/v1/me/loyalty');
+    }, 200],
+    'error-invalid-credentials' => ['error-invalid-credentials', function (): TestResponse {
+        MobileAccount::member();
+
+        return test()->postJson('http://localhost/api/mobile/v1/auth/login', [
+            'email' => MobileAccount::EMAIL,
+            'password' => 'password-salah',
+            'device_id' => MobileAccount::DEVICE,
+        ]);
+    }, 401],
+    'error-code-invalid' => ['error-code-invalid', function (): TestResponse {
+        contractRegister()->assertStatus(202);
+        $member = Member::query()->where('email', 'sari@example.test')->sole();
+        $code = MobileAccount::sentCode($member, AuthCodePurpose::Register);
+
+        return test()->postJson('http://localhost/api/mobile/v1/auth/register/verify', [
+            'email' => 'sari@example.test',
+            'code' => MobileAccount::wrongCode($code),
+            'device_id' => MobileAccount::DEVICE,
+        ]);
+    }, 422],
+    'error-code-expired' => ['error-code-expired', fn (): TestResponse => test()->postJson('http://localhost/api/mobile/v1/auth/register/verify', [
+        'email' => 'sari@example.test',
+        'code' => '123456',
+        'device_id' => MobileAccount::DEVICE,
+    ]), 422],
+    'error-rate-limited' => ['error-rate-limited', function (): TestResponse {
+        contractRegister()->assertStatus(202);
+
+        return contractRegister();
+    }, 429],
+    'error-validation-register' => ['error-validation-register', fn (): TestResponse => contractRegister([
+        'first_name' => '',
+        'email' => 'bukan-email',
+        'phone' => '0812',
+        'country_id' => 999,
+        'password' => 'pendek',
+        'password_confirmation' => 'lain',
+        'privacy' => false,
+    ]), 422],
 ]);

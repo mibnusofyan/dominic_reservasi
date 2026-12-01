@@ -151,15 +151,17 @@ Seluruh rekomendasi di bawah disetujui dosen pembimbing (dicatat 30 November 202
 
 ```
 app/Http/Api/Mobile/
-  Controllers/   Health, Config, Hotel, Room, Availability, Catalog (paket, promo, event), Auth, Profile,
-                 Booking, PaymentReturn, Review
-  Requests/      satu FormRequest per endpoint yang menerima input
-  Resources/     Hotel, HotelDetail, Room, RoomDetail, Availability, Extrabed, CatalogItem, Event,
-                 GalleryCategory, Review, Member, Loyalty, Quote, Booking, BookingDetail
-  Middleware/    EnsureMobileApiEnabled, RequireApiAccessKey, SetApiLocale, Idempotent
-  Support/       ApiResponse, ApiError, ErrorCode, ApiExceptions (renderer), SiteUrl, HotelScope
-app/Domain/Member/                      MemberAuthCodes dan AuthCode (kode daftar, verifikasi email, reset);
-                                        GoogleIdToken (verifikasi ID token)
+  Controllers/   Health, Config, Hotel, Room, Availability, Catalog (paket, promo, event), Auth, Register,
+                 Password, Profile, EmailVerification, Country, Booking, PaymentReturn, Review
+  Requests/      satu FormRequest per endpoint yang menerima input (akun di Requests/Account/)
+  Resources/     Hotel, Room, Content (paket, promo, acara, ulasan, extrabed), Member (Member, AuthSession,
+                 PendingCode, Loyalty), Quote, Booking, BookingDetail
+  Middleware/    EnsureMobileApiEnabled, RequireApiAccessKey, SetApiLocale, PreventCaching, Idempotent
+  Support/       ApiResponse, ApiError, ErrorCode, ApiExceptions (renderer), SiteUrl, HotelScope, DeviceTokens,
+                 AccountErrors
+app/Domain/Member/                      MemberAuthCodes, MemberAuthCode, AuthCodePurpose (kode daftar, reset, dan
+                                        verifikasi email); GoogleIdToken (verifikasi ID token)
+app/Notifications/MemberEmailCode.php   email kode dua bahasa lewat antrean
 config/mobile.php
 routes/mobile.php                       prefix api/mobile/v1, nama route mobile.*
 database/migrations/                    personal_access_tokens, member_auth_codes, api_idempotency_keys
@@ -196,13 +198,14 @@ Validasi mengikuti form situs: pola telepon `Member::PHONE_PATTERN`, minimal 11 
 | 4 | `BookingRequest`, `PlaceBooking` | Properti `source` dengan bawaan `BookingSource::Web`, dipakai saat menulis booking | Booking situs tetap `web`; tes yang ada tetap lulus |
 | 5 | `DokuGateway`, `FakePaymentGateway` | `callback_url` booking `mobile` menuju `/mobile/return/{code}`. Pembayaran tiruan booking `mobile` lewat alamat bertanda tangan tanpa sesi (hanya lokal dan tes) | Tes Doku yang ada tetap lulus |
 | 6 | `routes/console.php` | Jadwal `sanctum:prune-expired` dan pembersihan kode kedaluwarsa serta kunci idempoten | — |
-| 7 | `App\Providers\AppServiceProvider` | Pembatas permintaan `mobile-*` (`RateLimiter::for`, §4.1.2) | Pembatas situs tidak berubah |
+| 7 | `App\Providers\AppServiceProvider` | Pembatas permintaan `mobile-*` (`RateLimiter::for`, §4.1.2) dan penolakan token yang 14 hari tidak dipakai (`Sanctum::authenticateAccessTokensUsing`, M-08) | Pembatas situs tidak berubah; Sanctum hanya dipakai guard `mobile` |
 
 Tabel baru: `personal_access_tokens` (Sanctum), `member_auth_codes`, `api_idempotency_keys`. Tabel inti (`members`,
 `bookings`, `payments`, `rooms`, dan lainnya) tidak diubah.
 
-Di luar kode aplikasi, berkas pendukung yang ikut berubah: `composer.json` dan `composer.lock` (Sanctum), `.env.example`
-dan `phpunit.xml` (pengaturan `MOBILE_*`), `tests/Pest.php` (bantuan tes API), dan `README.md`.
+Di luar kode aplikasi, berkas pendukung yang ikut berubah: `composer.json` dan `composer.lock` (Sanctum, dan
+`firebase/php-jwt` yang sebelumnya hanya terpasang lewat Socialite), `.env.example` dan `phpunit.xml` (pengaturan
+`MOBILE_*`), `tests/Pest.php` (bantuan tes API), dan `README.md`.
 
 #### 4.1.4 Alur yang dipakai ulang
 
@@ -397,6 +400,55 @@ PR per repo per inkremen. Gerbang: `composer check` di Laravel; `flutter analyze
 | Black-box | Email tak terdaftar dan password salah dijawab sama; kode salah 5 kali; kode kedaluwarsa; kirim ulang sebelum 60 detik; telepon 10/11/19/20 digit; akun Google baru dan yang sudah tertaut |
 | Selesai bila | Akun dari aplikasi bisa masuk di situs dan sebaliknya; member impor bisa masuk dan password-nya di-hash ulang; token kedaluwarsa dan idle ditolak |
 
+**Status Inkremen 2 (1 Desember 2026).** Laravel di branch `mobile-api-account`, Flutter di branch
+`api-baru-akun-2026-12-01`:
+- **Laravel:**
+  - 15 endpoint akun §4.1.5 di `AuthController`, `RegisterController`, `PasswordController`, `ProfileController`,
+    `EmailVerificationController`, dan `CountryController`; validasi di `Requests/Account/` dengan aturan form situs.
+  - Login lewat provider `members` (termasuk MD5 lama yang langsung di-hash ulang); login Google lewat `GoogleIdToken`
+    (`firebase/php-jwt`, kunci publik Google) lalu `GoogleSignIn` apa adanya; tamu berulang dari `Discounts`.
+  - Kode email di `App\Domain\Member\MemberAuthCodes` dan tabel `member_auth_codes`: HMAC, 30 menit, 5 percobaan, jeda
+    60 detik, dikirim lewat antrean dengan muatan terenkripsi (`MemberEmailCode`, dua bahasa). Email yang tidak menerima
+    kode mendapat baris pengganti, sehingga jawaban, verifikasi, dan jeda kirim ulang tidak membedakan email.
+  - Token: `DeviceTokens` (satu token per `device_id`, 30 hari) dan aturan idle 14 hari di `AppServiceProvider`;
+    pembatas `mobile-auth` dan `mobile-code`; jawaban akun `Cache-Control: no-store`.
+  - Perubahan pada kode yang sudah ada tetap dalam daftar §4.1.3: #6 (jadwal `sanctum:prune-expired` dan pembersihan kode)
+    dan #7 (pembatas serta aturan idle token).
+  - `KONTRAK-API.md` v1.2-draf §4; 10 contoh kontrak baru. Seluruh 952 tes lulus; Pint dan Larastan bersih.
+- **Flutter:**
+  - Layar Login, Register (isian form situs dan pilihan negara), OTP (juga untuk verifikasi email), Reset Password,
+    Profile (kartu tamu berulang dan pengingat verifikasi email), Edit Profile, dan Change Password (termasuk password
+    pertama akun Google) memakai endpoint di atas.
+  - Demo akun, poin, dan menu Voucher di Profile dihapus. Tanpa server, akun tidak tersedia; demo booking yang tersisa
+    sampai Inkremen 3 punya tamu sendiri.
+  - 422 tes lulus. Ke server lokal, uji asap live seluruh endpoint akun lulus dengan kode dibaca dari log email, begitu
+    pula uji layar Windows: daftar, kode, profil, keluar, masuk, dan sesi yang dipulihkan.
+  - Laporan: `dominic_app/docs/FLUTTER_API_INKREMEN_2_AKUN.md`.
+- **Black-box** (tes di `tests/Feature/Api/Mobile/Account*Test.php`):
+  - Email tak terdaftar, password salah, akun tanpa password, dan akun yang dihapus dijawab sama persis.
+  - Kode salah: percobaan 1–4 `CODE_INVALID`, kelima `CODE_EXPIRED`, lalu kode yang benar pun ditolak.
+  - Kode ditolak tepat 30 menit setelah dikirim dan masih diterima satu detik sebelumnya.
+  - Kirim ulang pada detik ke-59 dijawab 429 dengan `Retry-After: 1`; pada detik ke-60 kode baru dikirim dan kode lama
+    tidak berlaku.
+  - Telepon: batasnya mengikuti form daftar dan profil situs (pola `Member::PHONE_PATTERN`, kolom 20 karakter), jadi 10,
+    11, 19, dan 20 digit diterima; 6 dan 21 digit ditolak. Syarat minimal 11 digit milik checkout situs dan diuji di
+    Inkremen 3.
+  - Akun Google baru dibuat (201, `new_member`), yang sudah tertaut masuk walaupun email Google-nya berbeda, dan email
+    yang sama ditautkan seperti situs.
+- **Selesai bila:** akun yang didaftarkan lewat API bisa masuk di halaman masuk situs, member situs bisa masuk di API, member
+  impor dengan MD5 masuk lewat API lalu password-nya di-hash ulang dan tetap diterima situs, token ditolak setelah 30 hari
+  dan setelah 14 hari tidak dipakai. Semua dibuktikan tes di atas. Di server lokal, akun yang dibuat uji asap aplikasi
+  juga masuk di halaman masuk situs, dan profil situs menampilkan data yang diisi lewat aplikasi.
+- **Belum:** uji di staging (perlu deploy, yang ikut menjalankan migrasi `member_auth_codes`) dan login Google di HP, yang
+  menunggu client OAuth hotel (M-14).
+- **Penyesuaian dari rencana dan kontrak lama:**
+  - Form daftar memakai isian situs (`first_name`, `last_name`, `phone`, `country_id`, `privacy`, `accepts_marketing`),
+    bukan `name` kontrak lama.
+  - Semua kode berlaku 30 menit, termasuk kode daftar (kontrak lama 10 menit), supaya email yang lewat antrean tetap
+    sempat dipakai.
+  - `device_name` tidak dipakai, karena token hanya diberi nama `device_id` (M-08).
+  - `email_verified` Google diputuskan `GoogleSignIn`, sama dengan situs: akun Google yang sudah tertaut tetap bisa masuk.
+
 ### Inkremen 3 — Pemesanan dan pembayaran
 
 | Sisi | Pekerjaan |
@@ -476,11 +528,15 @@ PR per repo per inkremen. Gerbang: `composer check` di Laravel; `flutter analyze
 ## 9. Langkah berikutnya
 
 Sudah selesai per 1 Desember 2026: M-01 sampai M-14 disetujui pembimbing, repo Flutter dirapikan, Inkremen 0 dan 1
-di-merge dan diuji di staging, dan kredensial Doku sandbox terpasang di staging.
+di-merge dan diuji di staging, kredensial Doku sandbox terpasang di staging, dan Inkremen 2 selesai di server lokal.
 
 1. Sesuaikan rumusan RM1 dan RM2 di proposal dengan M-01 dan M-02.
-2. Mulai Inkremen 2 (§5) di branch baru.
-3. Buat host hotel staging (`RUNBOOK-STAGING.md` §7), supaya tautan situs hotel di aplikasi bisa dibuka.
+2. Merge Inkremen 2, deploy ke staging (migrasi `member_auth_codes` ikut berjalan), lalu uji layar akun dengan
+   `env/staging.json`: daftar memakai email yang kotak masuknya bisa dibuka, karena kode dikirim sungguhan.
+3. Mulai Inkremen 3 (§5) di branch baru.
+4. Buat host hotel staging (`RUNBOOK-STAGING.md` §7), supaya tautan situs hotel di aplikasi bisa dibuka.
+5. Minta hotel membuat client OAuth Web dan Android di project Google Cloud-nya (M-14), supaya login Google bisa diuji di
+   HP.
 
 ---
 

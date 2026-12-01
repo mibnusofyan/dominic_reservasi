@@ -43,6 +43,7 @@
         <env name="MOBILE_API_ACCESS_KEY" value=""/>
         <env name="MOBILE_SITE_URL" value="https://example.test"/>
         <env name="MOBILE_HOTELS" value=""/>
+        <env name="MOBILE_GOOGLE_CLIENT_IDS" value=""/>
         <env name="SESSION_DRIVER" value="array"/>
         <env name="SESSION_SECURE_COOKIE" value="null"/>
         <env name="PULSE_ENABLED" value="false"/>

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Domain\Member\MemberAuthCode;
 use App\Domain\Payment\PaymentLog;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -18,8 +19,9 @@ Schedule::command('bookings:expire')->everyMinute()->withoutOverlapping();
 // Tagihan Doku yang masih menunggu ditanyakan statusnya, untuk pembayaran yang notifikasinya tidak sampai.
 Schedule::command('payments:reconcile')->everyFiveMinutes()->withoutOverlapping();
 
-// Catatan komunikasi dengan penyedia pembayaran yang lewat masa simpannya (config/payment.php) dihapus setiap malam.
-Schedule::command('model:prune', ['--model' => [PaymentLog::class]])->dailyAt('03:00')->withoutOverlapping();
+// Catatan komunikasi dengan penyedia pembayaran yang lewat masa simpannya (config/payment.php) dihapus setiap malam,
+// bersama kode email API mobile yang lebih tua dari dua hari (MemberAuthCode::prunable).
+Schedule::command('model:prune', ['--model' => [PaymentLog::class, MemberAuthCode::class]])->dailyAt('03:00')->withoutOverlapping();
 
 // Undangan ulasan sehari setelah tanggal check-out (matriks fitur D-07), dikirim pagi hari waktu hotel.
 Schedule::command('reviews:invite')->dailyAt('10:00')->withoutOverlapping();
@@ -28,3 +30,6 @@ Schedule::command('reviews:invite')->dailyAt('10:00')->withoutOverlapping();
 // atau menghapus gambar saat ukuran turunannya masih dibuat antrean: pekerja antrean menulis berkasnya setelah
 // foldernya terhapus. Disk media (public) hanya berisi folder media, jadi tidak ada berkas lain yang ikut terhapus.
 Schedule::command('media-library:clean --force')->dailyAt('03:30')->withoutOverlapping();
+
+// Token aplikasi mobile yang sudah sehari kedaluwarsa dihapus setiap malam.
+Schedule::command('sanctum:prune-expired', ['--hours' => 24])->dailyAt('03:40')->withoutOverlapping();

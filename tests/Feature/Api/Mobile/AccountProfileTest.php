@@ -214,3 +214,33 @@ it('menerapkan jeda 60 detik untuk kode verifikasi email', function (): void {
     $this->withToken($token)->postJson('/api/mobile/v1/me/email/verification')->assertStatus(202);
     $this->withToken($token)->postJson('/api/mobile/v1/me/email/verification')->assertTooManyRequests();
 });
+
+// Ditemukan saat uji staging 1 Desember 2026: firewall host staging menolak PATCH dan PUT sebelum sampai ke Laravel, jadi
+// aplikasi mengirimnya sebagai POST dengan X-HTTP-Method-Override (KONTRAK-API.md §1.1), seperti form situs memakai _method.
+it('menerima PATCH dan PUT yang dikirim sebagai POST dengan X-HTTP-Method-Override', function (): void {
+    $member = MobileAccount::member();
+    $token = MobileAccount::token($member);
+
+    $this->withToken($token)
+        ->postJson('/api/mobile/v1/me', ['phone' => '0812 9999 0000'], ['X-HTTP-Method-Override' => 'PATCH'])
+        ->assertOk()
+        ->assertJsonPath('data.phone', '0812 9999 0000');
+
+    app('auth')->forgetGuards();
+    $this->withToken($token)
+        ->postJson('/api/mobile/v1/me/password', [
+            'current_password' => MobileAccount::PASSWORD,
+            'password' => 'password-baru-1',
+            'password_confirmation' => 'password-baru-1',
+        ], ['X-HTTP-Method-Override' => 'PUT'])
+        ->assertOk()
+        ->assertJsonPath('data.has_password', true);
+
+    // Tanpa header, POST ke alamat itu tetap metode yang salah.
+    app('auth')->forgetGuards();
+    $this->withToken($token)->postJson('/api/mobile/v1/me', ['first_name' => 'Rina'])
+        ->assertStatus(405)
+        ->assertJsonPath('error.code', 'METHOD_NOT_ALLOWED');
+
+    expect($member->refresh()->phone)->toBe('0812 9999 0000');
+});

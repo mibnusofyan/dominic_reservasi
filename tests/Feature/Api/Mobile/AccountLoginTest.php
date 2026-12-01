@@ -204,3 +204,16 @@ it('mengirim Cache-Control no-store di jawaban akun, juga galatnya', function ()
         ->and($this->withToken(MobileAccount::token($member, 'perangkat-ketiga'))->getJson('/api/mobile/v1/me')->headers->get('Cache-Control'))
         ->toBe('no-store, private');
 });
+
+// Ditemukan saat uji staging 1 Desember 2026: token ditolak sebelum middleware akun berjalan.
+it('mengirim Cache-Control no-store juga saat token tidak ada atau tidak sah', function (): void {
+    app('auth')->forgetGuards();
+    $this->getJson('/api/mobile/v1/me')
+        ->assertUnauthorized()
+        ->assertHeader('Cache-Control', 'no-store, private');
+
+    app('auth')->forgetGuards();
+    $this->withToken('1|tokenpalsu')->patchJson('/api/mobile/v1/me', ['first_name' => 'Rina'])
+        ->assertUnauthorized()
+        ->assertHeader('Cache-Control', 'no-store, private');
+});

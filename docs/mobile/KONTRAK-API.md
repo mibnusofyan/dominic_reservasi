@@ -1,6 +1,6 @@
 # Kontrak API Mobile — Dominic Groups
 
-> **Status:** v1.2-draf, berlaku untuk `/api/mobile/v1` di project ini (Laravel 13); endpoint Inkremen 0–2 sudah ada
+> **Status:** v1.2.1-draf, berlaku untuk `/api/mobile/v1` di project ini (Laravel 13); endpoint Inkremen 0–2 sudah ada
 > **Tanggal:** 1 Desember 2026
 > **Acuan:** `docs/mobile/RENCANA-PENGEMBANGAN.md` (§4.1, §5)
 >
@@ -14,6 +14,8 @@
 >   promo, dan acara.
 > - v1.2-draf (1 Desember 2026): akun Inkremen 2 (§4): login email dan Google, pendaftaran dengan kode, lupa password,
 >   profil, ganti password, verifikasi email, negara, dan tamu berulang. Perbedaan dengan kontrak lama pindah ke §5.
+> - v1.2.1-draf (1 Desember 2026), dari uji staging: `PATCH`, `PUT`, dan `DELETE` lewat `POST` dengan
+>   `X-HTTP-Method-Override` (§1.1), dan jawaban 401 karena token juga `Cache-Control: no-store`.
 
 ---
 
@@ -26,6 +28,10 @@
 - **Header permintaan:** `Accept: application/json`; `Accept-Language: id` atau `en` (§1.3); `Content-Type: application/json`
   untuk permintaan yang membawa isi; `Authorization: Bearer <token>` untuk endpoint ber-token (§4.1); `X-Api-Key` di
   staging (§1.5).
+- **Metode:** `PATCH`, `PUT`, dan `DELETE` boleh dikirim sebagai `POST` dengan header `X-HTTP-Method-Override` berisi
+  metodenya; Laravel merutekannya sebagai metode itu. Aplikasi selalu memakai cara ini, karena firewall sebagian host,
+  termasuk staging, menolak ketiga metode itu dengan 403 sebelum sampai ke Laravel. Form situs memakai prinsip yang sama
+  lewat isian `_method`. Tanpa header itu, `POST` ke alamat yang hanya menerima metode lain dijawab 405.
 - **Berhasil:** `{ "data": …, "meta": { … } }`. `meta` selalu objek, `{}` bila kosong.
 - **Galat:** `{ "error": { "code": "…", "message": "…", "fields": { … } } }`. `fields` hanya ada untuk galat validasi.
   Galat tertentu menambah data di objek `error` (disebut per endpoint). Aplikasi bercabang menurut `code`, bukan `message`;
@@ -357,7 +363,8 @@ muncul di situs memakai teks situs (`lang/{id,en}/site.php`).
   (`sanctum:prune-expired`).
 - 401 `UNAUTHENTICATED` berarti token tidak ada, salah, dicabut, kedaluwarsa, lewat batas idle, atau membernya sudah dihapus.
   Aplikasi menghapus token dan meminta login ulang.
-- Endpoint di bagian ini mengirim `Cache-Control: no-store, private`, kecuali `GET /countries`.
+- Endpoint di bagian ini mengirim `Cache-Control: no-store, private`, kecuali `GET /countries`, termasuk jawaban galatnya
+  dan 401 karena token tidak ada atau tidak sah.
 
 ### 4.2 Objek
 

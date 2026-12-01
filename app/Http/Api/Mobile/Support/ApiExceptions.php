@@ -34,7 +34,12 @@ final class ApiExceptions
         return match (true) {
             $exception instanceof HttpResponseException => null,
             $exception instanceof ValidationException => ApiResponse::error(ErrorCode::ValidationFailed, fields: $exception->errors()),
-            $exception instanceof AuthenticationException => ApiResponse::error(ErrorCode::Unauthenticated),
+            // Token tidak ada atau tidak sah. Ditolak sebelum middleware akun yang memasang no-store berjalan, jadi
+            // header itu dipasang di sini (KONTRAK-API.md §4.1).
+            $exception instanceof AuthenticationException => ApiResponse::error(
+                ErrorCode::Unauthenticated,
+                headers: ['Cache-Control' => 'no-store, private'],
+            ),
             $exception instanceof HttpExceptionInterface => self::http($exception),
             default => ApiResponse::error(ErrorCode::ServerError),
         };

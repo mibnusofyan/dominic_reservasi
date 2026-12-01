@@ -1,0 +1,27 @@
+{
+    "error": {
+        "code": "VALIDATION_FAILED",
+        "message": "Data belum lengkap atau tidak valid.",
+        "fields": {
+            "first_name": [
+                "Nama depan wajib diisi."
+            ],
+            "email": [
+                "Email harus berupa alamat email yang benar."
+            ],
+            "phone": [
+                "Format nomor telepon tidak benar."
+            ],
+            "country_id": [
+                "Negara yang dipilih tidak tersedia."
+            ],
+            "password": [
+                "Konfirmasi password tidak cocok.",
+                "Password paling sedikit 8 karakter."
+            ],
+            "privacy": [
+                "Centang persetujuan kebijakan privasi untuk mendaftar."
+            ]
+        }
+    }
+}

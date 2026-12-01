@@ -24,17 +24,29 @@ enum ErrorCode: string
     case MobileApiDisabled = 'MOBILE_API_DISABLED';
     case ServiceUnavailable = 'SERVICE_UNAVAILABLE';
 
+    // Akun (KONTRAK-API.md §4.6).
+    case InvalidCredentials = 'INVALID_CREDENTIALS';
+    case GoogleTokenInvalid = 'GOOGLE_TOKEN_INVALID';
+    case GoogleEmailUnverified = 'GOOGLE_EMAIL_UNVERIFIED';
+    case AccountUnavailable = 'ACCOUNT_UNAVAILABLE';
+    case EmailAlreadyVerified = 'EMAIL_ALREADY_VERIFIED';
+    case CodeInvalid = 'CODE_INVALID';
+    case CodeExpired = 'CODE_EXPIRED';
+    case ProviderUnavailable = 'PROVIDER_UNAVAILABLE';
+
     public function status(): int
     {
         return match ($this) {
-            self::ValidationFailed => 422,
-            self::Unauthenticated => 401,
-            self::AccessKeyInvalid, self::Forbidden => 403,
+            self::ValidationFailed, self::CodeInvalid, self::CodeExpired => 422,
+            self::Unauthenticated, self::InvalidCredentials, self::GoogleTokenInvalid => 401,
+            self::AccessKeyInvalid, self::Forbidden, self::GoogleEmailUnverified, self::AccountUnavailable => 403,
             self::NotFound => 404,
             self::MethodNotAllowed => 405,
+            self::EmailAlreadyVerified => 409,
             self::RateLimited => 429,
             self::BadRequest => 400,
             self::ServerError => 500,
+            self::ProviderUnavailable => 502,
             self::MobileApiDisabled, self::ServiceUnavailable => 503,
         };
     }

@@ -1,0 +1,11 @@
+{
+    "error": {
+        "code": "CODE_INVALID",
+        "message": "Kode salah.",
+        "fields": {
+            "code": [
+                "Kode salah."
+            ]
+        }
+    }
+}

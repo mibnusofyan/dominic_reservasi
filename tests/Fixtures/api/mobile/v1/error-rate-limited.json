@@ -1,0 +1,6 @@
+{
+    "error": {
+        "code": "RATE_LIMITED",
+        "message": "Kode baru bisa diminta lagi dalam 60 detik."
+    }
+}

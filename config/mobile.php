@@ -34,4 +34,18 @@ return [
         static fn (string $code): string => strtoupper(trim($code)),
         explode(',', (string) env('MOBILE_HOTELS', '')),
     ))),
+
+    /*
+    | Login Google dari aplikasi (docs/mobile/KONTRAK-API.md §4.4.2). ID token diterima bila penerimanya (aud) salah satu
+    | client ID ini, dipisah koma. Bawaannya client OAuth "Web" situs (GOOGLE_CLIENT_ID), yang juga dipakai aplikasi sebagai
+    | serverClientId. Kosong berarti login Google aplikasi belum tersedia (503).
+    */
+    'google' => [
+        'client_ids' => array_values(array_filter(array_map(
+            trim(...),
+            explode(',', (string) env('MOBILE_GOOGLE_CLIENT_IDS', (string) env('GOOGLE_CLIENT_ID', ''))),
+        ))),
+        'certs_url' => 'https://www.googleapis.com/oauth2/v3/certs',
+        'timeout_seconds' => 5,
+    ],
 ];

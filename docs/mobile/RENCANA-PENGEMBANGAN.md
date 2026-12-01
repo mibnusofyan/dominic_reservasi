@@ -439,8 +439,20 @@ PR per repo per inkremen. Gerbang: `composer check` di Laravel; `flutter analyze
   impor dengan MD5 masuk lewat API lalu password-nya di-hash ulang dan tetap diterima situs, token ditolak setelah 30 hari
   dan setelah 14 hari tidak dipakai. Semua dibuktikan tes di atas. Di server lokal, akun yang dibuat uji asap aplikasi
   juga masuk di halaman masuk situs, dan profil situs menampilkan data yang diisi lewat aplikasi.
-- **Belum:** uji di staging (perlu deploy, yang ikut menjalankan migrasi `member_auth_codes`) dan login Google di HP, yang
-  menunggu client OAuth hotel (M-14).
+- **Staging (1 Desember 2026),** setelah deploy merge PR #57 (`9bc13aa`):
+  - Pemeriksaan tanpa akun lulus: daftar negara, login dengan email tak terdaftar (401), verifikasi tanpa pendaftaran,
+    isian daftar yang salah, token yang tidak ada atau palsu, dan token Google palsu. Jawaban yang terakhir
+    `GOOGLE_TOKEN_INVALID`, jadi client ID Google sudah terpasang di staging.
+  - Lewat aplikasi Windows, pengguna mendaftar, memverifikasi dengan kode dari log server, keluar, masuk lagi, mengubah
+    telepon, dan mengganti password: semuanya lulus. Staging memakai `MAIL_MAILER=log` (`RUNBOOK-STAGING.md` §9), jadi
+    kode dibaca dari `storage/logs`, bukan dari kotak masuk.
+  - Temuan 1: LiteSpeed staging menolak `PATCH` dan `PUT` dengan halaman 403 sebelum sampai ke Laravel, kemungkinan
+    karena aturan ModSecurity host. Aplikasi kini mengirim keduanya sebagai `POST` dengan `X-HTTP-Method-Override`
+    (KONTRAK §1.1), seperti form situs memakai `_method`; sesudahnya ubah telepon dan ganti password lulus.
+  - Temuan 2: semua popup aplikasi gagal tampil di jendela yang lebih lebar dari sekitar 413 px, karena lebar minimalnya
+    (90% layar) melewati maksimal 372 px. Bug ini dari desain awal; diperbaiki dan diuji di jendela lebar.
+  - Temuan 3: jawaban 401 karena token tidak ada atau salah belum `Cache-Control: no-store`; diperbaiki.
+- **Belum:** login Google di HP, yang menunggu client OAuth hotel (M-14), dan uji di HP.
 - **Penyesuaian dari rencana dan kontrak lama:**
   - Form daftar memakai isian situs (`first_name`, `last_name`, `phone`, `country_id`, `privacy`, `accepts_marketing`),
     bukan `name` kontrak lama.
@@ -517,6 +529,8 @@ PR per repo per inkremen. Gerbang: `composer check` di Laravel; `flutter analyze
 | Cutover sistem baru tertunda | API dan UAT di staging tidak bergantung pada cutover; hanya rilis yang menunggu |
 | Kredensial Doku sandbox belum ada (seperti K-04 lama) | Sudah terpasang di staging bersama Notification URL-nya (30 November 2026, `RUNBOOK-STAGING.md` §6.4); pengembangan lokal tetap memakai pembayaran tiruan |
 | Email kode terlambat karena antrean | Pekerja antrean dipantau; kirim ulang dengan jeda 60 detik |
+| Staging tidak mengirim email (`MAIL_MAILER=log`, `RUNBOOK-STAGING.md` §9) | Kode uji dibaca dari log server; penyedia email sungguhan baru dipasang setelah ada pengalih email di luar produksi |
+| Firewall host menolak `PATCH`, `PUT`, dan `DELETE` dengan 403 (terjadi di staging) | Aplikasi mengirim ketiganya sebagai `POST` dengan `X-HTTP-Method-Override`, yang dibaca Laravel (KONTRAK §1.1) |
 | Pendaftaran oleh bot tanpa Turnstile | Pembatas per IP dan per email; akun baru tidak bisa booking sebelum emailnya terbukti |
 | URL gambar relatif | `SiteUrl` dan `MOBILE_SITE_URL`, diperiksa tes kontrak |
 | Aturan bisnis bercabang antara situs dan aplikasi | API hanya memanggil `app/Domain`, tidak menyalin aturan; tes konsistensi §6 |
@@ -527,16 +541,16 @@ PR per repo per inkremen. Gerbang: `composer check` di Laravel; `flutter analyze
 
 ## 9. Langkah berikutnya
 
-Sudah selesai per 1 Desember 2026: M-01 sampai M-14 disetujui pembimbing, repo Flutter dirapikan, Inkremen 0 dan 1
-di-merge dan diuji di staging, kredensial Doku sandbox terpasang di staging, dan Inkremen 2 selesai di server lokal.
+Sudah selesai per 1 Desember 2026: M-01 sampai M-14 disetujui pembimbing, repo Flutter dirapikan, Inkremen 0 sampai 2
+di-merge dan diuji di staging, dan kredensial Doku sandbox terpasang di staging.
 
 1. Sesuaikan rumusan RM1 dan RM2 di proposal dengan M-01 dan M-02.
-2. Merge Inkremen 2, deploy ke staging (migrasi `member_auth_codes` ikut berjalan), lalu uji layar akun dengan
-   `env/staging.json`: daftar memakai email yang kotak masuknya bisa dibuka, karena kode dikirim sungguhan.
-3. Mulai Inkremen 3 (§5) di branch baru.
-4. Buat host hotel staging (`RUNBOOK-STAGING.md` §7), supaya tautan situs hotel di aplikasi bisa dibuka.
-5. Minta hotel membuat client OAuth Web dan Android di project Google Cloud-nya (M-14), supaya login Google bisa diuji di
+2. Mulai Inkremen 3 (§5) di branch baru.
+3. Buat host hotel staging (`RUNBOOK-STAGING.md` §7), supaya tautan situs hotel di aplikasi bisa dibuka.
+4. Minta hotel membuat client OAuth Web dan Android di project Google Cloud-nya (M-14), supaya login Google bisa diuji di
    HP.
+
+Uji akun di staging membaca kode dari log server, karena staging tidak mengirim email (`RUNBOOK-STAGING.md` §9).
 
 ---
 

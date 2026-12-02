@@ -553,8 +553,10 @@ PR per repo per inkremen. Gerbang: `composer check` di Laravel; `flutter analyze
 | Black-box | Rating 0/1/5/6; komentar melebihi batas; booking belum check-out; ulasan kedua untuk booking yang sama |
 | Selesai bila | Ulasan dari aplikasi masuk moderasi panel admin; setelah diterbitkan tampil di aplikasi dan situs |
 
-**Status Inkremen 4 (2 Desember 2026).** Laravel di branch `mobile-api-review`, Flutter di branch
-`api-baru-ulasan-2026-12-02`:
+**Status Inkremen 4 (2 Desember 2026).** Di-merge lewat
+[mibnusofyan/dominic_reservasi#61](https://github.com/mibnusofyan/dominic_reservasi/pull/61) (Laravel, branch
+`mobile-api-review`) dan [mibnusofyan/dominic_mobile#13](https://github.com/mibnusofyan/dominic_mobile/pull/13)
+(Flutter, branch `api-baru-ulasan-2026-12-02`):
 - **Laravel:**
   - `POST /me/bookings/{code}/review` di `ReviewController` API, dengan alur formulir ulasan situs: syarat
     `Booking::isReviewable()` (lunas dan tanggal check-out sudah lewat), aturan validasi formulir situs (penilaian
@@ -585,11 +587,29 @@ PR per repo per inkremen. Gerbang: `composer check` di Laravel; `flutter analyze
     dibatalkan: 409 `REVIEW_NOT_ALLOWED`. Check-out kemarin bisa diulas.
   - Ulasan kedua untuk booking yang sama: 409 `REVIEW_ALREADY_SUBMITTED` dan ulasan pertama tidak berubah; begitu pula
     kiriman bersamaan (indeks unik) dan booking yang sudah diulas lewat formulir situs.
-- **Selesai bila** (di tes Pest): ulasan dari aplikasi tampil di panel admin, Ulasan, dengan status Menunggu moderasi;
-  setelah staf menampilkan dan membalasnya, ulasan itu tampil di `GET /hotels/{id}/reviews`, di beranda situs, dan di
-  detail booking pemiliknya dengan balasannya. Di server lokal, uji asap aplikasi menulis ulasan; setelah ulasan itu
-  ditampilkan dan dibalas di database lokal, aplikasi dan beranda situs lokal menampilkannya. Uji di staging menunggu
-  merge dan deploy.
+- **Selesai bila:** terpenuhi di staging pada 2 Desember 2026, kecuali tampilan beranda situs hotel di staging, yang
+  menunggu host hotel staging.
+  - Tes Pest: ulasan dari aplikasi tampil di panel admin, Ulasan, dengan status Menunggu moderasi; setelah staf
+    menampilkan dan membalasnya, ulasan itu tampil di `GET /hotels/{id}/reviews`, di beranda situs, dan di detail booking
+    pemiliknya dengan balasannya.
+  - Server lokal: uji asap aplikasi menulis ulasan; setelah ulasan itu ditampilkan dan dibalas di database lokal,
+    aplikasi dan beranda situs lokal menampilkannya.
+  - Staging: rincian di bawah.
+- **Staging (2 Desember 2026),** setelah deploy merge PR #61 (`c463d58`):
+  - Pemeriksaan tanpa akun lulus: `POST /me/bookings/{code}/review` tanpa token atau dengan token palsu 401 dengan
+    `no-store`, dalam bahasa permintaan; tanpa kunci akses 403; metode `GET` 405. `GET /config` mengirim batas komentar
+    2000.
+  - Booking A dan B dari uji Inkremen 3 menginap 2–3 Desember, jadi baru bisa diulas mulai 4 Desember. Atas pilihan
+    pengguna, booking lunas `UJI-ULASAN-STG` (menginap 25–26 November) dibuat lewat tinker di server untuk member, hotel,
+    dan kamar booking A, dengan catatan data uji di permintaan khusus.
+  - Lewat aplikasi Windows, pengguna menulis ulasan 4 bintang untuk booking itu. Ulasan masuk panel admin, Ulasan, sebagai
+    Menunggu moderasi; atas izin pengguna, ulasan itu ditampilkan dan dibalas lewat Claude in Chrome.
+  - Sesudahnya `GET /hotels/1/reviews` mengirim ulasan itu dengan balasan hotel dan `replied_at`, rating hotel menjadi 4.0
+    dari 1 ulasan, dan detail booking di aplikasi menampilkan balasan hotel.
+  - Beranda situs hotel belum bisa dibuka di staging karena host hotelnya belum terdaftar di DNS (`RUNBOOK-STAGING.md`
+    §7). Atas pilihan pengguna, bagian itu memakai `GET /hotels/{id}/reviews`, yang memakai saringan ulasan tampil yang
+    sama dengan beranda, ditambah bukti beranda lokal dan tes Pest.
+  - Bukti: `dominic_app/docs/baseline/2026-12-02-api-ulasan-staging/`, tanpa data tamu.
 - **Penyesuaian dari rencana:**
   - Isian diperiksa lebih dulu, baru bookingnya, seperti endpoint pemesanan; situs memeriksa booking lebih dulu karena
     formulirnya dibuka lewat tautan bertanda tangan.
@@ -599,8 +619,7 @@ PR per repo per inkremen. Gerbang: `composer check` di Laravel; `flutter analyze
   - Terjemahan memakai pasangan teks di tempat (`context.tr`), bukan berkas ARB; label yang sejak awal berbahasa Inggris
     di mode Indonesia tidak diubah.
   - Jawaban FAQ Pusat Bantuan diterjemahkan apa adanya; sebagian berasal dari aplikasi demo dan perlu ditinjau hotel.
-- **Belum:** uji staging (ulasan dari aplikasi masuk moderasi panel admin staging, lalu tampil di aplikasi dan situs
-  setelah diterbitkan) dan uji di HP.
+- **Belum:** beranda situs hotel di staging (menunggu host hotel staging) dan uji di HP.
 
 ### Inkremen 5 — UAT dan rilis
 
@@ -665,17 +684,16 @@ PR per repo per inkremen. Gerbang: `composer check` di Laravel; `flutter analyze
 ## 9. Langkah berikutnya
 
 Sudah selesai per 2 Desember 2026: M-01 sampai M-14 disetujui pembimbing, repo Flutter dirapikan, dan Inkremen 0
-sampai 3 di-merge dan diuji di staging, termasuk pembayaran Doku sandbox lewat notifikasi dan lewat polling. Inkremen 4
-selesai di lokal (§5) dan menunggu review, merge, dan uji staging.
+sampai 4 di-merge dan diuji di staging, termasuk pembayaran Doku sandbox lewat notifikasi dan lewat polling, serta
+ulasan dari aplikasi yang dimoderasi di panel admin.
 
 1. Sesuaikan rumusan RM1 dan RM2 di proposal dengan M-01 dan M-02.
-2. Merge Inkremen 4, deploy ke staging, lalu uji ulasan di sana: tulis ulasan dari aplikasi untuk booking staging yang
-   sudah check-out, tampilkan dan balas di panel admin, lalu periksa aplikasi dan beranda situs.
-3. Mulai Inkremen 5 (§5): hapus akun (M-11), UAT, dan persiapan rilis.
-4. Buat host hotel staging (`RUNBOOK-STAGING.md` §7), supaya tautan situs hotel di aplikasi bisa dibuka.
-5. Minta hotel membuat client OAuth Web dan Android di project Google Cloud-nya (M-14), supaya login Google bisa diuji di
+2. Mulai Inkremen 5 (§5): hapus akun (M-11), UAT, dan persiapan rilis.
+3. Buat host hotel staging (`RUNBOOK-STAGING.md` §7), supaya tautan situs hotel di aplikasi bisa dibuka dan ulasan yang
+   tampil bisa dilihat di beranda hotel staging.
+4. Minta hotel membuat client OAuth Web dan Android di project Google Cloud-nya (M-14), supaya login Google bisa diuji di
    HP.
-6. Minta hotel meninjau jawaban FAQ Pusat Bantuan aplikasi; sebagian berasal dari aplikasi demo.
+5. Minta hotel meninjau jawaban FAQ Pusat Bantuan aplikasi; sebagian berasal dari aplikasi demo.
 
 Uji akun di staging membaca kode dari log server, karena staging tidak mengirim email (`RUNBOOK-STAGING.md` §9). Uji
 pembayaran lewat polling mengalihkan sementara Notify URL kanal yang dipakai di Back Office Doku ke alamat staging yang

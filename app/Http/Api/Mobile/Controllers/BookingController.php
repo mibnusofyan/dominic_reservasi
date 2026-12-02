@@ -89,7 +89,7 @@ final class BookingController
 
         /** @var Booking $booking */
         $booking = $payment->booking;
-        $booking->load(['hotel', 'rooms.room.media', 'payments', 'nights', 'discounts']);
+        $booking->load([...BookingResource::WITH, ...BookingResource::DETAIL_WITH]);
 
         return ApiResponse::ok(BookingResource::detail($booking), status: 201);
     }

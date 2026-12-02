@@ -15,6 +15,7 @@ use App\Http\Api\Mobile\Controllers\MyBookingController;
 use App\Http\Api\Mobile\Controllers\PasswordController;
 use App\Http\Api\Mobile\Controllers\ProfileController;
 use App\Http\Api\Mobile\Controllers\RegisterController;
+use App\Http\Api\Mobile\Controllers\ReviewController;
 use App\Http\Api\Mobile\Controllers\RoomController;
 use App\Http\Api\Mobile\Middleware\Idempotent;
 use App\Http\Api\Mobile\Middleware\PreventCaching;
@@ -86,5 +87,8 @@ Route::middleware(PreventCaching::class)->group(function () use ($code): void {
         Route::get('me/bookings/{code}/payment-status', [MyBookingController::class, 'paymentStatus'])->where('code', $code)
             ->middleware('throttle:mobile-payment-status')->name('me.bookings.payment-status');
         Route::get('me/bookings/{code}/invoice', [MyBookingController::class, 'invoice'])->where('code', $code)->name('me.bookings.invoice');
+
+        // Inkremen 4: ulasan dari riwayat booking (KONTRAK-API.md §6, keputusan M-12), dimoderasi staf seperti ulasan situs.
+        Route::post('me/bookings/{code}/review', [ReviewController::class, 'store'])->where('code', $code)->name('me.bookings.review');
     });
 });

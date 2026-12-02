@@ -50,7 +50,7 @@ final class MyBookingController
 
     public function show(Request $request, string $code): JsonResponse
     {
-        return ApiResponse::ok(BookingResource::detail(self::booking($request, $code, ['nights', 'discounts'])));
+        return ApiResponse::ok(BookingResource::detail(self::booking($request, $code, BookingResource::DETAIL_WITH)));
     }
 
     /**

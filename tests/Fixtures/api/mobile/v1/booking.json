@@ -54,7 +54,9 @@
         "invoice_url": null,
         "paid_at": null,
         "cancelled_at": null,
-        "payment_received_after_close": false
+        "payment_received_after_close": false,
+        "reviewable": false,
+        "review": null
     },
     "meta": {}
 }

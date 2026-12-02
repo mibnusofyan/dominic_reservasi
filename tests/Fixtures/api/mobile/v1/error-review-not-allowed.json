@@ -1,0 +1,6 @@
+{
+    "error": {
+        "code": "REVIEW_NOT_ALLOWED",
+        "message": "Ulasan bisa ditulis setelah menginap, untuk booking yang sudah lunas."
+    }
+}

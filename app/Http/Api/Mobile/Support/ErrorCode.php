@@ -46,6 +46,10 @@ enum ErrorCode: string
     case PaymentProviderUnavailable = 'PAYMENT_PROVIDER_UNAVAILABLE';
     case PaymentNotConfigured = 'PAYMENT_NOT_CONFIGURED';
 
+    // Ulasan (KONTRAK-API.md §6.4).
+    case ReviewNotAllowed = 'REVIEW_NOT_ALLOWED';
+    case ReviewAlreadySubmitted = 'REVIEW_ALREADY_SUBMITTED';
+
     public function status(): int
     {
         return match ($this) {
@@ -57,7 +61,7 @@ enum ErrorCode: string
             self::NotFound => 404,
             self::MethodNotAllowed => 405,
             self::EmailAlreadyVerified, self::RoomUnavailable, self::ExtrabedUnavailable, self::PriceChanged,
-            self::RequestInProgress => 409,
+            self::RequestInProgress, self::ReviewNotAllowed, self::ReviewAlreadySubmitted => 409,
             self::RateLimited => 429,
             self::BadRequest => 400,
             self::ServerError => 500,

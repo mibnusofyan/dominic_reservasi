@@ -3,9 +3,12 @@
 declare(strict_types=1);
 
 use App\Domain\Booking\Booking;
+use App\Domain\Booking\SettleBooking;
 use App\Domain\Catalog\Room;
 use App\Domain\Member\AuthCodePurpose;
 use App\Domain\Member\Member;
+use App\Domain\Member\Review;
+use App\Domain\Member\ReviewStatus;
 use App\Domain\Payment\Payment;
 use App\Domain\Promotion\LoyaltyTier;
 use App\Http\Api\Mobile\Middleware\Idempotent;
@@ -182,6 +185,77 @@ it('sama dengan contoh kontrak pemesanan', function (string $name, Closure $requ
     }, 422],
     'error-email-not-verified' => ['error-email-not-verified', fn (): TestResponse => contractPlace(member: ['email_verified_at' => null]), 403],
 ]);
+
+// Inkremen 4: ulasan. Booking contoh dibayar, tamu menginap 4–6 Desember 2026, lalu menulis ulasan sehari kemudian
+// (contractStayed). Ulasan contoh mendapat id tetap, karena auto-increment MariaDB tidak ikut mundur saat transaksi tes
+// dibatalkan.
+it('sama dengan contoh kontrak ulasan', function (string $name, Closure $request, int $status): void {
+    Notification::fake();
+    MobileAccount::countries();
+    Review::creating(static function (Review $review): void {
+        $review->setAttribute('id', 1002);
+    });
+
+    assertMobileContract($request()->assertStatus($status), $name);
+})->with([
+    'review' => ['review', fn (): TestResponse => contractReview(contractStayed()), 201],
+    'booking-reviewed' => ['booking-reviewed', function (): TestResponse {
+        contractReview(contractStayed())->assertCreated();
+
+        // Keesokan harinya staf menampilkan ulasan itu di situs dan membalasnya (panel admin).
+        test()->travelTo(CarbonImmutable::parse('2026-12-08 09:00:00'));
+        Review::query()->whereKey(1002)->update([
+            'status' => ReviewStatus::Published,
+            'published_at' => now(),
+            'reply' => 'Terima kasih sudah menginap, Kak Rina. Sampai jumpa lagi!',
+            'replied_at' => now(),
+        ]);
+        test()->travel(30)->minutes();
+
+        return test()->getJson(MobileBooking::API.'me/bookings/DM-7K3QXM');
+    }, 200],
+    'error-review-not-allowed' => ['error-review-not-allowed', fn (): TestResponse => contractReview(contractBooking()), 409],
+    'error-review-already-submitted' => ['error-review-already-submitted', function (): TestResponse {
+        $code = contractStayed();
+        contractReview($code)->assertCreated();
+
+        return contractReview($code, ['rating' => 4, 'comment' => null]);
+    }, 409],
+    'error-validation-review' => ['error-validation-review', fn (): TestResponse => contractReview(contractStayed(), [
+        'rating' => 0,
+        'comment' => str_repeat('a', 2001),
+    ]), 422],
+]);
+
+/**
+ * Booking contoh (contractBooking) yang dibayar lima menit setelah dipesan, dengan waktu dimajukan ke 7 Desember 2026
+ * 10.00, sehari setelah check-out: booking selesai yang bisa diulas.
+ */
+function contractStayed(): string
+{
+    $code = contractBooking();
+
+    test()->travel(5)->minutes();
+    $payment = Payment::query()->where('invoice_number', $code)->sole();
+    app(SettleBooking::class)->paid($payment, $payment->amount, 'QRIS');
+    test()->travelTo(CarbonImmutable::parse('2026-12-07 10:00:00'));
+
+    return $code;
+}
+
+/**
+ * POST /me/bookings/{code}/review untuk member contoh, dengan isian contoh.
+ *
+ * @param  array<string, mixed>  $overrides
+ */
+function contractReview(string $code, array $overrides = []): TestResponse
+{
+    return test()->postJson(MobileBooking::API.'me/bookings/'.$code.'/review', [
+        'rating' => 5,
+        'comment' => 'Kamar luas dan tenang. Penjemputan di stasiun tepat waktu.',
+        ...$overrides,
+    ]);
+}
 
 /**
  * POST /bookings untuk member contoh dengan isian contoh MobileBooking.

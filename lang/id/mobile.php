@@ -25,6 +25,16 @@ return [
         'CODE_INVALID' => 'Kode salah.',
         'CODE_EXPIRED' => 'Kode sudah tidak berlaku. Minta kode baru.',
         'PROVIDER_UNAVAILABLE' => 'Layanan Google sedang tidak dapat dihubungi. Coba lagi nanti.',
+        'EMAIL_NOT_VERIFIED' => 'Verifikasi email Anda terlebih dahulu sebelum memesan.',
+        'ROOM_UNAVAILABLE' => 'Kamar ini tidak lagi bisa dipesan untuk tanggal ini.',
+        'EXTRABED_UNAVAILABLE' => 'Extrabed tidak lagi tersedia untuk tanggal ini. Kurangi jumlah extrabed.',
+        'EXTRABED_NOT_ALLOWED' => 'Kamar ini tidak bisa ditambah extrabed.',
+        'PROMO_CODE_REJECTED' => 'Kode promo tidak bisa dipakai.',
+        'PRICE_CHANGED' => 'Harga berubah. Periksa rincian terbaru, lalu pesan lagi.',
+        'IDEMPOTENCY_KEY_REUSED' => 'Kunci permintaan ini sudah dipakai untuk pesanan lain.',
+        'REQUEST_IN_PROGRESS' => 'Pesanan yang sama masih diproses. Tunggu sebentar.',
+        'PAYMENT_PROVIDER_UNAVAILABLE' => 'Pembayaran online sedang tidak bisa dibuat. Coba lagi beberapa saat lagi.',
+        'PAYMENT_NOT_CONFIGURED' => 'Pembayaran online belum tersedia di hotel ini.',
     ],
 
     // Nama isian di pesan validasi (MobileRequest).
@@ -49,6 +59,14 @@ return [
         'code' => 'kode',
         'device_id' => 'ID perangkat',
         'id_token' => 'token Google',
+        'room_id' => 'kamar',
+        'extrabeds' => 'jumlah extrabed',
+        'promo_code' => 'kode promo',
+        'expected_amount' => 'tagihan',
+        'guest_name' => 'nama tamu',
+        'pickup_point' => 'titik penjemputan',
+        'special_request' => 'permintaan khusus',
+        'idempotency_key' => 'Idempotency-Key',
     ],
 
     'validation' => [
@@ -56,6 +74,24 @@ return [
         'check_out_order' => 'Tanggal check-out harus setelah tanggal check-in.',
         'max_nights' => 'Lama menginap paling lama :max malam.',
         'code_format' => 'Kode terdiri dari 6 angka.',
+        'room_unknown' => 'Kamar tidak ditemukan.',
+        'phone_digits' => 'Nomor telepon minimal 11 digit.',
+        'idempotency_key' => 'Header Idempotency-Key wajib berisi UUID.',
+    ],
+
+    // Halaman untuk booking aplikasi (docs/mobile/KONTRAK-API.md §5.4), dibuka di browser HP.
+    'pages' => [
+        'return_title' => 'Kembali ke aplikasi',
+        'return_text' => 'Pembayaran untuk booking :code sedang diperiksa. Buka aplikasi Dominic untuk melihat statusnya.',
+        'return_button' => 'Buka aplikasi',
+        'return_hint' => 'Bila aplikasi tidak terbuka, kembali ke aplikasi Dominic secara manual. Status booking diperbarui otomatis.',
+        'fake_title' => 'Pembayaran tiruan',
+        'fake_notice' => 'Halaman ini hanya ada di lingkungan pengembangan, pengganti halaman bayar Doku. Tidak ada uang yang ditarik.',
+        'fake_booking' => 'Booking',
+        'fake_amount' => 'Tagihan',
+        'fake_paid' => 'Bayar',
+        'fake_failed' => 'Gagalkan pembayaran',
+        'fake_closed' => 'Tagihan ini sudah tidak menunggu pembayaran.',
     ],
 
     // Akun (docs/mobile/KONTRAK-API.md §4).

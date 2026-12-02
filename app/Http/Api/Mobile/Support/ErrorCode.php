@@ -34,20 +34,35 @@ enum ErrorCode: string
     case CodeExpired = 'CODE_EXPIRED';
     case ProviderUnavailable = 'PROVIDER_UNAVAILABLE';
 
+    // Pemesanan dan pembayaran (KONTRAK-API.md §5.7).
+    case EmailNotVerified = 'EMAIL_NOT_VERIFIED';
+    case RoomUnavailable = 'ROOM_UNAVAILABLE';
+    case ExtrabedUnavailable = 'EXTRABED_UNAVAILABLE';
+    case ExtrabedNotAllowed = 'EXTRABED_NOT_ALLOWED';
+    case PromoCodeRejected = 'PROMO_CODE_REJECTED';
+    case PriceChanged = 'PRICE_CHANGED';
+    case IdempotencyKeyReused = 'IDEMPOTENCY_KEY_REUSED';
+    case RequestInProgress = 'REQUEST_IN_PROGRESS';
+    case PaymentProviderUnavailable = 'PAYMENT_PROVIDER_UNAVAILABLE';
+    case PaymentNotConfigured = 'PAYMENT_NOT_CONFIGURED';
+
     public function status(): int
     {
         return match ($this) {
-            self::ValidationFailed, self::CodeInvalid, self::CodeExpired => 422,
+            self::ValidationFailed, self::CodeInvalid, self::CodeExpired, self::ExtrabedNotAllowed,
+            self::PromoCodeRejected, self::IdempotencyKeyReused => 422,
             self::Unauthenticated, self::InvalidCredentials, self::GoogleTokenInvalid => 401,
-            self::AccessKeyInvalid, self::Forbidden, self::GoogleEmailUnverified, self::AccountUnavailable => 403,
+            self::AccessKeyInvalid, self::Forbidden, self::GoogleEmailUnverified, self::AccountUnavailable,
+            self::EmailNotVerified => 403,
             self::NotFound => 404,
             self::MethodNotAllowed => 405,
-            self::EmailAlreadyVerified => 409,
+            self::EmailAlreadyVerified, self::RoomUnavailable, self::ExtrabedUnavailable, self::PriceChanged,
+            self::RequestInProgress => 409,
             self::RateLimited => 429,
             self::BadRequest => 400,
             self::ServerError => 500,
-            self::ProviderUnavailable => 502,
-            self::MobileApiDisabled, self::ServiceUnavailable => 503,
+            self::ProviderUnavailable, self::PaymentProviderUnavailable => 502,
+            self::MobileApiDisabled, self::ServiceUnavailable, self::PaymentNotConfigured => 503,
         };
     }
 

@@ -40,6 +40,10 @@ return Application::configure(basePath: dirname(__DIR__))
                 ->name('mobile.')
                 ->group(__DIR__.'/../routes/mobile.php');
 
+            // Halaman untuk booking aplikasi mobile: kembali dari halaman bayar ke aplikasi (keputusan M-09) dan halaman
+            // bayar tiruan untuk lokal dan tes. Di luar grup web dan di luar API: tanpa sesi dan tanpa kunci akses API.
+            Route::middleware(SetApiLocale::class)->group(__DIR__.'/../routes/mobile-pages.php');
+
             // Notifikasi pembayaran dari Doku, di host mana pun: tanpa sesi, cookie, dan token CSRF, karena keasliannya
             // diperiksa lewat tanda tangan. Alamatnya diatur di Back Office Doku. Alamat kedua diduga terdaftar untuk
             // sistem lama (CEK-PRODUKSI.md §4.4), jadi notifikasi tetap diterima sebelum Back Office diganti.

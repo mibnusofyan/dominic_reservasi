@@ -1,0 +1,7 @@
+{
+    "error": {
+        "code": "ROOM_UNAVAILABLE",
+        "message": "Kamar ini sudah habis untuk tanggal ini. Pilih kamar atau tanggal lain.",
+        "availability_status": "sold_out"
+    }
+}

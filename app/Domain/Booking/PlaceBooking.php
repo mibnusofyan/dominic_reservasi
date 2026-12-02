@@ -95,7 +95,7 @@ final class PlaceBooking
             'code' => $this->codes->generate($request->hotel->code),
             'hotel_id' => $request->hotel->id,
             'member_id' => $member->id,
-            'source' => BookingSource::Web,
+            'source' => $request->source,
             'locale' => app()->getLocale(),
             'status' => BookingStatus::Pending,
             'check_in_date' => $stay->checkIn->toDateString(),

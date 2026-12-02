@@ -1,0 +1,6 @@
+{
+    "error": {
+        "code": "EMAIL_NOT_VERIFIED",
+        "message": "Verifikasi email Anda terlebih dahulu sebelum memesan."
+    }
+}

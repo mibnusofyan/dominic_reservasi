@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Domain\Member\MemberAuthCode;
 use App\Domain\Payment\PaymentLog;
+use App\Http\Api\Mobile\Support\IdempotencyKey;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -20,8 +21,9 @@ Schedule::command('bookings:expire')->everyMinute()->withoutOverlapping();
 Schedule::command('payments:reconcile')->everyFiveMinutes()->withoutOverlapping();
 
 // Catatan komunikasi dengan penyedia pembayaran yang lewat masa simpannya (config/payment.php) dihapus setiap malam,
-// bersama kode email API mobile yang lebih tua dari dua hari (MemberAuthCode::prunable).
-Schedule::command('model:prune', ['--model' => [PaymentLog::class, MemberAuthCode::class]])->dailyAt('03:00')->withoutOverlapping();
+// bersama kode email API mobile yang lebih tua dari dua hari (MemberAuthCode::prunable) dan kunci idempotensi pemesanan
+// yang lebih tua dari sehari (IdempotencyKey::prunable).
+Schedule::command('model:prune', ['--model' => [PaymentLog::class, MemberAuthCode::class, IdempotencyKey::class]])->dailyAt('03:00')->withoutOverlapping();
 
 // Undangan ulasan sehari setelah tanggal check-out (matriks fitur D-07), dikirim pagi hari waktu hotel.
 Schedule::command('reviews:invite')->dailyAt('10:00')->withoutOverlapping();

@@ -504,17 +504,45 @@ PR per repo per inkremen. Gerbang: `composer check` di Laravel; `flutter analyze
   - Email belum terverifikasi: 403 tanpa booking. Telepon 10 digit ditolak, 11 digit diterima.
   - Extrabed di kamar yang tidak mengizinkan: 422 `EXTRABED_NOT_ALLOWED`; extrabed habis: 409.
   - Batas bayar lewat: `expired` walaupun `bookings:expire` belum berjalan. Booking dibatalkan staf: `cancelled`.
-- **Selesai bila:** sebagian. Booking aplikasi tercatat `source = mobile` di tabel booking situs dan dihitung untuk kuota
-  kode promo seperti booking situs; kiriman ulang dengan kunci sama menghasilkan satu booking (tes dan uji asap live ke
-  server lokal). Tampilan di panel admin dan ekspor, serta pembayaran Doku sandbox di staging lewat notifikasi dan lewat
-  polling, menunggu deploy.
+- **Selesai bila:** terpenuhi di staging pada 2 Desember 2026.
+  - Booking aplikasi tercatat `source = mobile` dan dihitung untuk kuota kode promo seperti booking situs (tes).
+  - Di panel admin, booking aplikasi tampil dengan Sumber "Aplikasi mobile". Di ekspor Excel, booking itu ikut sebagai
+    baris biasa, karena ekspor situs memang tidak punya kolom sumber.
+  - Satu pembayaran Doku sandbox lunas lewat notifikasi, dan satu lagi lewat polling saat notifikasi dimatikan.
+  - Kiriman ulang dengan kunci sama menghasilkan satu booking, di tes, di server lokal, dan di staging.
+- **Staging (2 Desember 2026),** setelah deploy merge PR #59 (`5f90eff`):
+  - Pemeriksaan tanpa akun lulus:
+    - keenam endpoint 401 dengan `no-store`, dan tanpa kunci akses 403;
+    - `/mobile/return/{code}` terbuka tanpa kata sandi situs, dengan tombol `dominic://bookings/{code}`;
+    - invoice dan halaman bayar tiruan tanpa tanda tangan 403.
+  - Uji asap aplikasi dengan akun member staging pengguna lulus:
+    - quote sama dengan ketersediaan, dan kode promo tak dikenal dijelaskan;
+    - booking 201 dengan halaman Doku sandbox, dan kiriman ulang dengan kunci sama menghasilkan booking yang sama;
+    - server mencatat satu kunci idempoten untuk kedua kiriman itu;
+    - status bayar, detail, riwayat, dan 404 untuk kode yang tidak ada.
+  - Lewat aplikasi Windows, pengguna membayar dua booking dengan QRIS. Catatan Doku per tagihan dibaca di server dengan
+    blok yang hanya membaca (bukti di repo Flutter, `docs/baseline/2026-12-02-api-pemesanan-staging/`):
+    - booking A lunas lewat notifikasi: polling aplikasi masih mendapat PENDING dari Doku, lalu notifikasi SUCCESS
+      melunasinya delapan detik kemudian;
+    - booking B lunas lewat polling: Notify URL QRIS di Back Office Doku dialihkan sementara ke alamat staging yang
+      dijawab 404, lalu dikembalikan. Tanpa notifikasi, cek status dari polling aplikasi mendapat SUCCESS 63 detik
+      setelah tagihan dibuat, di luar jadwal `payments:reconcile`.
+  - Ketiga booking tampil di panel admin dengan Sumber "Aplikasi mobile", beserta tagihan dan riwayat statusnya. Ekspor
+    Excel memuat booking aplikasi dengan status yang benar.
+  - `payments:reconcile` menanyakan booking uji yang tidak dibayar ke Doku setiap lima menit.
+  - Temuan 1: uji asap aplikasi belum mengirim kunci akses staging; diperbaiki di repo Flutter.
+  - Temuan 2: Doku menamai kanal QRIS `QRIS_DOKU` di notifikasi dan `QRIS` di cek status, jadi metode tagihan di panel
+    admin bergantung pada jalur pelunasan. Ini perilaku situs; API tidak mengirim metode.
+  - Temuan 3: ekspor situs tidak punya kolom sumber. Menambahkannya berarti mengubah kode situs di luar daftar §4.1.3,
+    jadi belum dikerjakan.
 - **Penyesuaian dari rencana:**
   - `invoice_url` bertanda tangan ditambahkan, karena browser tidak membawa token aplikasi; `GET
     /me/bookings/{code}/invoice` tetap ada.
   - Quote menjawab 200 juga untuk kamar yang tidak bisa dipesan, dengan alasannya di `problem`, seperti halaman checkout
     situs.
   - Hotel tanpa akun pembayaran dijawab 503 `PAYMENT_NOT_CONFIGURED` sebelum booking ditulis.
-- **Belum:** deploy dan uji di staging dengan Doku sandbox, panel admin, dan uji di HP (Custom Tabs dan deep link).
+- **Belum:** uji di HP (Custom Tabs dan deep link). Di Windows skema `dominic://` tidak didaftarkan, jadi status di
+  desktop dipastikan lewat polling.
 
 ### Inkremen 4 — Ulasan dan keanggotaan
 
@@ -587,19 +615,18 @@ PR per repo per inkremen. Gerbang: `composer check` di Laravel; `flutter analyze
 
 ## 9. Langkah berikutnya
 
-Sudah selesai per 2 Desember 2026: M-01 sampai M-14 disetujui pembimbing, repo Flutter dirapikan, Inkremen 0 sampai 2
-di-merge dan diuji di staging, kredensial Doku sandbox terpasang di staging, dan Inkremen 3 selesai di server lokal.
+Sudah selesai per 2 Desember 2026: M-01 sampai M-14 disetujui pembimbing, repo Flutter dirapikan, dan Inkremen 0
+sampai 3 di-merge dan diuji di staging, termasuk pembayaran Doku sandbox lewat notifikasi dan lewat polling.
 
 1. Sesuaikan rumusan RM1 dan RM2 di proposal dengan M-01 dan M-02.
-2. Merge Inkremen 3 dan deploy ke staging (migrasi `api_idempotency_keys` ikut berjalan), lalu uji pemesanan dengan
-   `env/staging.json`: satu pembayaran Doku sandbox lunas lewat notifikasi, satu lagi lewat polling saat notifikasi
-   dimatikan, dan booking aplikasi tampil di panel admin serta ekspor dengan `source = mobile`.
-3. Mulai Inkremen 4 (§5) di branch baru.
-4. Buat host hotel staging (`RUNBOOK-STAGING.md` §7), supaya tautan situs hotel di aplikasi bisa dibuka.
-5. Minta hotel membuat client OAuth Web dan Android di project Google Cloud-nya (M-14), supaya login Google bisa diuji di
+2. Mulai Inkremen 4 (§5) di branch baru.
+3. Buat host hotel staging (`RUNBOOK-STAGING.md` §7), supaya tautan situs hotel di aplikasi bisa dibuka.
+4. Minta hotel membuat client OAuth Web dan Android di project Google Cloud-nya (M-14), supaya login Google bisa diuji di
    HP.
 
-Uji akun di staging membaca kode dari log server, karena staging tidak mengirim email (`RUNBOOK-STAGING.md` §9).
+Uji akun di staging membaca kode dari log server, karena staging tidak mengirim email (`RUNBOOK-STAGING.md` §9). Uji
+pembayaran lewat polling mengalihkan sementara Notify URL kanal yang dipakai di Back Office Doku ke alamat staging yang
+dijawab 404, lalu mengembalikannya ke `/payments/doku/notification`.
 
 ---
 

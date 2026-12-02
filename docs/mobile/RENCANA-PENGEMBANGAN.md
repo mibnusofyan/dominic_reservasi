@@ -192,7 +192,7 @@ Validasi mengikuti form situs: pola telepon `Member::PHONE_PATTERN`, minimal 11 
 
 | # | Berkas | Perubahan | Pengaman |
 | --- | --- | --- | --- |
-| 1 | `bootstrap/app.php` | Daftarkan `routes/mobile.php` dengan grup middleware `mobile` (di luar grup `web`), halaman `/mobile/return/{code}`, dan renderer error untuk `api/mobile/*` | Seluruh tes situs dan panel admin tetap lulus; tes bahwa error di luar `api/mobile` tidak berubah |
+| 1 | `bootstrap/app.php` | Daftarkan `routes/mobile.php` dengan grup middleware `mobile` (di luar grup `web`), halaman HTML booking aplikasi di `routes/mobile-pages.php` (`/mobile/return/{code}`, invoice bertanda tangan, dan halaman bayar tiruan), dan renderer error untuk `api/mobile/*` | Seluruh tes situs dan panel admin tetap lulus; tes bahwa error di luar `api/mobile` tidak berubah |
 | 2 | `config/auth.php`, `config/sanctum.php` | Guard `mobile` (driver `sanctum`, provider `members`); `sanctum.guard` kosong (tanpa sesi); masa berlaku 30 hari diatur per token (`expires_at`) saat token dibuat | Guard `member` dan `staff` tidak berubah |
 | 3 | `App\Domain\Member\Member` | `use HasApiTokens` | — |
 | 4 | `BookingRequest`, `PlaceBooking` | Properti `source` dengan bawaan `BookingSource::Web`, dipakai saat menulis booking | Booking situs tetap `web`; tes yang ada tetap lulus |
@@ -470,6 +470,52 @@ PR per repo per inkremen. Gerbang: `composer check` di Laravel; `flutter analyze
 | Black-box | Delapan alasan kode promo ditolak; kode promo vs tamu berulang (yang lebih besar dipakai); harga berubah di antara quote dan pesan; kamar terakhir dipesan orang lain; tombol pesan ditekan dua kali; email belum terverifikasi; extrabed di kamar yang tidak mengizinkan; batas bayar lewat; booking dibatalkan staf |
 | Selesai bila | Booking aplikasi tampil di panel admin dan ekspor dengan `source = mobile`; satu pembayaran Doku sandbox di staging lunas lewat notifikasi dan, saat notifikasi dimatikan, lewat polling; kirim ulang `POST /bookings` dengan kunci sama menghasilkan satu booking |
 
+**Status Inkremen 3 (2 Desember 2026).** Laravel di branch `mobile-api-booking`, Flutter di branch
+`api-baru-pemesanan-2026-12-01`:
+- **Laravel:**
+  - 6 endpoint §4.1.5 di `BookingController` (quote dan pesan) dan `MyBookingController` (riwayat, detail, status bayar,
+    invoice), lewat `Quoter` dan `PlaceBooking` situs dengan `source = mobile`. Bentuk JSON di `QuoteResource` dan
+    `BookingResource`; validasi di `Requests/Booking/` dengan aturan `CheckoutRequest` situs.
+  - `Idempotency-Key` lewat middleware `Idempotent` dan tabel `api_idempotency_keys`, yang dibersihkan `model:prune`
+    setelah 24 jam.
+  - Status bayar bertanya ke Doku lewat `DokuPayments::check` situs, setelah tagihan berumur 60 detik dan paling sering
+    sekali per 15 detik per tagihan.
+  - `routes/mobile-pages.php`: `/mobile/return/{code}` dengan tombol `dominic://bookings/{code}`, invoice bertanda tangan
+    30 menit untuk browser (`invoice_url`), dan halaman bayar tiruan bertanda tangan untuk lokal.
+  - Perubahan kode situs tetap dalam daftar §4.1.3: #1 (halaman), #4 (`source`), #5 (`callback_url` dan pembayaran
+    tiruan lewat `AppLinks`), #6 (pembersihan kunci idempoten), dan #7 (pembatas `mobile-booking` dan
+    `mobile-payment-status`).
+  - `KONTRAK-API.md` v1.3-draf §5; 8 contoh kontrak baru. Tes baru: 24 quote, 27 pesan, riwayat, status bayar, dan
+    invoice (22), 7 halaman, dan 8 contoh kontrak: 88 tes. Seluruh 1045 tes lulus; Pint dan Larastan bersih.
+- **Flutter:** Checkout (kode promo, nama tamu dan telepon dari profil, penjemputan hanya bila hotel menyediakan, extra
+  bed sesuai sisa), Payment tanpa daftar metode, Booking dan Booking Detail (status `cancelled`, unduh invoice, catatan
+  pembayaran setelah batas bayar), dan deep link `dominic://bookings/{code}` lewat `app_links`. Voucher, metode bayar, dan
+  demo katalog serta booking dihapus; data demo pindah ke `test/support` sebagai data tes, dan `DemoAppState` menjadi
+  `SessionState`. 418 tes lulus. Ke server lokal dengan pembayaran tiruan, uji asap live endpoint pemesanan lulus,
+  begitu pula uji layar Windows: masuk, quote, kode promo ditolak, pesan, bayar di halaman tiruan, status lunas lewat
+  polling, dan invoice. Laporan: `dominic_app/docs/FLUTTER_API_INKREMEN_3_PEMESANAN.md`.
+- **Black-box** (tes di `tests/Feature/Api/Mobile/Booking*Test.php` dan `MyBookingsTest.php`):
+  - Delapan alasan kode promo ditolak, dengan teks halaman checkout situs.
+  - Kode promo lawan tamu berulang: yang lebih besar dipakai, dan kode yang berlaku tetapi kalah besar dijelaskan.
+  - Harga berubah di antara quote dan pesan: 409 `PRICE_CHANGED` dengan rincian baru, tanpa booking.
+  - Kamar terakhir dipesan orang lain: 409 `ROOM_UNAVAILABLE` (`sold_out`).
+  - Tombol pesan ditekan dua kali: kunci yang sama menghasilkan satu booking dan jawaban yang sama persis; kunci sama
+    dengan isi lain 422; permintaan pertama yang belum selesai 409.
+  - Email belum terverifikasi: 403 tanpa booking. Telepon 10 digit ditolak, 11 digit diterima.
+  - Extrabed di kamar yang tidak mengizinkan: 422 `EXTRABED_NOT_ALLOWED`; extrabed habis: 409.
+  - Batas bayar lewat: `expired` walaupun `bookings:expire` belum berjalan. Booking dibatalkan staf: `cancelled`.
+- **Selesai bila:** sebagian. Booking aplikasi tercatat `source = mobile` di tabel booking situs dan dihitung untuk kuota
+  kode promo seperti booking situs; kiriman ulang dengan kunci sama menghasilkan satu booking (tes dan uji asap live ke
+  server lokal). Tampilan di panel admin dan ekspor, serta pembayaran Doku sandbox di staging lewat notifikasi dan lewat
+  polling, menunggu deploy.
+- **Penyesuaian dari rencana:**
+  - `invoice_url` bertanda tangan ditambahkan, karena browser tidak membawa token aplikasi; `GET
+    /me/bookings/{code}/invoice` tetap ada.
+  - Quote menjawab 200 juga untuk kamar yang tidak bisa dipesan, dengan alasannya di `problem`, seperti halaman checkout
+    situs.
+  - Hotel tanpa akun pembayaran dijawab 503 `PAYMENT_NOT_CONFIGURED` sebelum booking ditulis.
+- **Belum:** deploy dan uji di staging dengan Doku sandbox, panel admin, dan uji di HP (Custom Tabs dan deep link).
+
 ### Inkremen 4 — Ulasan dan keanggotaan
 
 | Sisi | Pekerjaan |
@@ -541,13 +587,16 @@ PR per repo per inkremen. Gerbang: `composer check` di Laravel; `flutter analyze
 
 ## 9. Langkah berikutnya
 
-Sudah selesai per 1 Desember 2026: M-01 sampai M-14 disetujui pembimbing, repo Flutter dirapikan, Inkremen 0 sampai 2
-di-merge dan diuji di staging, dan kredensial Doku sandbox terpasang di staging.
+Sudah selesai per 2 Desember 2026: M-01 sampai M-14 disetujui pembimbing, repo Flutter dirapikan, Inkremen 0 sampai 2
+di-merge dan diuji di staging, kredensial Doku sandbox terpasang di staging, dan Inkremen 3 selesai di server lokal.
 
 1. Sesuaikan rumusan RM1 dan RM2 di proposal dengan M-01 dan M-02.
-2. Mulai Inkremen 3 (§5) di branch baru.
-3. Buat host hotel staging (`RUNBOOK-STAGING.md` §7), supaya tautan situs hotel di aplikasi bisa dibuka.
-4. Minta hotel membuat client OAuth Web dan Android di project Google Cloud-nya (M-14), supaya login Google bisa diuji di
+2. Merge Inkremen 3 dan deploy ke staging (migrasi `api_idempotency_keys` ikut berjalan), lalu uji pemesanan dengan
+   `env/staging.json`: satu pembayaran Doku sandbox lunas lewat notifikasi, satu lagi lewat polling saat notifikasi
+   dimatikan, dan booking aplikasi tampil di panel admin serta ekspor dengan `source = mobile`.
+3. Mulai Inkremen 4 (§5) di branch baru.
+4. Buat host hotel staging (`RUNBOOK-STAGING.md` §7), supaya tautan situs hotel di aplikasi bisa dibuka.
+5. Minta hotel membuat client OAuth Web dan Android di project Google Cloud-nya (M-14), supaya login Google bisa diuji di
    HP.
 
 Uji akun di staging membaca kode dari log server, karena staging tidak mengirim email (`RUNBOOK-STAGING.md` §9).

@@ -25,6 +25,16 @@ return [
         'CODE_INVALID' => 'The code is incorrect.',
         'CODE_EXPIRED' => 'The code is no longer valid. Request a new one.',
         'PROVIDER_UNAVAILABLE' => 'Google cannot be reached right now. Please try again later.',
+        'EMAIL_NOT_VERIFIED' => 'Please verify your email before booking.',
+        'ROOM_UNAVAILABLE' => 'This room can no longer be booked for these dates.',
+        'EXTRABED_UNAVAILABLE' => 'Extra beds are no longer available for these dates. Reduce the number of extra beds.',
+        'EXTRABED_NOT_ALLOWED' => 'This room cannot have an extra bed.',
+        'PROMO_CODE_REJECTED' => 'The promo code cannot be used.',
+        'PRICE_CHANGED' => 'The price has changed. Check the latest details, then book again.',
+        'IDEMPOTENCY_KEY_REUSED' => 'This request key was already used for another booking.',
+        'REQUEST_IN_PROGRESS' => 'The same booking is still being processed. Please wait a moment.',
+        'PAYMENT_PROVIDER_UNAVAILABLE' => 'Online payment cannot be created right now. Please try again shortly.',
+        'PAYMENT_NOT_CONFIGURED' => 'Online payment is not available at this hotel yet.',
     ],
 
     'attributes' => [
@@ -48,6 +58,14 @@ return [
         'code' => 'code',
         'device_id' => 'device ID',
         'id_token' => 'Google token',
+        'room_id' => 'room',
+        'extrabeds' => 'number of extra beds',
+        'promo_code' => 'promo code',
+        'expected_amount' => 'amount due',
+        'guest_name' => 'guest name',
+        'pickup_point' => 'pickup point',
+        'special_request' => 'special request',
+        'idempotency_key' => 'Idempotency-Key',
     ],
 
     'validation' => [
@@ -55,6 +73,23 @@ return [
         'check_out_order' => 'The check-out date must be after the check-in date.',
         'max_nights' => 'A stay can last at most :max nights.',
         'code_format' => 'The code is 6 digits.',
+        'room_unknown' => 'The room was not found.',
+        'phone_digits' => 'The phone number needs at least 11 digits.',
+        'idempotency_key' => 'The Idempotency-Key header must be a UUID.',
+    ],
+
+    'pages' => [
+        'return_title' => 'Back to the app',
+        'return_text' => 'We are checking the payment for booking :code. Open the Dominic app to see its status.',
+        'return_button' => 'Open the app',
+        'return_hint' => 'If the app does not open, switch back to the Dominic app yourself. The booking status updates automatically.',
+        'fake_title' => 'Test payment',
+        'fake_notice' => 'This page only exists in development, in place of the Doku payment page. No money is charged.',
+        'fake_booking' => 'Booking',
+        'fake_amount' => 'Amount due',
+        'fake_paid' => 'Pay',
+        'fake_failed' => 'Fail the payment',
+        'fake_closed' => 'This bill is no longer awaiting payment.',
     ],
 
     'account' => [

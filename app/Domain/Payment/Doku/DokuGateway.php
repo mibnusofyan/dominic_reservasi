@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Domain\Payment\Doku;
 
+use App\Domain\Booking\AppLinks;
 use App\Domain\Booking\Booking;
 use App\Domain\Booking\BookingNotifier;
+use App\Domain\Booking\BookingSource;
 use App\Domain\Payment\Checkout;
 use App\Domain\Payment\GatewayCode;
 use App\Domain\Payment\Payment;
@@ -80,8 +82,9 @@ final class DokuGateway implements PaymentGateway
                 'amount' => $payment->amount,
                 'invoice_number' => (string) $payment->invoice_number,
                 'currency' => 'IDR',
-                // Tombol kembali dan pengalihan setelah bayar menuju halaman status booking di situs hotelnya.
-                'callback_url' => $statusUrl,
+                // Tombol kembali dan pengalihan setelah bayar menuju halaman status booking di situs hotelnya. Booking
+                // aplikasi mobile kembali ke halaman yang membuka aplikasinya (keputusan M-09).
+                'callback_url' => $booking->source === BookingSource::Mobile ? AppLinks::returnUrl($booking) : $statusUrl,
                 'auto_redirect' => true,
                 'language' => $booking->locale === 'en' ? 'EN' : 'ID',
                 // Sebagian kanal (misalnya paylater) mewajibkan rincian barang yang jumlahnya sama dengan tagihan.

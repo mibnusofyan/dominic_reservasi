@@ -1,0 +1,81 @@
+{
+    "data": {
+        "hotel": {
+            "id": 1,
+            "name": "Dominic Hotel Purwokerto"
+        },
+        "room": {
+            "id": 11,
+            "name": "Deluxe Double",
+            "bed_type": "double",
+            "image": {
+                "thumb": "https://example.test/storage/9005/conversions/deluxe-1-thumb.webp",
+                "large": "https://example.test/storage/9005/conversions/deluxe-1-large.webp"
+            }
+        },
+        "check_in": "2026-12-04",
+        "check_out": "2026-12-06",
+        "nights": 2,
+        "rooms": 1,
+        "guests": 2,
+        "bookable": true,
+        "problem": null,
+        "availability_status": "available",
+        "units_left": 3,
+        "nightly_prices": [
+            {
+                "date": "2026-12-04",
+                "price": 450000
+            },
+            {
+                "date": "2026-12-05",
+                "price": 480000
+            }
+        ],
+        "room_subtotal": 930000,
+        "extrabed": {
+            "allowed": true,
+            "quantity": 1,
+            "max_quantity": 3,
+            "price_per_unit": 325000,
+            "nightly_prices": [
+                {
+                    "date": "2026-12-04",
+                    "price": 150000
+                },
+                {
+                    "date": "2026-12-05",
+                    "price": 175000
+                }
+            ],
+            "total": 325000
+        },
+        "promo": {
+            "code": "HEMAT50",
+            "valid": true,
+            "applied": true,
+            "problem": null,
+            "message": null,
+            "amount": 50000
+        },
+        "loyalty": {
+            "paid_stays": 0,
+            "percent": null,
+            "amount": 0
+        },
+        "discount": {
+            "type": "promo_code",
+            "label": "Potongan kode HEMAT50",
+            "amount": 50000,
+            "percent": null
+        },
+        "subtotal": 1255000,
+        "discount_total": 50000,
+        "total": 1205000,
+        "fee": 0,
+        "amount_due": 1205000,
+        "payment_due_minutes": 30,
+        "pickup_available": true
+    },
+    "meta": {}
+}

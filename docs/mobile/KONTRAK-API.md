@@ -1,6 +1,6 @@
 # Kontrak API Mobile — Dominic Groups
 
-> **Status:** v1.2.1-draf, berlaku untuk `/api/mobile/v1` di project ini (Laravel 13); endpoint Inkremen 0–2 sudah ada
+> **Status:** v1.3-draf, berlaku untuk `/api/mobile/v1` di project ini (Laravel 13); endpoint Inkremen 0–3 sudah ada
 > **Tanggal:** 1 Desember 2026
 > **Acuan:** `docs/mobile/RENCANA-PENGEMBANGAN.md` (§4.1, §5)
 >
@@ -16,6 +16,8 @@
 >   profil, ganti password, verifikasi email, negara, dan tamu berulang. Perbedaan dengan kontrak lama pindah ke §5.
 > - v1.2.1-draf (1 Desember 2026), dari uji staging: `PATCH`, `PUT`, dan `DELETE` lewat `POST` dengan
 >   `X-HTTP-Method-Override` (§1.1), dan jawaban 401 karena token juga `Cache-Control: no-store`.
+> - v1.3-draf (2 Desember 2026): pemesanan dan pembayaran Inkremen 3 (§5): quote, booking dengan `Idempotency-Key`,
+>   riwayat, detail, status bayar, invoice, dan halaman kembali ke aplikasi. Perbedaan dengan kontrak lama pindah ke §6.
 
 ---
 
@@ -91,8 +93,8 @@ metode yang salah dijawab sebelum middleware API berjalan, sehingga pesannya ber
 - **Token:** Laravel Sanctum (guard `mobile`), dikirim sebagai `Authorization: Bearer <id>|<token>`. Sesi situs tidak
   pernah dipakai: member yang masuk di situs tetap 401 di API tanpa token. Token member yang sudah dihapus atau token yang
   kedaluwarsa ditolak. Penerbitan dan masa berlaku token: §4.1.
-- **Batas:** 120 permintaan per menit per IP untuk semua endpoint (`mobile-read`). Endpoint akun punya batas tambahan
-  (§4.5); endpoint booking mendapat batasnya di Inkremen 3.
+- **Batas:** 120 permintaan per menit per IP untuk semua endpoint (`mobile-read`). Endpoint akun (§4.5) dan pemesanan
+  (§5.6) punya batas tambahan.
 
 ### 1.6 Contoh kontrak
 
@@ -107,11 +109,13 @@ metode yang salah dijawab sebelum middleware API berjalan, sehingga pesannya ber
   `error-api-disabled`, `error-access-key-invalid`; katalog (§3): `hotels`, `hotel`, `gallery`, `reviews`, `extrabed`,
   `rooms`, `room`, `availability`, `packages`, `package`, `promos`, `promo`, `events`, `event`,
   `error-validation-availability`; akun (§4): `auth-session`, `pending-code`, `me`, `countries`, `loyalty`, `error-invalid-credentials`, `error-code-invalid`, `error-code-expired`, `error-rate-limited`,
-  `error-validation-register`.
+  `error-validation-register`; pemesanan (§5): `quote`, `booking`, `bookings`, `payment-status`, `error-price-changed`,
+  `error-room-unavailable`, `error-promo-code-rejected`, `error-email-not-verified`.
 - Data katalog contoh ditulis `tests/Support/MobileCatalog.php` dengan id tetap; request contoh memakai alamat
   `http://localhost`, supaya alamat situs hotel di contoh tidak bergantung pada `APP_URL`. Member contoh ditulis
   `tests/Support/MobileAccount.php`; teks rahasia token di contoh diganti `<token>`, karena id token berganti setiap kali
-  tes berjalan.
+  tes berjalan. Booking contoh dibuat lewat `POST /bookings` dengan Doku sandbox tiruan (`tests/Support/MobileBooking.php`),
+  lalu kode acaknya diganti `DM-7K3QXM`.
 
 ---
 
@@ -532,7 +536,202 @@ Semua tetap juga terkena `mobile-read` (§1.5). Lewat batas: 429 `RATE_LIMITED` 
 
 ---
 
-## 5. Perbedaan dengan kontrak lama v0.4
+## 5. Endpoint Inkremen 3: pemesanan dan pembayaran
+
+Alurnya sama dengan checkout situs (`CheckoutController`): `Quoter` untuk rincian harga, `PlaceBooking` untuk booking dan
+tagihannya, lalu notifikasi Doku serta jadwal `payments:reconcile` dan `bookings:expire` untuk pelunasan dan kedaluwarsa.
+Booking aplikasi masuk ke tabel yang sama dengan `source = mobile`, jadi tampil di panel admin, ekspor, email, kuota kode
+promo, dan hitungan tamu berulang seperti booking situs. Semua endpoint di bagian ini ber-token (§4.1) dan menjawab
+`Cache-Control: no-store, private`.
+
+Alur di aplikasi:
+1. Checkout memanggil `POST /bookings/quote` setiap kali isiannya berubah (extrabed, kode promo) dan menampilkan rinciannya.
+2. Tombol pesan memanggil `POST /bookings` dengan `expected_amount` berisi `amount_due` quote yang ditampilkan dan header
+   `Idempotency-Key` (UUID baru untuk setiap pesanan, dipakai lagi bila permintaan yang sama dikirim ulang).
+3. Aplikasi membuka `payment_url` (Custom Tabs); metode bayar dipilih di halaman Doku (M-04). Setelah membayar, Doku membuka
+   `/mobile/return/{code}`, yang punya tombol ke `dominic://bookings/{code}` (M-09; §5.4).
+4. Saat aplikasi aktif lagi, aplikasi memanggil `GET /me/bookings/{code}/payment-status` sampai status bukan
+   `awaiting_payment` (§5.6).
+
+### 5.1 Objek
+
+**Quote** (`POST /bookings/quote`; juga `error.quote` pada `PRICE_CHANGED` dan `PROMO_CODE_REJECTED`)
+
+| Field | Tipe | Aturan |
+| --- | --- | --- |
+| `hotel` | `{id, name}` | |
+| `room` | `{id, name, bed_type, image}` | `image` Image\|null (§3.1) |
+| `check_in`, `check_out` | tanggal | |
+| `nights`, `rooms`, `guests` | int | |
+| `bookable` | bool | `true` bila `problem` null |
+| `problem` | string\|null | Alasan tidak bisa dipesan, yang paling awal di daftar ini: `rate_not_set`, `sold_out`, `too_small` (ketersediaan kamar, §3.5), `extrabed_not_allowed`, `extrabed_unavailable` |
+| `availability_status` | string | Status ketersediaan kamar (§3.5) |
+| `units_left` | int | §3.5 |
+| `nightly_prices` | object[] | Per malam: `date`, `price` (int\|null; harga satu kamar) |
+| `room_subtotal` | int | Harga semua malam × `rooms`; 0 bila `rate_not_set` |
+| `extrabed` | object | `allowed` (kamar mengizinkan extrabed); `quantity` (yang diminta); `max_quantity` (`min(sisa, booking.max_extrabeds)` bila diizinkan, setiap malam berharga, dan sisanya ada; selain itu 0); `price_per_unit` (int\|null; satu extrabed untuk seluruh masa menginap); `nightly_prices`; `total` (`price_per_unit × quantity`) |
+| `promo` | object\|null | Null bila tanpa `promo_code`. `code` (bentuk baku, huruf besar); `valid`; `applied` (potongan ini yang dipakai); `problem` (§5.2); `message` (penjelasan untuk tamu, atau null); `amount` (potongan bila `valid`) |
+| `loyalty` | object | Tamu berulang: `paid_stays` (menginap lunas yang check-out-nya sudah lewat, semua hotel); `percent` (int\|null; tingkat yang berlaku); `amount` |
+| `discount` | object\|null | Potongan yang dipakai: `type` (`promo_code` atau `loyalty`), `label`, `amount`, `percent` (int\|null) |
+| `subtotal` | int | `room_subtotal` + `extrabed.total`; dasar potongan |
+| `discount_total` | int | |
+| `total` | int | `subtotal` − `discount_total` |
+| `fee` | int | Biaya admin akun Doku hotel |
+| `amount_due` | int | `total` + `fee`; yang ditagih, dan yang dikirim kembali sebagai `expected_amount` |
+| `payment_due_minutes` | int | Batas bayar sejak booking dibuat |
+| `pickup_available` | bool | Hotel menyediakan penjemputan |
+
+Bila `bookable` false, tagihannya tidak bisa dipakai untuk memesan.
+
+**Booking** (item `GET /me/bookings`)
+
+| Field | Tipe | Aturan |
+| --- | --- | --- |
+| `code` | string | Kode booking, misalnya `DM-7K3QXM` |
+| `source` | string | `web` (situs, termasuk impor sistem lama) atau `mobile` |
+| `status` | string | Tabel status di bawah |
+| `hotel` | `{id, name}` | |
+| `room` | `{id, name, bed_type}`\|null | Salinan saat booking (kamar pertama); `id` dan `bed_type` bisa null untuk booking impor |
+| `image` | Image\|null | Gambar pertama kamar itu, bila kamarnya masih ada |
+| `check_in`, `check_out` | tanggal | |
+| `nights`, `rooms`, `guests` | int | |
+| `amount_due` | int | `total` + `fee` |
+| `expires_at` | waktu\|null | Batas bayar |
+| `created_at` | waktu | |
+
+**BookingDetail** (`POST /bookings`, `GET /me/bookings/{code}`): Booking ditambah
+
+| Field | Tipe | Aturan |
+| --- | --- | --- |
+| `guest_name`, `guest_email`, `guest_phone` | string\|null | Salinan saat booking |
+| `extrabeds` | int | |
+| `pickup_point` | string\|null | `station` atau `terminal` |
+| `special_request` | string\|null | |
+| `nightly_prices` | object[] | Harga satu kamar per malam saat booking: `date`, `price` |
+| `room_subtotal`, `extrabed_total`, `discount_total`, `total`, `fee` | int | Rumusnya sama dengan Quote |
+| `discount` | `{type, label, amount}`\|null | `type` juga bisa `legacy_voucher` untuk booking impor; `label` seperti di invoice |
+| `payment_url` | string\|null | Hanya saat `awaiting_payment` |
+| `invoice_url` | string\|null | Hanya saat `paid` dan `completed`: invoice PDF untuk dibuka di browser, bertanda tangan dan berlaku 30 menit (§5.5) |
+| `paid_at`, `cancelled_at` | waktu\|null | |
+| `payment_received_after_close` | bool | Doku menerima pembayaran setelah tagihannya ditutup atau dengan nominal lain. Statusnya tidak berubah, jadi aplikasi meminta tamu menghubungi hotel |
+
+**Status booking** (rencana §4.1.6)
+
+| `status` | Dari `bookings.status` | Arti untuk aplikasi |
+| --- | --- | --- |
+| `awaiting_payment` | `pending`, sebelum `expires_at` | Tampilkan tombol bayar |
+| `expired` | `expired`, atau `pending` yang sudah lewat `expires_at` sebelum `bookings:expire` berjalan | Tidak bisa dibayar lagi |
+| `paid` | `paid`, check-out hari ini atau sesudahnya | Lunas; invoice tersedia |
+| `completed` | `paid`, check-out sudah lewat | Lunas; invoice tersedia |
+| `failed` | `failed` | Tagihan gagal dibuat atau pembayaran digagalkan |
+| `cancelled` | `cancelled` | Dibatalkan staf hotel |
+
+**PaymentStatus**: `code`, `status`, `payment_url` (string\|null), `expires_at`, `paid_at`.
+
+### 5.2 `POST /bookings/quote`
+
+| Isian | Aturan |
+| --- | --- |
+| `room_id` | Wajib; kamar aktif di hotel dalam cakupan (M-03), selain itu 422 `fields.room_id` |
+| `check_in`, `check_out`, `rooms`, `guests` | Seperti §3.5 |
+| `extrabeds` | Opsional, 0 sampai `booking.max_extrabeds` (5); bawaan 0 |
+| `promo_code` | Opsional, paling panjang 30 karakter; dibaca huruf besar tanpa spasi (`PromoCode::normalize`) |
+
+Jawaban 200 Quote, juga untuk kamar yang tidak bisa dipesan (`problem`), seperti halaman checkout situs. Hanya membaca.
+
+Alasan kode promo ditolak (`promo.problem`): `not_found` (tidak ada atau nonaktif), `wrong_hotel`, `not_started`, `ended`,
+`min_spend`, `too_large` (potongan menghabiskan subtotal), `quota_reached`, `already_used`. Potongannya kode promo atau
+diskon tamu berulang, yang lebih besar (sama besar: tamu berulang), tidak digabung. Kode yang berlaku tetapi kalah besar
+mendapat `valid` true, `applied` false, dan `message` yang menjelaskannya.
+
+### 5.3 `POST /bookings`
+
+Header `Idempotency-Key` wajib. Isiannya semua isian §5.2, ditambah:
+
+| Isian | Aturan |
+| --- | --- |
+| `expected_amount` | Wajib, int ≥ 0: `amount_due` quote yang ditampilkan |
+| `guest_name` | Wajib, paling panjang 150 |
+| `phone` | Wajib, pola telepon situs, paling panjang 20, minimal 11 digit |
+| `pickup_point` | Opsional, `station` atau `terminal`; diabaikan bila hotel tidak menyediakan penjemputan |
+| `special_request` | Opsional, paling panjang `booking.max_special_request` (500) |
+
+Jawaban 201 BookingDetail dengan `status` `awaiting_payment` dan `payment_url`.
+
+- Email member harus terverifikasi (403 `EMAIL_NOT_VERIFIED`); aplikasi menawarkan verifikasi email (§4.4.8).
+- Harga dihitung ulang setelah stok dikunci. Bila `amount_due` yang baru berbeda dari `expected_amount`: 409
+  `PRICE_CHANGED` dengan `error.quote`, dan aplikasi menampilkan rincian baru untuk dikonfirmasi.
+- Kamar atau extrabed habis di antara quote dan pesan: 409 `ROOM_UNAVAILABLE` (`error.availability_status`) atau
+  `EXTRABED_UNAVAILABLE`. Extrabed untuk kamar yang tidak mengizinkannya: 422 `EXTRABED_NOT_ALLOWED`.
+- Kode promo yang tidak bisa dipakai saat pesan: 422 `PROMO_CODE_REJECTED` dengan `error.promo_problem` (§5.2),
+  `error.quote`, dan `message` penjelasannya.
+- Telepon disalin ke profil member yang belum punya telepon, seperti situs. Email konfirmasi dikirim seperti booking situs.
+- Tagihan dibuat setelah booking tersimpan. Bila penyedia pembayaran gagal, booking ditandai `failed` (stoknya kembali) dan
+  jawabannya 502 `PAYMENT_PROVIDER_UNAVAILABLE`; permintaan yang sama boleh dikirim lagi dengan kunci yang sama. Bila
+  pembayaran hotel belum diatur: 503 `PAYMENT_NOT_CONFIGURED`, tanpa booking.
+
+**Idempotensi** (`Idempotency-Key`):
+- Kunci dan isi yang sama mengembalikan jawaban pertama apa adanya, dengan header `Idempotent-Replayed: true`, tanpa booking
+  kedua.
+- Kunci sama dengan isi berbeda: 422 `IDEMPOTENCY_KEY_REUSED`. Permintaan pertama belum selesai: 409 `REQUEST_IN_PROGRESS`;
+  permintaan yang lima menit belum selesai dianggap terhenti.
+- Jawaban galat tidak disimpan, jadi isian yang diperbaiki boleh memakai kunci yang sama. Kunci berlaku per member dan
+  dihapus setelah 24 jam.
+- Tanpa header, atau bukan UUID: 422 `VALIDATION_FAILED` dengan `fields.idempotency_key`.
+
+### 5.4 Halaman setelah membayar
+
+- `GET /mobile/return/{code}`, di luar prefix API: halaman HTML tujuan `callback_url` Doku untuk booking aplikasi, di host
+  mana pun, tanpa sesi dan tanpa `X-Api-Key`. Tidak membaca data; tombolnya membuka `dominic://bookings/{code}` (config
+  `mobile.app_booking_url`, M-09). Bahasanya dari `Accept-Language` browser.
+- Lokal dan tes (`PAYMENT_GATEWAY=fake`): `payment_url` menuju halaman bayar tiruan bertanda tangan
+  `/mobile/fake-payment/{invoice}`, yang menandai tagihan lunas atau gagal lalu kembali ke `/mobile/return/{code}`. Di
+  produksi dijawab 404.
+- Alamat keduanya diawali `MOBILE_SITE_URL`, jadi harus bisa dijangkau HP.
+
+### 5.5 Riwayat, detail, dan invoice
+
+- `GET /me/bookings?page&per_page`: Booking[], terbaru lebih dulu; semua booking member dari situs, aplikasi, dan impor.
+  `per_page` 1–50, bawaan 20. `meta`: `page`, `per_page`, `total`.
+- `GET /me/bookings/{code}`: BookingDetail.
+- `GET /me/bookings/{code}/invoice`: invoice PDF yang sama dengan situs (`application/pdf`, unduhan `invoice-{code}.pdf`),
+  untuk booking `paid` dan `completed`; selain itu 404.
+- Browser tidak membawa token aplikasi, jadi untuk membuka invoice di browser aplikasi memakai `invoice_url` BookingDetail:
+  `GET /mobile/invoice/{code}` di luar prefix API, bertanda tangan dan berlaku 30 menit, seperti tautan invoice di email
+  situs. Aplikasi mengambil detail booking lagi bila alamatnya sudah lewat 30 menit.
+- Booking member lain dan kode yang tidak ada: 404 `NOT_FOUND`.
+
+### 5.6 Status bayar dan batas permintaan
+
+`GET /me/bookings/{code}/payment-status` → 200 PaymentStatus. Server membaca database. Selama booking menunggu, tagihan Doku
+yang berumur paling sedikit 60 detik (anjuran Doku) ditanyakan ke Doku, paling sering sekali per 15 detik per tagihan, dan
+pelunasannya lewat jalur yang sama dengan notifikasi Doku. Bila Doku tidak bisa dihubungi, status tidak berubah.
+
+| Pembatas | Endpoint | Batas |
+| --- | --- | --- |
+| `mobile-booking` | `POST /bookings` | 10 per jam per member |
+| `mobile-payment-status` | `GET /me/bookings/{code}/payment-status` | 20 per menit per member |
+
+Semua tetap juga terkena `mobile-read` (§1.5).
+
+### 5.7 Kode galat pemesanan
+
+| HTTP | `code` | Kapan |
+| --- | --- | --- |
+| 403 | `EMAIL_NOT_VERIFIED` | Email member belum terverifikasi |
+| 409 | `ROOM_UNAVAILABLE` | `error.availability_status`: `rate_not_set`, `sold_out`, atau `too_small` |
+| 409 | `EXTRABED_UNAVAILABLE` | Sisa extrabed kurang, atau ada malam tanpa tarif extrabed |
+| 422 | `EXTRABED_NOT_ALLOWED` | Extrabed untuk kamar yang tidak mengizinkannya |
+| 422 | `PROMO_CODE_REJECTED` | `error.promo_problem` (§5.2) dan `error.quote` |
+| 409 | `PRICE_CHANGED` | `error.quote` berisi rincian baru |
+| 422 | `IDEMPOTENCY_KEY_REUSED` | Kunci yang sama untuk isi berbeda |
+| 409 | `REQUEST_IN_PROGRESS` | Permintaan pertama dengan kunci yang sama belum selesai |
+| 502 | `PAYMENT_PROVIDER_UNAVAILABLE` | Halaman bayar gagal dibuat; booking sudah ditandai gagal |
+| 503 | `PAYMENT_NOT_CONFIGURED` | Pembayaran online hotel belum diatur |
+
+---
+
+## 6. Perbedaan dengan kontrak lama v0.4
 
 | Kontrak lama | Kontrak ini |
 | --- | --- |
@@ -565,3 +764,13 @@ Semua tetap juga terkena `mobile-read` (§1.5). Lewat batas: 429 `RATE_LIMITED` 
 | 502 bila email kode gagal dikirim | Email lewat antrean, jadi tidak ada galat kirim email |
 | — | `GET /countries`, `POST /me/email/verification`, `POST /me/email/verify` |
 | — | `GOOGLE_EMAIL_UNVERIFIED`, `ACCOUNT_UNAVAILABLE`, `EMAIL_ALREADY_VERIFIED` |
+| `POST /bookings/quote` 201 dengan `quote_id` yang berlaku 10 menit; `member_voucher_id` | 200 tanpa penyimpanan; `promo_code`; hasil kode promo, tamu berulang, dan potongan terpilih; kamar yang tidak bisa dipesan dijawab lewat `problem`, bukan 409 |
+| `POST /bookings` dengan `quote_id`, `payment_method`, `pickup`, `note`; `PROFILE_INCOMPLETE` | Isian quote ditambah `expected_amount`, `guest_name`, `phone`, `pickup_point`, `special_request`; `EMAIL_NOT_VERIFIED` |
+| `QUOTE_EXPIRED`, `VOUCHER_NOT_APPLICABLE` | Tidak ada; `PROMO_CODE_REJECTED`, `EXTRABED_NOT_ALLOWED`, `PAYMENT_NOT_CONFIGURED` |
+| `GET /payment-methods`; metode bayar dipilih di aplikasi | Dihapus; metode dipilih di halaman Doku (M-04) |
+| Price `rooms_subtotal`, `extrabed`, `discount` | `room_subtotal`, `extrabed_total` (BookingDetail) atau `extrabed.total` (Quote), `discount_total` |
+| Status `checked_in` dan `under_review`; `source` `app` atau `website` | `completed` dan `cancelled`; `payment_received_after_close`; `source` `mobile` atau `web` |
+| `GET /mobile/return?code=`, tombol hanya bila `MOBILE_APP_RETURN_URL` diisi | `GET /mobile/return/{code}` dengan tombol `dominic://bookings/{code}` |
+| `payment-status` 12 per menit; Doku ditanyakan per 15 detik hanya untuk booking aplikasi, dan modul menyelesaikan booking sendiri | 20 per menit; tagihan Doku berumur 60 detik ditanyakan paling sering per 15 detik, lewat jalur notifikasi Doku situs |
+| — | `GET /me/bookings/{code}/invoice` |
+| `GET /vouchers`, klaim, `GET /me/vouchers` | Dihapus (M-01) |

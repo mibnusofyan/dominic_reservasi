@@ -99,6 +99,13 @@ class AppServiceProvider extends ServiceProvider
             Limit::perHour(20)->by($request->method().' '.$request->path().'|'.$request->ip()),
         ]);
 
+        // Pemesanan API mobile (KONTRAK-API.md §5.6), per member: membuat booking, dan cek status bayar yang bisa bertanya
+        // ke Doku.
+        RateLimiter::for('mobile-booking', static fn (Request $request): Limit => Limit::perHour(10)
+            ->by('booking|'.$request->user('mobile')?->getAuthIdentifier()));
+        RateLimiter::for('mobile-payment-status', static fn (Request $request): Limit => Limit::perMinute(20)
+            ->by('payment-status|'.$request->user('mobile')?->getAuthIdentifier()));
+
         // Token aplikasi mobile yang 14 hari tidak dipakai ditolak (keputusan M-08); masa berlaku 30 hari diperiksa Sanctum.
         Sanctum::authenticateAccessTokensUsing(DeviceTokens::isUsable(...));
     }

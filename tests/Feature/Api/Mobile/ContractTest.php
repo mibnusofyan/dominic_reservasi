@@ -2,14 +2,18 @@
 
 declare(strict_types=1);
 
+use App\Domain\Booking\Booking;
 use App\Domain\Catalog\Room;
 use App\Domain\Member\AuthCodePurpose;
 use App\Domain\Member\Member;
+use App\Domain\Payment\Payment;
 use App\Domain\Promotion\LoyaltyTier;
+use App\Http\Api\Mobile\Middleware\Idempotent;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Testing\TestResponse;
 use Tests\Support\MobileAccount;
+use Tests\Support\MobileBooking;
 use Tests\Support\MobileCatalog;
 
 /*
@@ -147,3 +151,67 @@ it('sama dengan contoh kontrak akun', function (string $name, Closure $request, 
         'privacy' => false,
     ]), 422],
 ]);
+
+// Inkremen 3: pemesanan. Booking contoh dibuat lewat POST /bookings dengan Doku sandbox tiruan, supaya alamat halaman
+// bayarnya tetap, lalu kode acaknya diganti kode tetap (contractBooking).
+it('sama dengan contoh kontrak pemesanan', function (string $name, Closure $request, int $status): void {
+    Notification::fake();
+    MobileAccount::countries();
+
+    assertMobileContract($request()->assertStatus($status), $name);
+})->with([
+    'quote' => ['quote', function (): TestResponse {
+        promoCode();
+
+        return test()->withToken(MobileAccount::token(MobileAccount::member()))
+            ->postJson(MobileBooking::API.'bookings/quote', MobileBooking::quoteBody(['extrabeds' => 1, 'promo_code' => 'HEMAT50']));
+    }, 200],
+    'booking' => ['booking', fn (): TestResponse => test()->getJson(MobileBooking::API.'me/bookings/'.contractBooking()), 200],
+    'bookings' => ['bookings', function (): TestResponse {
+        contractBooking();
+
+        return test()->getJson(MobileBooking::API.'me/bookings');
+    }, 200],
+    'payment-status' => ['payment-status', fn (): TestResponse => test()->getJson(MobileBooking::API.'me/bookings/'.contractBooking().'/payment-status'), 200],
+    'error-price-changed' => ['error-price-changed', fn (): TestResponse => contractPlace(['expected_amount' => 900_000]), 409],
+    'error-room-unavailable' => ['error-room-unavailable', fn (): TestResponse => contractPlace(['room_id' => 12]), 409],
+    'error-promo-code-rejected' => ['error-promo-code-rejected', function (): TestResponse {
+        promoCode(['ends_on' => '2026-11-29']);
+
+        return contractPlace(['promo_code' => 'HEMAT50', 'expected_amount' => 880_000]);
+    }, 422],
+    'error-email-not-verified' => ['error-email-not-verified', fn (): TestResponse => contractPlace(member: ['email_verified_at' => null]), 403],
+]);
+
+/**
+ * POST /bookings untuk member contoh dengan isian contoh MobileBooking.
+ *
+ * @param  array<string, mixed>  $overrides
+ * @param  array<string, mixed>  $member  atribut member contoh
+ */
+function contractPlace(array $overrides = [], array $member = []): TestResponse
+{
+    $model = MobileAccount::member($member);
+
+    return test()->withToken(MobileAccount::token($model))
+        ->postJson(MobileBooking::API.'bookings', MobileBooking::body($model, $overrides), [Idempotent::HEADER => MobileBooking::KEY]);
+}
+
+/**
+ * Booking aplikasi contoh, yang menunggu pembayaran di halaman Doku sandbox: kamar 11 untuk 4–6 Desember 2026, satu
+ * extrabed, kode promo HEMAT50, dan penjemputan di stasiun. Kode booking acak (BookingCodes) diganti DM-7K3QXM.
+ */
+function contractBooking(): string
+{
+    useDokuSandbox();
+    MobileBooking::fakeDokuCheckout();
+    promoCode();
+
+    $code = (string) contractPlace(['extrabeds' => 1, 'promo_code' => 'HEMAT50', 'pickup_point' => 'station', 'special_request' => 'Kamar di lantai atas'])
+        ->assertCreated()
+        ->json('data.code');
+    Booking::query()->where('code', $code)->update(['code' => 'DM-7K3QXM']);
+    Payment::query()->where('invoice_number', $code)->update(['invoice_number' => 'DM-7K3QXM']);
+
+    return 'DM-7K3QXM';
+}

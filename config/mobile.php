@@ -48,4 +48,10 @@ return [
         'certs_url' => 'https://www.googleapis.com/oauth2/v3/certs',
         'timeout_seconds' => 5,
     ],
+
+    /*
+    | Alamat aplikasi untuk satu booking, dipakai tombol halaman /mobile/return/{code} setelah membayar (keputusan M-09;
+    | docs/mobile/KONTRAK-API.md §5.4). {code} diganti kode booking. Skemanya didaftarkan aplikasi (intent filter).
+    */
+    'app_booking_url' => env('MOBILE_APP_BOOKING_URL', 'dominic://bookings/{code}'),
 ];

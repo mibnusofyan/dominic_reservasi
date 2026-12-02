@@ -4,16 +4,19 @@ declare(strict_types=1);
 
 use App\Http\Api\Mobile\Controllers\AuthController;
 use App\Http\Api\Mobile\Controllers\AvailabilityController;
+use App\Http\Api\Mobile\Controllers\BookingController;
 use App\Http\Api\Mobile\Controllers\CatalogController;
 use App\Http\Api\Mobile\Controllers\ConfigController;
 use App\Http\Api\Mobile\Controllers\CountryController;
 use App\Http\Api\Mobile\Controllers\EmailVerificationController;
 use App\Http\Api\Mobile\Controllers\HealthController;
 use App\Http\Api\Mobile\Controllers\HotelController;
+use App\Http\Api\Mobile\Controllers\MyBookingController;
 use App\Http\Api\Mobile\Controllers\PasswordController;
 use App\Http\Api\Mobile\Controllers\ProfileController;
 use App\Http\Api\Mobile\Controllers\RegisterController;
 use App\Http\Api\Mobile\Controllers\RoomController;
+use App\Http\Api\Mobile\Middleware\Idempotent;
 use App\Http\Api\Mobile\Middleware\PreventCaching;
 use Illuminate\Support\Facades\Route;
 
@@ -25,6 +28,8 @@ use Illuminate\Support\Facades\Route;
 
 // ID di alamat: bilangan bulat positif sampai sembilan digit. Selain itu alamatnya tidak dikenal (404).
 $id = '[1-9][0-9]{0,8}';
+// Kode booking di alamat: huruf, angka, dan tanda hubung, misalnya DM-7K3QXM.
+$code = '[A-Za-z0-9-]{1,40}';
 
 Route::get('health', HealthController::class)->name('health');
 Route::get('config', ConfigController::class)->name('config');
@@ -49,7 +54,7 @@ Route::get('events/{event}', [CatalogController::class, 'event'])->where('event'
 // kode, serta yang mengirim kode ke email, punya batas permintaan sendiri (§4.5).
 Route::get('countries', CountryController::class)->name('countries');
 
-Route::middleware(PreventCaching::class)->group(function (): void {
+Route::middleware(PreventCaching::class)->group(function () use ($code): void {
     Route::middleware('throttle:mobile-auth')->group(function (): void {
         Route::post('auth/login', [AuthController::class, 'login'])->name('auth.login');
         Route::post('auth/google', [AuthController::class, 'google'])->name('auth.google');
@@ -63,7 +68,7 @@ Route::middleware(PreventCaching::class)->group(function (): void {
         Route::post('auth/forgot-password', [PasswordController::class, 'forgot'])->name('auth.forgot-password');
     });
 
-    Route::middleware('auth:mobile')->group(function (): void {
+    Route::middleware('auth:mobile')->group(function () use ($code): void {
         Route::post('auth/logout', [AuthController::class, 'logout'])->name('auth.logout');
         Route::get('me', [ProfileController::class, 'show'])->name('me.show');
         Route::patch('me', [ProfileController::class, 'update'])->name('me.update');
@@ -71,5 +76,15 @@ Route::middleware(PreventCaching::class)->group(function (): void {
         Route::put('me/password', [PasswordController::class, 'update'])->middleware('throttle:mobile-auth')->name('me.password');
         Route::post('me/email/verification', [EmailVerificationController::class, 'send'])->middleware('throttle:mobile-code')->name('me.email.verification');
         Route::post('me/email/verify', [EmailVerificationController::class, 'verify'])->middleware('throttle:mobile-auth')->name('me.email.verify');
+
+        // Inkremen 3: pemesanan dan pembayaran (KONTRAK-API.md §5). Membuat booking memakai Idempotency-Key dan batas
+        // permintaannya sendiri, begitu pula cek status bayar yang bisa bertanya ke Doku (§5.6).
+        Route::post('bookings/quote', [BookingController::class, 'quote'])->name('bookings.quote');
+        Route::post('bookings', [BookingController::class, 'store'])->middleware(['throttle:mobile-booking', Idempotent::class])->name('bookings.store');
+        Route::get('me/bookings', [MyBookingController::class, 'index'])->name('me.bookings.index');
+        Route::get('me/bookings/{code}', [MyBookingController::class, 'show'])->where('code', $code)->name('me.bookings.show');
+        Route::get('me/bookings/{code}/payment-status', [MyBookingController::class, 'paymentStatus'])->where('code', $code)
+            ->middleware('throttle:mobile-payment-status')->name('me.bookings.payment-status');
+        Route::get('me/bookings/{code}/invoice', [MyBookingController::class, 'invoice'])->where('code', $code)->name('me.bookings.invoice');
     });
 });

@@ -16,6 +16,7 @@ final readonly class BookingRequest
     /**
      * @param  int  $expectedAmount  tagihan yang ditampilkan ke tamu; booking ditolak bila hitungan ulang berbeda
      * @param  string|null  $promoCode  kode promo yang sudah diterima di halaman checkout
+     * @param  BookingSource  $source  asal booking: situs, atau aplikasi mobile lewat API-nya
      */
     public function __construct(
         public Hotel $hotel,
@@ -28,5 +29,6 @@ final readonly class BookingRequest
         public string $guestPhone,
         public int $expectedAmount,
         public ?string $promoCode = null,
+        public BookingSource $source = BookingSource::Web,
     ) {}
 }

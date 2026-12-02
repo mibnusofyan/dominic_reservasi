@@ -1,0 +1,14 @@
+{
+    "data": {
+        "id": 1002,
+        "reviewer_name": "Rina W.",
+        "rating": 5,
+        "comment": "Kamar luas dan tenang. Penjemputan di stasiun tepat waktu.",
+        "stay_month": "2026-12",
+        "reply": null,
+        "replied_at": null,
+        "status": "pending",
+        "created_at": "2026-12-07T10:00:00+07:00"
+    },
+    "meta": {}
+}

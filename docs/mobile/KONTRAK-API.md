@@ -1,7 +1,7 @@
 # Kontrak API Mobile — Dominic Groups
 
-> **Status:** v1.3-draf, berlaku untuk `/api/mobile/v1` di project ini (Laravel 13); endpoint Inkremen 0–3 sudah ada
-> **Tanggal:** 1 Desember 2026
+> **Status:** v1.4-draf, berlaku untuk `/api/mobile/v1` di project ini (Laravel 13); endpoint Inkremen 0–4 sudah ada
+> **Tanggal:** 2 Desember 2026
 > **Acuan:** `docs/mobile/RENCANA-PENGEMBANGAN.md` (§4.1, §5)
 >
 > Kontrak ini merinci setiap field: tipe, sumber, dan aturannya. Bila berbeda dengan rencana, kontrak ini yang berlaku dan
@@ -18,6 +18,8 @@
 >   `X-HTTP-Method-Override` (§1.1), dan jawaban 401 karena token juga `Cache-Control: no-store`.
 > - v1.3-draf (2 Desember 2026): pemesanan dan pembayaran Inkremen 3 (§5): quote, booking dengan `Idempotency-Key`,
 >   riwayat, detail, status bayar, invoice, dan halaman kembali ke aplikasi. Perbedaan dengan kontrak lama pindah ke §6.
+> - v1.4-draf (2 Desember 2026): ulasan Inkremen 4 (§6): `POST /me/bookings/{code}/review`, serta `reviewable` dan
+>   `review` di BookingDetail. Perbedaan dengan kontrak lama pindah ke §7.
 
 ---
 
@@ -110,12 +112,15 @@ metode yang salah dijawab sebelum middleware API berjalan, sehingga pesannya ber
   `rooms`, `room`, `availability`, `packages`, `package`, `promos`, `promo`, `events`, `event`,
   `error-validation-availability`; akun (§4): `auth-session`, `pending-code`, `me`, `countries`, `loyalty`, `error-invalid-credentials`, `error-code-invalid`, `error-code-expired`, `error-rate-limited`,
   `error-validation-register`; pemesanan (§5): `quote`, `booking`, `bookings`, `payment-status`, `error-price-changed`,
-  `error-room-unavailable`, `error-promo-code-rejected`, `error-email-not-verified`.
+  `error-room-unavailable`, `error-promo-code-rejected`, `error-email-not-verified`; ulasan (§6): `review`,
+  `booking-reviewed`, `error-review-not-allowed`, `error-review-already-submitted`, `error-validation-review`.
 - Data katalog contoh ditulis `tests/Support/MobileCatalog.php` dengan id tetap; request contoh memakai alamat
   `http://localhost`, supaya alamat situs hotel di contoh tidak bergantung pada `APP_URL`. Member contoh ditulis
   `tests/Support/MobileAccount.php`; teks rahasia token di contoh diganti `<token>`, karena id token berganti setiap kali
   tes berjalan. Booking contoh dibuat lewat `POST /bookings` dengan Doku sandbox tiruan (`tests/Support/MobileBooking.php`),
-  lalu kode acaknya diganti `DM-7K3QXM`.
+  lalu kode acaknya diganti `DM-7K3QXM`. Untuk ulasan, booking itu dilunasi, waktu dimajukan ke 7 Desember 2026 (sehari
+  setelah check-out), dan ulasannya mendapat id tetap 1002. Tanda tangan `invoice_url` dibuat dengan `APP_KEY`, yang
+  berbeda di setiap lingkungan, jadi di contoh ditulis `<signature>`.
 
 ---
 
@@ -614,6 +619,8 @@ Bila `bookable` false, tagihannya tidak bisa dipakai untuk memesan.
 | `invoice_url` | string\|null | Hanya saat `paid` dan `completed`: invoice PDF untuk dibuka di browser, bertanda tangan dan berlaku 30 menit (§5.5) |
 | `paid_at`, `cancelled_at` | waktu\|null | |
 | `payment_received_after_close` | bool | Doku menerima pembayaran setelah tagihannya ditutup atau dengan nominal lain. Statusnya tidak berubah, jadi aplikasi meminta tamu menghubungi hotel |
+| `reviewable` | bool | Sejak v1.4: booking ini bisa diulas sekarang (§6.1) |
+| `review` | MyReview\|null | Sejak v1.4: ulasan member untuk booking ini, apa pun status moderasinya (§6.1) |
 
 **Status booking** (rencana §4.1.6)
 
@@ -731,7 +738,79 @@ Semua tetap juga terkena `mobile-read` (§1.5).
 
 ---
 
-## 6. Perbedaan dengan kontrak lama v0.4
+## 6. Endpoint Inkremen 4: ulasan
+
+Member menulis ulasan dari detail booking (keputusan M-12). Aturannya aturan formulir ulasan situs (`ReviewController`
+situs, tautan dari email undangan dan halaman booking): hanya booking lunas yang tanggal check-out-nya sudah lewat
+(`Booking::isReviewable()`), satu ulasan per booking (indeks unik `reviews.booking_id`), penilaian 1–5, komentar opsional,
+dan ulasan baru berstatus `pending` sampai staf hotel menampilkannya di panel admin. Ulasan dari aplikasi masuk ke tabel
+`reviews` yang sama, jadi moderasi, balasan hotel, beranda situs, dan `GET /hotels/{id}/reviews` tidak membedakan asalnya.
+Endpoint di bagian ini ber-token (§4.1) dan menjawab `Cache-Control: no-store, private`. Implementasi:
+`app/Http/Api/Mobile/Controllers/ReviewController.php`.
+
+Alur di aplikasi:
+1. Detail booking (`GET /me/bookings/{code}`) dengan `reviewable` true menampilkan tombol tulis ulasan.
+2. Formulir mengirim `POST /me/bookings/{code}/review`; jawabannya MyReview berstatus `pending`.
+3. Selama `review` tidak null, detail booking menampilkan ulasan itu, statusnya, dan balasan hotel bila ada.
+
+### 6.1 Objek
+
+**MyReview** (`POST /me/bookings/{code}/review`; `review` di BookingDetail): Review (§3.7) ditambah
+
+| Field | Tipe | Aturan |
+| --- | --- | --- |
+| `status` | string | `pending` (menunggu moderasi staf), `published` (tampil di situs dan aplikasi), atau `hidden` (disembunyikan staf) |
+| `created_at` | waktu | Waktu ulasan dikirim |
+
+Field Review tetap sama: `id`, `reviewer_name` (nama yang tampil, `Member::publicName()`), `rating`, `comment`,
+`stay_month`, `reply` (balasan hotel), dan `replied_at`. Balasan hotel bisa ada pada status apa pun.
+
+**BookingDetail** mendapat dua field (§5.1):
+
+| Field | Tipe | Aturan |
+| --- | --- | --- |
+| `reviewable` | bool | `true` bila booking lunas, tanggal check-out sudah lewat (status `completed`), dan belum punya ulasan; sama dengan syarat tautan "Tulis ulasan" di halaman booking situs |
+| `review` | MyReview\|null | Ulasan member untuk booking ini, dari aplikasi maupun dari situs, apa pun statusnya |
+
+### 6.2 `POST /me/bookings/{code}/review`
+
+| Isian | Aturan |
+| --- | --- |
+| `rating` | Wajib, bilangan bulat 1–5 |
+| `comment` | Opsional, teks paling panjang `booking.max_review_comment` (2.000 huruf; `GET /config`). Spasi di awal dan akhir dibuang; teks kosong disimpan sebagai tanpa komentar (`null`) |
+
+Jawaban 201 MyReview dengan `status` `pending`.
+
+- Isian diperiksa lebih dulu (422 `VALIDATION_FAILED`), lalu bookingnya.
+- Booking member lain dan kode yang tidak ada: 404 `NOT_FOUND`.
+- Booking yang sudah punya ulasan, dari aplikasi maupun situs: 409 `REVIEW_ALREADY_SUBMITTED`; ulasan pertama tidak
+  berubah. Kiriman bersamaan untuk booking yang sama (tombol ditekan dua kali) dijawab sama oleh indeks unik.
+- Booking yang belum bisa diulas: 409 `REVIEW_NOT_ALLOWED`. Ini booking yang belum lunas (menunggu, kedaluwarsa, gagal,
+  dibatalkan) dan booking lunas yang tanggal check-out-nya hari ini atau nanti.
+- Tidak ada `Idempotency-Key`: satu ulasan per booking sudah dijaga indeks unik. Batas permintaan hanya `mobile-read`
+  (§1.5); situs membatasi formulir ulasannya karena bisa dibuka tanpa masuk, sedangkan endpoint ini butuh token.
+
+### 6.3 Moderasi dan tampilan
+
+| Langkah | Tempat | Hasil di API |
+| --- | --- | --- |
+| Tamu mengirim ulasan | Aplikasi atau formulir situs | `review.status` `pending`; belum ada di `GET /hotels/{id}/reviews` dan beranda situs |
+| Staf menampilkan | Panel admin, Ulasan | `published`; tampil di `GET /hotels/{id}/reviews` (terbaru lebih dulu) dan beranda situs, dan dihitung di `rating` hotel |
+| Staf menyembunyikan | Panel admin, Ulasan | `hidden`; hilang dari daftar ulasan dan rating, tetap terlihat oleh pemiliknya di detail booking |
+| Staf membalas | Panel admin, Ulasan | `reply` dan `replied_at`, di detail booking pemiliknya dan, bila tampil, di daftar ulasan hotel |
+
+Aplikasi tidak bisa mengubah atau menghapus ulasan, sama dengan situs.
+
+### 6.4 Kode galat ulasan
+
+| HTTP | `code` | Kapan |
+| --- | --- | --- |
+| 409 | `REVIEW_NOT_ALLOWED` | Booking belum lunas, atau tanggal check-out-nya belum lewat |
+| 409 | `REVIEW_ALREADY_SUBMITTED` | Booking ini sudah punya ulasan; aplikasi memuat ulang detail booking untuk menampilkannya |
+
+---
+
+## 7. Perbedaan dengan kontrak lama v0.4
 
 | Kontrak lama | Kontrak ini |
 | --- | --- |
@@ -774,3 +853,4 @@ Semua tetap juga terkena `mobile-read` (§1.5).
 | `payment-status` 12 per menit; Doku ditanyakan per 15 detik hanya untuk booking aplikasi, dan modul menyelesaikan booking sendiri | 20 per menit; tagihan Doku berumur 60 detik ditanyakan paling sering per 15 detik, lewat jalur notifikasi Doku situs |
 | — | `GET /me/bookings/{code}/invoice` |
 | `GET /vouchers`, klaim, `GET /me/vouchers` | Dihapus (M-01) |
+| Ulasan hanya dibaca | `POST /me/bookings/{code}/review` (M-12); `reviewable` dan `review` di BookingDetail; `REVIEW_NOT_ALLOWED`, `REVIEW_ALREADY_SUBMITTED` |

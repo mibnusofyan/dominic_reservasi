@@ -360,6 +360,12 @@ function assertMobileContract(TestResponse $response, string $name): void
         expect($decoded->data->token)->toMatch('/^\d+\|[A-Za-z0-9]{40,}$/');
         $decoded->data->token = '<token>';
     }
+
+    // Tanda tangan alamat invoice dibuat dengan APP_KEY, yang berbeda di setiap lingkungan (CI membuat kunci baru).
+    if (isset($decoded->data->invoice_url) && is_string($decoded->data->invoice_url)) {
+        expect($decoded->data->invoice_url)->toMatch('/&signature=[0-9a-f]{64}$/');
+        $decoded->data->invoice_url = (string) preg_replace('/&signature=[0-9a-f]{64}$/', '&signature=<signature>', $decoded->data->invoice_url);
+    }
     $actual = json_encode($decoded, JSON_PRETTY_PRINT | ApiResponse::JSON_FLAGS | JSON_THROW_ON_ERROR)."\n";
 
     if (getenv('UPDATE_CONTRACT') === '1') {

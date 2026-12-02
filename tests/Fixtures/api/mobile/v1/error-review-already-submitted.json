@@ -1,0 +1,6 @@
+{
+    "error": {
+        "code": "REVIEW_ALREADY_SUBMITTED",
+        "message": "Ulasan untuk booking ini sudah kami terima."
+    }
+}

@@ -1,0 +1,14 @@
+{
+    "error": {
+        "code": "VALIDATION_FAILED",
+        "message": "Data belum lengkap atau tidak valid.",
+        "fields": {
+            "rating": [
+                "Penilaian harus antara 1 dan 5."
+            ],
+            "comment": [
+                "Komentar paling banyak 2000 karakter."
+            ]
+        }
+    }
+}

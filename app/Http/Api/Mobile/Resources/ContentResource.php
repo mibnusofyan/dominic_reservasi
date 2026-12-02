@@ -74,6 +74,20 @@ final class ContentResource
     }
 
     /**
+     * Ulasan member untuk bookingnya sendiri (KONTRAK-API.md §6.1): ulasan §3.7 ditambah status moderasinya dan waktu
+     * dikirim, apa pun statusnya. Relasi member dan booking harus sudah dimuat.
+     *
+     * @return array<string, mixed>
+     */
+    public static function myReview(Review $review): array
+    {
+        return self::review($review) + [
+            'status' => $review->status->value,
+            'created_at' => $review->created_at?->toIso8601String(),
+        ];
+    }
+
+    /**
      * Harga dan sisa extrabed sebuah hotel untuk satu masa menginap, dari ExtrabedStock dengan jumlah 1.
      *
      * @return array<string, mixed>

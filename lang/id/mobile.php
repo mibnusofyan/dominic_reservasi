@@ -35,6 +35,8 @@ return [
         'REQUEST_IN_PROGRESS' => 'Pesanan yang sama masih diproses. Tunggu sebentar.',
         'PAYMENT_PROVIDER_UNAVAILABLE' => 'Pembayaran online sedang tidak bisa dibuat. Coba lagi beberapa saat lagi.',
         'PAYMENT_NOT_CONFIGURED' => 'Pembayaran online belum tersedia di hotel ini.',
+        'REVIEW_NOT_ALLOWED' => 'Ulasan bisa ditulis setelah menginap, untuk booking yang sudah lunas.',
+        'REVIEW_ALREADY_SUBMITTED' => 'Ulasan untuk booking ini sudah kami terima.',
     ],
 
     // Nama isian di pesan validasi (MobileRequest).
@@ -67,6 +69,8 @@ return [
         'pickup_point' => 'titik penjemputan',
         'special_request' => 'permintaan khusus',
         'idempotency_key' => 'Idempotency-Key',
+        'rating' => 'penilaian',
+        'comment' => 'komentar',
     ],
 
     'validation' => [

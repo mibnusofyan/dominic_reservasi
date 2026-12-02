@@ -24,11 +24,18 @@ use Carbon\CarbonInterface;
 final class BookingResource
 {
     /**
-     * Relasi yang dibaca summary(); detail() juga membaca nights dan discounts.
+     * Relasi yang dibaca summary(); detail() juga membaca DETAIL_WITH.
      *
      * @var list<string>
      */
     public const array WITH = ['hotel', 'rooms.room.media', 'payments'];
+
+    /**
+     * Relasi tambahan yang dibaca detail(): harga per malam, potongan, dan ulasan member.
+     *
+     * @var list<string>
+     */
+    public const array DETAIL_WITH = ['nights', 'discounts', 'review.member'];
 
     /**
      * @return array<string, mixed>
@@ -95,6 +102,9 @@ final class BookingResource
             'payment_received_after_close' => $booking->payments->contains(
                 fn (Payment $payment): bool => $payment->paid_amount !== null && $payment->status !== PaymentStatus::Paid,
             ),
+            // Seperti tautan "Tulis ulasan" di halaman booking situs: setelah menginap, selama belum ada ulasan (M-12).
+            'reviewable' => $booking->isReviewable() && $booking->review === null,
+            'review' => $booking->review === null ? null : ContentResource::myReview($booking->review->setRelation('booking', $booking)),
         ];
     }
 

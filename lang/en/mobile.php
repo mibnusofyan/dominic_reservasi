@@ -35,6 +35,8 @@ return [
         'REQUEST_IN_PROGRESS' => 'The same booking is still being processed. Please wait a moment.',
         'PAYMENT_PROVIDER_UNAVAILABLE' => 'Online payment cannot be created right now. Please try again shortly.',
         'PAYMENT_NOT_CONFIGURED' => 'Online payment is not available at this hotel yet.',
+        'REVIEW_NOT_ALLOWED' => 'You can write a review after your stay, for a paid booking.',
+        'REVIEW_ALREADY_SUBMITTED' => 'We have already received the review for this booking.',
     ],
 
     'attributes' => [
@@ -66,6 +68,8 @@ return [
         'pickup_point' => 'pickup point',
         'special_request' => 'special request',
         'idempotency_key' => 'Idempotency-Key',
+        'rating' => 'rating',
+        'comment' => 'comment',
     ],
 
     'validation' => [

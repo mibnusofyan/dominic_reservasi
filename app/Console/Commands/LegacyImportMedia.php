@@ -45,10 +45,15 @@ final class LegacyImportMedia extends Command
      *
      * Sistem lama menyimpan sebagian gambar hanya di folder "thumbnail", jadi kedua folder dicoba.
      *
+     * Logo juga dicari di folder ikon, setelah folder hotel. Sistem lama menyimpan nama logo sebagai nama
+     * gambar landing setiap kali landing tidak diganti, jadi unggahan landing berikutnya menghapus berkas logo
+     * dari folder hotel. Berkas yang sama, yang diunggah sebagai ikon dalam simpanan yang sama, tetap ada
+     * di folder ikon.
+     *
      * @var list<array{string, string, list<string>, class-string<Model&HasMedia>, string, string, list<string>}>
      */
     private const array SOURCES = [
-        ['hotel', 'id', ['logo'], Hotel::class, 'id', 'logo', ['assets/images/menu/hotel', 'assets/thumbnail/menu/hotel']],
+        ['hotel', 'id', ['logo'], Hotel::class, 'id', 'logo', ['assets/images/menu/hotel', 'assets/thumbnail/menu/hotel', 'assets/images/menu/icon', 'assets/thumbnail/menu/icon']],
         ['hotel', 'id', ['icon'], Hotel::class, 'id', 'icon', ['assets/images/menu/icon', 'assets/thumbnail/menu/icon']],
         ['hotel', 'id', ['images_landing'], Hotel::class, 'id', 'landing', ['assets/images/menu/hotel', 'assets/thumbnail/menu/hotel']],
         ['overview', 'hotel_id', ['image_1', 'image_2'], HotelContent::class, 'hotel_id', 'overview', ['assets/thumbnail/overview']],

@@ -20,14 +20,14 @@ class HotelSeeder extends Seeder
     public function run(): void
     {
         $hotels = [
-            1 => ['DM', 'Dominic Hotel Purwokerto', ['dominic'], true],
-            2 => ['COR', 'Cor Hotel Purwokerto', ['cor'], true],
-            3 => ['NS', 'NS Hotel Cilacap', ['ns'], false],
-            4 => ['ROSALIA', 'Rosalia Hotel Baturaden', ['rosalia'], false],
-            5 => ['VIENA', 'Viena Hotel', ['viena', 'fina'], false],
+            1 => ['DM', 'Dominic Hotel Purwokerto', 'dominic', true],
+            2 => ['COR', 'Cor Hotel Purwokerto', 'cor', true],
+            3 => ['NS', 'NS Hotel Cilacap', 'ns', false],
+            4 => ['ROSALIA', 'Rosalia Hotel Baturaden', 'rosalia', false],
+            5 => ['VIENA', 'Viena Hotel', 'viena', false],
         ];
 
-        foreach ($hotels as $id => [$code, $name, $subdomains, $offersPickup]) {
+        foreach ($hotels as $id => [$code, $name, $subdomain, $offersPickup]) {
             $hotel = Hotel::query()->updateOrCreate(['id' => $id], [
                 'code' => $code,
                 'name' => $name,
@@ -39,12 +39,7 @@ class HotelSeeder extends Seeder
             // yang dijadikan utama, supaya tautan antarhotel tidak mengarah ke situs produksi.
             $hotel->domains()->where('host', 'not like', '%.localhost')->update(['is_primary' => false]);
 
-            foreach ($subdomains as $index => $subdomain) {
-                $hotel->domains()->updateOrCreate(
-                    ['host' => $subdomain.'.localhost'],
-                    ['is_primary' => $index === 0],
-                );
-            }
+            $hotel->domains()->updateOrCreate(['host' => $subdomain.'.localhost'], ['is_primary' => true]);
         }
     }
 }

@@ -59,7 +59,9 @@ php artisan payments:reconcile
 ```
 
 Di server, penjadwal (`schedule:run` setiap menit) menjalankan `bookings:expire` setiap menit dan
-`payments:reconcile` setiap lima menit. Notification URL di Back Office Doku: `/payments/doku/notification`.
+`payments:reconcile` setiap lima menit. Notification URL di Back Office Doku: `/payments/doku/notification`. Alamat itu,
+dan alamat lama `/api/cek-payment-auto`, tetap menerima notifikasi selama mode pemeliharaan (`php artisan down`),
+sedangkan penjadwal berhenti sampai `php artisan up`.
 
 ## Uji beban
 

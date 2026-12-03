@@ -6,6 +6,7 @@ use App\Domain\Catalog\GalleryItem;
 use App\Domain\Catalog\Room;
 use App\Domain\Hotel\Hotel;
 use App\Domain\Hotel\Slider;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
@@ -85,6 +86,25 @@ it('menyalin gambar ke baris pemiliknya dan mencatat nama berkas lamanya', funct
     $media = array_values(array_filter($reports, fn (string $file): bool => str_starts_with($file, 'legacy-import/gambar-')));
     expect($media)->toHaveCount(1)
         ->and(json_decode((string) Storage::disk('local')->get($media[0]), true)['rejected'])->toHaveCount(2);
+});
+
+it('mencari logo di folder ikon bila logo tidak ada di folder hotel', function (): void {
+    // Sistem lama bisa menghapus logo dari folder hotel, sedangkan berkas yang sama tersisa di folder ikon.
+    DB::connection('legacy')->table('hotel')->where('id', 5)->update(['logo' => 'logo-lima.png', 'icon' => 'logo-lima.png']);
+    $logo = File::get($this->source.'/assets/images/menu/hotel/logo.png');
+    File::ensureDirectoryExists($this->source.'/assets/thumbnail/menu/icon');
+    File::put($this->source.'/assets/thumbnail/menu/icon/logo-lima.png', $logo);
+    // Nama logo hotel satu juga ada di folder ikon, dengan isi lain (PNG 2×1 piksel); folder hotel tetap didahulukan.
+    File::put($this->source.'/assets/thumbnail/menu/icon/logo.png', (string) base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAACXBIWXMAAA7EAAAOxAGVKw4bAAAAD0lEQVQImWNgYGD4z8AAAAMEAQDuugDQAAAAAElFTkSuQmCC', true));
+
+    $this->artisan('legacy:import-media', ['source' => $this->source])->assertSuccessful();
+
+    $lima = Hotel::query()->findOrFail(5);
+    $satu = Hotel::query()->findOrFail(1)->getFirstMedia('logo');
+
+    expect($lima->getFirstMedia('logo')?->getCustomProperty('legacy_file'))->toBe('logo-lima.png')
+        ->and($lima->getFirstMedia('icon')?->getCustomProperty('legacy_file'))->toBe('logo-lima.png')
+        ->and(Storage::disk('public')->get((string) $satu?->getPathRelativeToRoot()))->toBe($logo);
 });
 
 it('tidak menyalin ulang gambar yang sudah dipindahkan', function (): void {

@@ -49,10 +49,9 @@ it('menyimpan laporan impor di disk local', function (): void {
         ->assertSuccessful();
 });
 
-it('mengimpor hotel dan domainnya, tanpa entri semu', function (): void {
+it('mengimpor hotel dan domainnya, tanpa entri semu dan tanpa fina, nama lama hotel Viena yang dihapus saat cutover', function (): void {
     expect(Hotel::query()->pluck('code', 'id')->all())->toBe([1 => 'DM', 5 => 'VIENA'])
         ->and(DB::table('hotel_domains')->orderBy('host')->pluck('hotel_id', 'host')->all())->toBe([
-            'fina.dominicgroups.com' => 5,
             'lima.example.test' => 5,
             'satu.example.test' => 1,
         ])

@@ -18,8 +18,8 @@ use Symfony\Component\HttpFoundation\Response;
  * Host situs grup dibaca dari konfigurasi; host hotel dibaca dari tabel hotel_domains.
  * Host yang tidak dikenal, atau milik hotel yang tidak aktif, dijawab 404.
  *
- * Kunjungan GET dan HEAD ke domain kedua sebuah hotel (fina untuk Viena) dialihkan permanen ke domain
- * utamanya, supaya mesin pencari tidak melihat dua situs kembar. Permintaan lain, seperti kiriman formulir,
+ * Kunjungan GET dan HEAD ke domain kedua sebuah hotel, yang ditambahkan super admin di panel, dialihkan permanen
+ * ke domain utamanya, supaya mesin pencari tidak melihat dua situs kembar. Permintaan lain, seperti kiriman formulir,
  * tetap dilayani di domain kedua, karena pengalihan 301 mengubahnya menjadi GET dan isinya hilang.
  */
 final class ResolveHotel
@@ -56,8 +56,8 @@ final class ResolveHotel
     }
 
     /**
-     * Host ini domain kedua hotel, dan domain utamanya berada di bawah induk yang sama, misalnya
-     * fina.dominicgroups.com dan viena.dominicgroups.com. Syarat induk yang sama menjaga lokal dan staging
+     * Host ini domain kedua hotel, dan domain utamanya berada di bawah induk yang sama, misalnya dua subdomain
+     * dominicgroups.com. Syarat induk yang sama menjaga lokal dan staging
      * agar tidak dialihkan ke situs produksi bila domain utama di databasenya masih domain produksi.
      */
     private function isSecondaryDomain(Hotel $hotel, string $host): bool

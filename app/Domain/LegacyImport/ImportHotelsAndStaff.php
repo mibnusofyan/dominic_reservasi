@@ -17,9 +17,6 @@ use Spatie\Permission\PermissionRegistrar;
  */
 final class ImportHotelsAndStaff extends Importer
 {
-    /** Domain kedua hotel 5 di sistem lama; hanya tertulis di kode lama, tidak di tabel. */
-    private const array EXTRA_HOSTS = [5 => ['fina.dominicgroups.com']];
-
     /** Hotel yang menawarkan penjemputan (jawaban hotel, pertanyaan 8). */
     private const array PICKUP_HOTELS = [1, 2];
 
@@ -122,16 +119,15 @@ final class ImportHotelsAndStaff extends Importer
                 'updated_at' => $this->timestamp($row->updated_at) ?? $now,
             ];
 
-            $hosts = array_merge(
-                array_filter([parse_url((string) $row->link_url, PHP_URL_HOST)]),
-                self::EXTRA_HOSTS[$id] ?? [],
-            );
+            // Satu domain per hotel, dari link_url. Domain kedua hotel 5 di kode lama, fina.dominicgroups.com, adalah
+            // nama lama hotel Viena dan sengaja tidak dibawa: domain itu dihapus saat cutover (keputusan 3 Desember 2026).
+            $host = parse_url((string) $row->link_url, PHP_URL_HOST);
 
-            foreach ($hosts as $index => $host) {
+            if (is_string($host) && $host !== '') {
                 $domains[] = [
                     'hotel_id' => $id,
-                    'host' => Str::lower((string) $host),
-                    'is_primary' => $index === 0,
+                    'host' => Str::lower($host),
+                    'is_primary' => true,
                     'created_at' => $now,
                     'updated_at' => $now,
                 ];

@@ -14,9 +14,12 @@ use App\Domain\Payment\PaymentLog;
 use App\Domain\Payment\PaymentLogType;
 use App\Domain\Payment\PaymentStatus;
 use App\Notifications\BookingConfirmed;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Process;
+use Illuminate\Support\Str;
 use Spatie\Activitylog\Models\Activity;
 
 /*
@@ -301,4 +304,53 @@ it('memakai alamat notifikasi yang dicatat di runbook', function (): void {
     expect(route('payments.doku.notification', absolute: false))->toBe('/payments/doku/notification');
 
     $this->get('http://localhost/payments/doku/notification')->assertMethodNotAllowed();
+});
+
+it('menerima notifikasi selama mode pemeliharaan, sementara halaman situs dijawab 503', function (string $path): void {
+    // Penanda pemeliharaan disimpan di cache array, bukan di berkas storage/framework/down milik situs lokal.
+    config(['app.maintenance.driver' => 'cache', 'app.maintenance.store' => 'array']);
+    app()->maintenanceMode()->activate([]);
+    $body = dokuNotificationJson($this->payment);
+
+    $this->get('http://satu.dominicgroups.test/')->assertServiceUnavailable();
+    postDokuNotification('{}', [], 'http://localhost'.$path)->assertUnauthorized();
+    postDokuNotification($body, dokuSignedHeaders($body, target: $path), 'http://localhost'.$path)->assertOk();
+
+    expect($this->payment->fresh()?->status)->toBe(PaymentStatus::Paid);
+})->with(['alamat baru' => '/payments/doku/notification', 'alamat lama' => '/api/cek-payment-auto']);
+
+it('meloloskan notifikasi lewat halaman pemeliharaan yang dirender lebih dulu oleh artisan down', function (): void {
+    // Folder storage sementara, supaya berkas down dan maintenance.php milik situs lokal tidak tersentuh.
+    $storage = sys_get_temp_dir().DIRECTORY_SEPARATOR.'dominic-pemeliharaan-'.Str::random(8);
+    File::ensureDirectoryExists($storage.'/framework');
+    app()->useStoragePath($storage);
+
+    try {
+        $this->artisan('down', ['--render' => 'errors::503', '--secret' => 'rahasia-uji'])->assertSuccessful();
+
+        expect(data_get(json_decode(File::get($storage.'/framework/down'), true), 'except'))
+            ->toContain('payments/doku/notification', 'api/cek-payment-auto');
+
+        // public/index.php memuat maintenance.php sebelum Laravel. Bila berkas itu menyajikan halaman pemeliharaan,
+        // prosesnya berhenti di sana; bila meloloskan request, baris sesudahnya ikut berjalan.
+        $request = static fn (string $uri): string => Process::run([
+            PHP_BINARY,
+            '-r',
+            sprintf(
+                '$_SERVER["REQUEST_URI"] = %s; $_SERVER["HTTP_ACCEPT"] = "text/html"; require %s; echo "DITERUSKAN";',
+                var_export($uri, true),
+                var_export($storage.'/framework/maintenance.php', true),
+            ),
+        ])->output();
+
+        expect($request('/payments/doku/notification'))->toContain('DITERUSKAN')->not->toContain('Sedang dalam pemeliharaan')
+            ->and($request('/api/cek-payment-auto'))->toContain('DITERUSKAN')->not->toContain('Sedang dalam pemeliharaan')
+            ->and($request('/'))->toContain('Sedang dalam pemeliharaan')->not->toContain('DITERUSKAN')
+            ->and($request('/admin/login'))->toContain('Sedang dalam pemeliharaan')->not->toContain('DITERUSKAN')
+            // Rute kesehatan /up selalu dikecualikan Laravel (withRouting health), jadi tetap menjawab 200 selama pemeliharaan.
+            ->and($request('/up'))->toContain('DITERUSKAN');
+    } finally {
+        $this->artisan('up')->run();
+        File::deleteDirectory($storage);
+    }
 });

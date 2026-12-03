@@ -66,6 +66,12 @@ return Application::configure(basePath: dirname(__DIR__))
         // dari nama host.
         $middleware->trustProxies(headers: Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_PROTO);
 
+        // Notifikasi Doku tetap diterima selama mode pemeliharaan (php artisan down), supaya pembayaran yang terjadi saat
+        // situs ditutup tetap tercatat, termasuk pembayaran uji di balik halaman pemeliharaan saat cutover
+        // (RUNBOOK-CUTOVER.md). Daftar ini ikut ditulis ke berkas down, jadi halaman pemeliharaan yang dirender lebih dulu
+        // (--render) juga meloloskannya.
+        $middleware->preventRequestsDuringMaintenance(except: ['payments/doku/notification', 'api/cek-payment-auto']);
+
         // Setiap request web ditentukan dulu hotelnya dari nama host. Sebelum itu, dan sebelum sesi dibuka, kata sandi
         // situs diperiksa bila diatur (staging, config/site.php).
         $middleware->web(prepend: [RequireSitePassword::class, ResolveHotel::class], append: [SetLocale::class, PreventIndexing::class]);

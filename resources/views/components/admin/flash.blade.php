@@ -1,10 +1,19 @@
 {{-- Pesan hasil tindakan terakhir di panel admin: berhasil (status), perlu diperhatikan (warning), atau gagal (error). --}}
 @if (session('status'))
-    <p role="status" {{ $attributes->class('rounded-md border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-900') }}>{{ session('status') }}</p>
+    <p role="status" {{ $attributes->class('flex items-start gap-3 rounded-lg border border-success/25 bg-success-soft px-4 py-3 text-sm text-ink') }}>
+        <x-site.icon name="check-circle" class="mt-0.5 size-4 shrink-0 text-success" :stroke="2" />
+        <span>{{ session('status') }}</span>
+    </p>
 @endif
 @if (session('warning'))
-    <p role="status" {{ $attributes->class('rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900') }}>{{ session('warning') }}</p>
+    <p role="status" {{ $attributes->class('flex items-start gap-3 rounded-lg border border-warning/25 bg-warning-soft px-4 py-3 text-sm text-ink') }}>
+        <x-site.icon name="alert" class="mt-0.5 size-4 shrink-0 text-warning" :stroke="2" />
+        <span>{{ session('warning') }}</span>
+    </p>
 @endif
 @if (session('error'))
-    <p role="alert" {{ $attributes->class('rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900') }}>{{ session('error') }}</p>
+    <p role="alert" {{ $attributes->class('flex items-start gap-3 rounded-lg border border-danger/25 bg-danger-soft px-4 py-3 text-sm text-ink') }}>
+        <x-site.icon name="alert" class="mt-0.5 size-4 shrink-0 text-danger" :stroke="2" />
+        <span>{{ session('error') }}</span>
+    </p>
 @endif

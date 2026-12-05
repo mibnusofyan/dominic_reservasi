@@ -21,7 +21,7 @@
     </p>
 
     @if ($pending > 0)
-        <p role="status" class="mt-4 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+        <p role="status" class="mt-4 rounded-lg border border-warning/25 bg-warning-soft px-4 py-3 text-sm text-ink">
             {{ number_format($pending, 0, ',', '.') }} ulasan menunggu moderasi.
         </p>
     @endif
@@ -48,7 +48,7 @@
                 <li id="ulasan-{{ $review->id }}" class="scroll-mt-4 rounded-lg border border-slate-200 bg-white p-5 text-sm">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <p class="flex flex-wrap items-center gap-2">
-                            <span class="text-base text-amber-500" aria-hidden="true">{{ str_repeat('★', $review->rating) }}<span class="text-slate-300">{{ str_repeat('★', 5 - $review->rating) }}</span></span>
+                            <span class="text-base text-ink" aria-hidden="true">{{ str_repeat('★', $review->rating) }}<span class="text-slate-300">{{ str_repeat('★', 5 - $review->rating) }}</span></span>
                             <span class="font-medium text-slate-900">{{ $review->rating }} dari 5</span>
                             <span class="text-slate-500">{{ __('site.review.ratings.'.$review->rating, [], 'id') }}</span>
                         </p>

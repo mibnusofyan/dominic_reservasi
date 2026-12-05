@@ -1,76 +1,116 @@
-/* Halaman untuk booking aplikasi mobile (resources/views/mobile). Statis supaya berlaku di host mana pun tanpa Vite. */
+/*
+ | Halaman untuk booking aplikasi mobile (resources/views/mobile). Statis supaya berlaku di host mana pun tanpa Vite.
+ | Nilainya disalin dari token design system (docs/design-system.md), sama dengan public/css/errors.css.
+ */
 *, *::before, *::after { box-sizing: border-box; }
 
 body {
     margin: 0;
     min-height: 100vh;
     display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 24px 16px;
-    background: #f5f5f4;
-    color: #292524;
-    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    flex-direction: column;
+    background: #ffffff;
+    color: #222222;
+    font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
 }
+
+header {
+    display: flex;
+    align-items: center;
+    min-height: 4rem;
+    padding: 0 20px;
+    background: #ffffff;
+    border-bottom: 1px solid #ebebeb;
+}
+
+.brand { margin: 0; font-size: 1.0625rem; font-weight: 800; letter-spacing: -0.02em; color: #0a5cfe; }
 
 main {
     width: 100%;
-    max-width: 420px;
-    padding: 32px 24px;
-    background: #ffffff;
-    border: 1px solid #e7e5e4;
-    border-radius: 8px;
+    max-width: 440px;
+    margin: auto;
+    padding: 32px 20px 40px;
     text-align: center;
 }
 
-h1 { margin: 0 0 12px; font-size: 1.375rem; }
-
-p { margin: 0 0 20px; }
-
-.hint { margin: 20px 0 0; font-size: 0.875rem; color: #78716c; }
-
-.note {
-    padding: 12px 16px;
-    font-size: 0.875rem;
-    text-align: left;
-    color: #78350f;
-    background: #fffbeb;
-    border: 1px solid #fde68a;
-    border-radius: 4px;
+/* Di layar lebar halaman menjadi kartu melayang, seperti kartu pemesanan Airbnb. */
+@media (min-width: 520px) {
+    body { background: #f7f7f7; }
+    main {
+        padding: 40px 32px;
+        background: #ffffff;
+        border: 1px solid #dddddd;
+        border-radius: 16px;
+        box-shadow: 0 6px 16px rgb(0 0 0 / 0.12);
+    }
 }
 
+h1 { margin: 0 0 12px; font-size: 1.625rem; line-height: 1.25; font-weight: 700; letter-spacing: -0.02em; }
+
+p { margin: 0 0 24px; color: #484848; }
+
+.hint { margin: 20px 0 0; font-size: 0.875rem; color: #6a6a6a; }
+
+.note {
+    padding: 14px 16px;
+    font-size: 0.875rem;
+    text-align: left;
+    color: #222222;
+    background: #fff6e5;
+    border: 1px solid rgb(168 93 0 / 0.25);
+    border-radius: 12px;
+}
+
+/* Rincian seperti ringkasan harga Airbnb: label abu di kiri, nilai tebal di kanan, dibatasi garis tipis. */
 dl {
     display: grid;
     grid-template-columns: auto 1fr;
-    gap: 8px 16px;
-    margin: 0 0 24px;
-    padding: 12px 0;
+    gap: 12px 16px;
+    margin: 0 0 28px;
+    padding: 20px 0;
     text-align: left;
-    border-top: 1px solid #e7e5e4;
-    border-bottom: 1px solid #e7e5e4;
+    border-top: 1px solid #ebebeb;
+    border-bottom: 1px solid #ebebeb;
 }
 
-dt { color: #78716c; }
+dt { color: #6a6a6a; }
 
-dd { margin: 0; font-weight: 700; text-align: right; }
+dd { margin: 0; font-weight: 600; text-align: right; }
 
 form { display: grid; gap: 12px; }
 
 .button {
-    display: block;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     width: 100%;
-    padding: 12px 16px;
+    min-height: 52px;
+    padding: 14px 24px;
     font: inherit;
-    font-weight: 700;
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.25rem;
     text-decoration: none;
     color: #ffffff;
-    background: #9a3412;
-    border: 1px solid #9a3412;
-    border-radius: 4px;
+    background: linear-gradient(90deg, #1766ff, #0a5cfe 50%, #0846d4);
+    border: 1px solid transparent;
+    border-radius: 999px;
     cursor: pointer;
+    transition: transform 0.2s cubic-bezier(0.2, 0, 0, 1);
 }
 
-.button.secondary { color: #44403c; background: #ffffff; border-color: #d6d3d1; }
+.button:hover { background: linear-gradient(90deg, #0a5cfe, #084bd0 50%, #0a3da6); }
 
-.button:focus-visible { outline: 3px solid #fdba74; outline-offset: 2px; }
+.button:active { transform: scale(0.98); }
+
+.button.secondary { color: #222222; background: #ffffff; border-color: #222222; }
+
+.button.secondary:hover { background: #f7f7f7; }
+
+.button:focus-visible { outline: 2px solid #222222; outline-offset: 3px; }
+
+@media (prefers-reduced-motion: reduce) {
+    .button { transition: none; }
+}

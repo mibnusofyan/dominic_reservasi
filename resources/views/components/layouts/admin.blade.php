@@ -1,64 +1,66 @@
 @props(['title' => 'Panel Admin'])
 
 @php
-    // Menu panel admin; modul hanya tampil bagi staf yang punya haknya.
+    // Menu panel admin, dikelompokkan seperti menu tuan rumah Airbnb; modul hanya tampil bagi staf yang punya haknya.
     $navItems = array_values(array_filter([
-        ['label' => 'Dashboard', 'url' => route('admin.dashboard'), 'active' => request()->routeIs('admin.dashboard')],
+        ['group' => null, 'label' => 'Dashboard', 'url' => route('admin.dashboard'), 'active' => request()->routeIs('admin.dashboard')],
         $adminStaff->can('bookings.manage')
-            ? ['label' => 'Booking', 'url' => route('admin.bookings.index'), 'active' => request()->routeIs('admin.bookings.*')]
+            ? ['group' => 'Reservasi', 'label' => 'Booking', 'url' => route('admin.bookings.index'), 'active' => request()->routeIs('admin.bookings.*')]
             : null,
         $adminStaff->can('members.manage')
-            ? ['label' => 'Member', 'url' => route('admin.members.index'), 'active' => request()->routeIs('admin.members.*')]
+            ? ['group' => 'Reservasi', 'label' => 'Member', 'url' => route('admin.members.index'), 'active' => request()->routeIs('admin.members.*')]
             : null,
         $adminStaff->can('promo-codes.manage')
-            ? ['label' => 'Kode promo', 'url' => route('admin.promo-codes.index'), 'active' => request()->routeIs('admin.promo-codes.*')]
+            ? ['group' => 'Reservasi', 'label' => 'Kode promo', 'url' => route('admin.promo-codes.index'), 'active' => request()->routeIs('admin.promo-codes.*')]
             : null,
         $adminStaff->can('loyalty-tiers.manage')
-            ? ['label' => 'Diskon tamu berulang', 'url' => route('admin.loyalty-tiers.index'), 'active' => request()->routeIs('admin.loyalty-tiers.*')]
+            ? ['group' => 'Reservasi', 'label' => 'Diskon tamu berulang', 'url' => route('admin.loyalty-tiers.index'), 'active' => request()->routeIs('admin.loyalty-tiers.*')]
             : null,
         $adminStaff->can('reviews.manage')
-            ? ['label' => 'Ulasan', 'url' => route('admin.reviews.index'), 'active' => request()->routeIs('admin.reviews.*')]
+            ? ['group' => 'Reservasi', 'label' => 'Ulasan', 'url' => route('admin.reviews.index'), 'active' => request()->routeIs('admin.reviews.*')]
             : null,
         $adminStaff->can('rooms.manage')
-            ? ['label' => 'Kamar', 'url' => route('admin.rooms.index'), 'active' => request()->routeIs('admin.rooms.*', 'admin.room-types.*')]
+            ? ['group' => 'Kamar & harga', 'label' => 'Kamar', 'url' => route('admin.rooms.index'), 'active' => request()->routeIs('admin.rooms.*', 'admin.room-types.*')]
             : null,
         $adminStaff->can('rooms.manage')
-            ? ['label' => 'Harga & jatah', 'url' => route('admin.rates.index'), 'active' => request()->routeIs('admin.rates.*')]
+            ? ['group' => 'Kamar & harga', 'label' => 'Harga & jatah', 'url' => route('admin.rates.index'), 'active' => request()->routeIs('admin.rates.*')]
             : null,
         $adminStaff->can('hotels.manage')
-            ? ['label' => 'Konten beranda', 'url' => route('admin.home-content.edit'), 'active' => request()->routeIs('admin.home-content.*', 'admin.sliders.*')]
+            ? ['group' => 'Konten situs', 'label' => 'Konten beranda', 'url' => route('admin.home-content.edit'), 'active' => request()->routeIs('admin.home-content.*', 'admin.sliders.*')]
             : null,
         $adminStaff->can('facilities.manage')
-            ? ['label' => 'Fasilitas', 'url' => route('admin.facilities.index'), 'active' => request()->routeIs('admin.facilities.*')]
+            ? ['group' => 'Konten situs', 'label' => 'Fasilitas', 'url' => route('admin.facilities.index'), 'active' => request()->routeIs('admin.facilities.*')]
             : null,
         $adminStaff->can('packages.manage')
-            ? ['label' => 'Paket', 'url' => route('admin.packages.index'), 'active' => request()->routeIs('admin.packages.*')]
+            ? ['group' => 'Konten situs', 'label' => 'Paket', 'url' => route('admin.packages.index'), 'active' => request()->routeIs('admin.packages.*')]
             : null,
         $adminStaff->can('promos.manage')
-            ? ['label' => 'Promo', 'url' => route('admin.promos.index'), 'active' => request()->routeIs('admin.promos.*')]
+            ? ['group' => 'Konten situs', 'label' => 'Promo', 'url' => route('admin.promos.index'), 'active' => request()->routeIs('admin.promos.*')]
             : null,
         $adminStaff->can('gallery.manage')
-            ? ['label' => 'Galeri', 'url' => route('admin.gallery.index'), 'active' => request()->routeIs('admin.gallery.*')]
+            ? ['group' => 'Konten situs', 'label' => 'Galeri', 'url' => route('admin.gallery.index'), 'active' => request()->routeIs('admin.gallery.*')]
             : null,
         $adminStaff->can('events.manage')
-            ? ['label' => 'Event', 'url' => route('admin.events.index'), 'active' => request()->routeIs('admin.events.*')]
+            ? ['group' => 'Konten situs', 'label' => 'Event', 'url' => route('admin.events.index'), 'active' => request()->routeIs('admin.events.*')]
             : null,
         $adminStaff->can('hotel-settings.manage')
-            ? ['label' => 'Hotel', 'url' => route('admin.hotels.index'), 'active' => request()->routeIs('admin.hotels.*')]
+            ? ['group' => 'Pengaturan', 'label' => 'Hotel', 'url' => route('admin.hotels.index'), 'active' => request()->routeIs('admin.hotels.*')]
             : null,
         $adminStaff->can('payment-settings.manage')
-            ? ['label' => 'Pembayaran', 'url' => route('admin.payment-settings.index'), 'active' => request()->routeIs('admin.payment-settings.*')]
+            ? ['group' => 'Pengaturan', 'label' => 'Pembayaran', 'url' => route('admin.payment-settings.index'), 'active' => request()->routeIs('admin.payment-settings.*')]
             : null,
         $adminStaff->can('access.manage')
-            ? ['label' => 'Staf', 'url' => route('admin.staff.index'), 'active' => request()->routeIs('admin.staff.*')]
+            ? ['group' => 'Pengaturan', 'label' => 'Staf', 'url' => route('admin.staff.index'), 'active' => request()->routeIs('admin.staff.*')]
             : null,
         $adminStaff->can('access.manage')
-            ? ['label' => 'Posisi', 'url' => route('admin.positions.index'), 'active' => request()->routeIs('admin.positions.*')]
+            ? ['group' => 'Pengaturan', 'label' => 'Posisi', 'url' => route('admin.positions.index'), 'active' => request()->routeIs('admin.positions.*')]
             : null,
         $adminStaff->can('activity-log.view')
-            ? ['label' => 'Log aktivitas', 'url' => route('admin.activity-log.index'), 'active' => request()->routeIs('admin.activity-log.*')]
+            ? ['group' => 'Pengaturan', 'label' => 'Log aktivitas', 'url' => route('admin.activity-log.index'), 'active' => request()->routeIs('admin.activity-log.*')]
             : null,
     ]));
+    $navGroups = collect($navItems)->groupBy(fn (array $item): string => $item['group'] ?? '');
+    $staffInitial = mb_strtoupper(mb_substr($adminStaff->fullName(), 0, 1));
 @endphp
 
 <!DOCTYPE html>
@@ -70,81 +72,115 @@
     <title>{{ $title }} — Panel Admin</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body class="min-h-screen bg-slate-100 text-slate-900 antialiased">
+<body class="min-h-screen bg-soft text-ink antialiased">
     <div class="flex min-h-screen">
-        <aside class="hidden w-60 shrink-0 flex-col bg-slate-900 text-slate-200 md:flex">
-            <div class="px-5 py-5 text-base font-semibold text-white">Panel Admin</div>
+        {{-- Menu samping terang dengan garis tipis, seperti panel tuan rumah Airbnb. Tautannya teks saja (test membaca labelnya). --}}
+        <aside class="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-line-soft bg-white md:flex">
+            <div class="flex h-18 shrink-0 items-center gap-3 px-6">
+                <span class="flex size-9 items-center justify-center rounded-[0.625rem] bg-linear-to-br from-[#1766ff] via-brand-500 to-[#0846d4] text-[0.9375rem] font-extrabold text-white shadow-badge" aria-hidden="true">D</span>
+                <div class="min-w-0 leading-tight">
+                    <p class="text-[0.9375rem] font-bold tracking-tight text-ink">Panel Admin</p>
+                    <p class="truncate text-xs text-muted">{{ config('app.name') }}</p>
+                </div>
+            </div>
 
-            <nav aria-label="Menu admin" class="flex-1 space-y-1 px-3 text-sm">
-                @foreach ($navItems as $item)
-                    <a href="{{ $item['url'] }}" @if ($item['active']) aria-current="page" @endif
-                       @class([
-                           'block rounded-md px-3 py-2',
-                           'bg-slate-800 text-white' => $item['active'],
-                           'hover:bg-slate-800' => ! $item['active'],
-                       ])>
-                        {{ $item['label'] }}
-                    </a>
+            <nav aria-label="Menu admin" class="flex-1 overflow-y-auto px-3 pt-2 pb-8 text-sm [scrollbar-color:var(--color-line)_transparent] [scrollbar-width:thin]">
+                @foreach ($navGroups as $group => $items)
+                    <div @class(['mt-6' => ! $loop->first])>
+                        @if ($group !== '')
+                            <p class="px-3 pb-1.5 text-xs font-semibold text-muted">{{ $group }}</p>
+                        @endif
+                        <ul class="space-y-0.5">
+                            @foreach ($items as $item)
+                                <li>
+                                    <a href="{{ $item['url'] }}" @if ($item['active']) aria-current="page" @endif
+                                       @class([
+                                           'block rounded-lg px-3 py-2 transition-colors duration-200',
+                                           'bg-mist font-semibold text-ink' => $item['active'],
+                                           'text-ink-soft hover:bg-soft hover:text-ink' => ! $item['active'],
+                                       ])>
+                                        {{ $item['label'] }}
+                                    </a>
+                                </li>
+                            @endforeach
+                        </ul>
+                    </div>
                 @endforeach
             </nav>
         </aside>
 
         <div class="flex min-w-0 flex-1 flex-col">
-            <header class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-6 py-3">
-                <form method="POST" action="{{ route('admin.active-hotel.update') }}" class="flex items-center gap-2 text-sm">
-                    @csrf
-                    @method('PUT')
-                    <label for="active-hotel" class="text-slate-500">Hotel</label>
+            <header class="sticky top-0 z-30 flex min-h-18 items-center justify-between gap-3 border-b border-line-soft bg-white/95 px-4 py-3 backdrop-blur sm:gap-4 sm:px-6 lg:px-8">
+                <div class="flex min-w-0 flex-1 items-center gap-3">
+                    <span class="flex size-9 shrink-0 items-center justify-center rounded-[0.625rem] bg-linear-to-br from-[#1766ff] via-brand-500 to-[#0846d4] text-[0.9375rem] font-extrabold text-white shadow-badge md:hidden" aria-hidden="true">D</span>
 
-                    @if ($adminHotels->isEmpty())
-                        <span class="font-medium text-amber-700">Belum ada hotel yang ditugaskan</span>
-                    @else
-                        <select id="active-hotel" name="hotel_id" data-submit-on-change
-                                class="rounded-md border border-slate-300 bg-white px-2 py-1.5 font-medium">
-                            @foreach ($adminHotels as $hotel)
-                                <option value="{{ $hotel->id }}" @selected($adminActiveHotel?->is($hotel))>{{ $hotel->name }}{{ $hotel->is_active ? '' : ' (nonaktif)' }}</option>
-                            @endforeach
-                        </select>
-                        <noscript><button type="submit" class="rounded-md border border-slate-300 px-2 py-1.5">Ganti</button></noscript>
-                    @endif
-                </form>
+                    <form method="POST" action="{{ route('admin.active-hotel.update') }}" class="flex min-w-0 flex-1 items-center gap-2.5 text-sm sm:flex-none">
+                        @csrf
+                        @method('PUT')
+                        <label for="active-hotel" class="sr-only text-muted sm:not-sr-only">Hotel</label>
 
-                <div class="flex items-center gap-4 text-sm">
-                    <span class="text-slate-600">{{ $adminStaff->fullName() }}</span>
+                        @if ($adminHotels->isEmpty())
+                            <span class="font-semibold text-warning">Belum ada hotel yang ditugaskan</span>
+                        @else
+                            {{-- Pemilih hotel berbentuk pil seperti tombol pencarian Airbnb. --}}
+                            <select id="active-hotel" name="hotel_id" data-submit-on-change
+                                    class="select-chevron h-10 w-full min-w-0 rounded-full border border-line bg-white pl-4 text-sm font-semibold text-ink shadow-pill transition-shadow duration-200 hover:shadow-card sm:w-auto sm:max-w-xs">
+                                @foreach ($adminHotels as $hotel)
+                                    <option value="{{ $hotel->id }}" @selected($adminActiveHotel?->is($hotel))>{{ $hotel->name }}{{ $hotel->is_active ? '' : ' (nonaktif)' }}</option>
+                                @endforeach
+                            </select>
+                            <noscript><button type="submit" class="admin-btn-secondary">Ganti</button></noscript>
+                        @endif
+                    </form>
+                </div>
+
+                <div class="flex shrink-0 items-center gap-1 text-sm sm:gap-2">
+                    <span class="flex items-center gap-2.5 pr-1">
+                        <span class="flex size-8 shrink-0 items-center justify-center rounded-full bg-ink text-xs font-semibold text-white" aria-hidden="true">{{ $staffInitial }}</span>
+                        <span class="hidden font-medium text-ink-soft sm:inline">{{ $adminStaff->fullName() }}</span>
+                    </span>
                     <form method="POST" action="{{ route('admin.logout') }}">
                         @csrf
-                        <button type="submit" class="rounded-md border border-slate-300 px-3 py-1.5 hover:bg-slate-50">Keluar</button>
+                        <button type="submit" class="inline-flex cursor-pointer items-center gap-2 rounded-lg p-2.5 font-semibold text-ink-soft transition-colors duration-200 hover:bg-soft hover:text-ink sm:px-3 sm:py-2">
+                            <x-site.icon name="logout" class="size-4" :stroke="2" />
+                            <span class="sr-only sm:not-sr-only">Keluar</span>
+                        </button>
                     </form>
                 </div>
             </header>
 
-            {{-- Di layar kecil menu samping disembunyikan; menunya pindah ke baris ini. --}}
-            <nav aria-label="Menu admin" class="flex gap-1 overflow-x-auto border-b border-slate-200 bg-white px-4 py-2 text-sm md:hidden">
-                @foreach ($navItems as $item)
-                    <a href="{{ $item['url'] }}" @if ($item['active']) aria-current="page" @endif
-                       @class([
-                           'shrink-0 rounded-md px-3 py-1.5',
-                           'bg-slate-900 text-white' => $item['active'],
-                           'text-slate-700 hover:bg-slate-100' => ! $item['active'],
-                       ])>
-                        {{ $item['label'] }}
-                    </a>
-                @endforeach
+            {{-- Di layar kecil menu samping disembunyikan; menunya pindah ke baris cip yang bisa digeser ini. --}}
+            <nav aria-label="Menu admin" class="border-b border-line-soft bg-white md:hidden">
+                <ul class="scrollbar-none flex gap-2 overflow-x-auto px-4 py-3 text-sm">
+                    @foreach ($navItems as $item)
+                        <li class="shrink-0">
+                            <a href="{{ $item['url'] }}" @if ($item['active']) aria-current="page" @endif
+                               @class([
+                                   'block rounded-full border px-4 py-2 font-medium transition-colors duration-200',
+                                   'border-ink bg-ink text-white' => $item['active'],
+                                   'border-line text-ink-soft hover:border-ink hover:text-ink' => ! $item['active'],
+                               ])>
+                                {{ $item['label'] }}
+                            </a>
+                        </li>
+                    @endforeach
+                </ul>
             </nav>
 
-            <main class="flex-1 p-4 sm:p-6">
-                <h1 class="text-xl font-semibold">{{ $title }}</h1>
+            <main class="mx-auto w-full max-w-[90rem] flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+                <h1 class="text-2xl leading-tight font-bold tracking-tight text-ink sm:text-[1.75rem]">{{ $title }}</h1>
 
                 @if ($adminActiveHotel !== null && ! $adminActiveHotel->is_active)
                     {{-- Hanya super admin yang bisa membuka hotel nonaktif, misalnya hotel baru yang masih disiapkan. --}}
-                    <p role="status" class="mt-4 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-                        {{ $adminActiveHotel->name }} nonaktif: situsnya belum bisa dibuka tamu. Aktifkan di menu Hotel setelah siap.
+                    <p role="status" class="mt-4 flex items-start gap-3 rounded-lg border border-warning/25 bg-warning-soft px-4 py-3 text-sm text-ink">
+                        <x-site.icon name="alert" class="mt-0.5 size-4 shrink-0 text-warning" :stroke="2" />
+                        <span>{{ $adminActiveHotel->name }} nonaktif: situsnya belum bisa dibuka tamu. Aktifkan di menu Hotel setelah siap.</span>
                     </p>
                 @endif
 
                 <x-admin.flash class="mt-4" />
 
-                <div class="mt-5">
+                <div class="mt-6">
                     {{ $slot }}
                 </div>
             </main>

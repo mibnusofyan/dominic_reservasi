@@ -182,7 +182,7 @@
         </p>
 
         @if ($domains->isEmpty())
-            <p class="mt-3 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-amber-900">Hotel ini belum punya domain, jadi belum bisa diaktifkan.</p>
+            <p class="mt-3 rounded-lg border border-warning/25 bg-warning-soft px-4 py-3 text-ink">Hotel ini belum punya domain, jadi belum bisa diaktifkan.</p>
         @else
             <ul class="mt-3 divide-y divide-slate-100 border-y border-slate-100">
                 @foreach ($domains as $domain)

@@ -72,10 +72,10 @@
             <ul class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-label="Ringkasan {{ $hotel->name }}">
                 @foreach ($cards as $card)
                     <li>
-                        <a href="{{ $card['url'] }}" class="block h-full rounded-lg border border-slate-200 bg-white p-5 hover:border-slate-300 hover:bg-slate-50">
+                        <a href="{{ $card['url'] }}" class="block h-full rounded-lg border border-slate-200 bg-white p-5 transition-shadow duration-200 hover:shadow-card">
                             <span class="block text-sm text-slate-600">{{ $card['label'] }}</span>
-                            <span class="mt-1 block text-3xl font-semibold text-slate-900">{{ $card['value'] }}</span>
-                            <span class="mt-2 block text-xs text-slate-500">{{ $card['note'] }}</span>
+                            <span class="mt-2 block text-[2rem] leading-none font-bold tracking-tight text-ink">{{ $card['value'] }}</span>
+                            <span class="mt-3 block text-xs leading-5 text-muted">{{ $card['note'] }}</span>
                         </a>
                     </li>
                 @endforeach
@@ -84,7 +84,7 @@
 
         @if ($latest !== null)
             <div class="mt-6 flex flex-wrap items-baseline justify-between gap-3">
-                <h2 class="text-base font-semibold text-slate-900">Booking lunas terbaru</h2>
+                <h2 class="text-lg font-semibold text-ink">Booking lunas terbaru</h2>
                 <a href="{{ route('admin.bookings.index', ['status' => 'paid']) }}" class="admin-link text-sm">Lihat semua booking lunas</a>
             </div>
 

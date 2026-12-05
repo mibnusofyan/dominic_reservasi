@@ -8,7 +8,7 @@
             @csrf
             <input type="hidden" name="direction" value="{{ $direction }}">
             <button type="submit" @disabled($disabled)
-                    class="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40">
+                    class="flex size-8 cursor-pointer items-center justify-center rounded-lg border border-slate-300 bg-white text-[0.625rem] text-ink-soft transition-colors duration-200 hover:border-ink hover:text-ink disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-slate-300">
                 <span aria-hidden="true">{{ $icon }}</span><span class="sr-only">{{ $verb }} {{ $label }}</span>
             </button>
         </form>

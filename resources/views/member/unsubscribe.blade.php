@@ -1,27 +1,26 @@
 {{-- $state: info, invalid, confirm, already, atau done. --}}
 <x-layouts.site :title="__('site.unsubscribe.title')">
-    <x-site.page-header :title="__('site.unsubscribe.title')" :breadcrumbs="[__('site.unsubscribe.title') => null]" />
-
-    <div class="mx-auto max-w-md px-4 py-12">
+    <x-site.auth-card :title="__('site.unsubscribe.title')" icon="mail" :breadcrumbs="[__('site.unsubscribe.title') => null]">
         @if ($state === 'confirm')
-            <p class="text-sm leading-relaxed text-stone-600">{{ __('site.unsubscribe.confirm') }}</p>
+            <p class="leading-relaxed text-ink-soft">{{ __('site.unsubscribe.confirm') }}</p>
             <form method="POST" action="{{ $action }}" class="mt-6">
                 @csrf
-                <button type="submit" class="btn-brand w-full">{{ __('site.unsubscribe.button') }}</button>
+                <button type="submit" class="btn-dark btn-lg btn-block">{{ __('site.unsubscribe.button') }}</button>
             </form>
         @else
             <p role="status" @class([
-                'rounded-sm border px-5 py-4 text-sm leading-relaxed',
-                'border-green-200 bg-green-50 text-green-900' => in_array($state, ['done', 'already'], true),
-                'border-stone-200 bg-stone-50 text-stone-700' => in_array($state, ['info', 'invalid'], true),
+                'alert',
+                'alert-success' => in_array($state, ['done', 'already'], true),
+                'border-line bg-soft text-ink' => in_array($state, ['info', 'invalid'], true),
             ])>
-                {{ __('site.unsubscribe.'.$state) }}
+                <x-site.icon :name="in_array($state, ['done', 'already'], true) ? 'check-circle' : 'info'" class="mt-0.5 size-5" />
+                <span>{{ __('site.unsubscribe.'.$state) }}</span>
             </p>
             @if (in_array($state, ['info', 'invalid'], true))
                 <p class="mt-6 text-center text-sm">
-                    <a href="{{ route('profile.edit') }}" class="text-brand-600 hover:underline">{{ __('site.unsubscribe.to_profile') }}</a>
+                    <a href="{{ route('profile.edit') }}" class="link">{{ __('site.unsubscribe.to_profile') }}</a>
                 </p>
             @endif
         @endif
-    </div>
+    </x-site.auth-card>
 </x-layouts.site>

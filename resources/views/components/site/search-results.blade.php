@@ -6,10 +6,10 @@
     $available = $results->filter->isAvailable()->count();
 @endphp
 
-{{-- Ringkasan, pilihan urutan, dan kartu hasil pencarian kamar. --}}
-<div class="flex flex-wrap items-baseline justify-between gap-4">
+{{-- Ringkasan, pilihan urutan berbentuk pil, dan kisi kartu hasil pencarian kamar, seperti hasil pencarian Airbnb. --}}
+<div class="flex flex-wrap items-end justify-between gap-4 border-b border-line-soft pb-6">
     <div>
-        <p class="font-bold text-stone-800">
+        <p class="text-base font-semibold text-ink">
             {{ __('site.search.summary', [
                 'check_in' => $stay->checkIn->translatedFormat('j F Y'),
                 'check_out' => $stay->checkOut()->translatedFormat('j F Y'),
@@ -18,7 +18,7 @@
                 'rooms' => trans_choice('site.search.rooms_count', $stay->rooms, ['count' => $stay->rooms]),
             ]) }}
         </p>
-        <p role="status" class="mt-1 text-sm text-stone-600">
+        <p role="status" class="mt-1 text-sm text-muted">
             @if ($results->isEmpty())
                 {{ __('site.search.no_rooms') }}
             @elseif ($available === 0)
@@ -30,12 +30,11 @@
     </div>
 
     @if ($available > 1)
-        <nav aria-label="{{ __('site.search.sort') }}" class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-            <span class="text-stone-500">{{ __('site.search.sort') }}:</span>
+        <nav aria-label="{{ __('site.search.sort') }}" class="flex flex-wrap items-center gap-2 text-sm">
+            <span class="mr-1 inline-flex items-center gap-1.5 text-muted"><x-site.icon name="sort" class="size-4" />{{ __('site.search.sort') }}:</span>
             @foreach (SearchOrder::cases() as $option)
                 <a href="{{ request()->fullUrlWithQuery(['sort' => $option === SearchOrder::Recommended ? null : $option->value]) }}"
-                   @if ($option === $order) aria-current="true" @endif
-                   @class(['font-bold text-brand-600' => $option === $order, 'text-stone-700 hover:text-brand-600' => $option !== $order])>
+                   @if ($option === $order) aria-current="true" @endif class="chip">
                     {{ __('site.search.order.'.$option->value) }}
                 </a>
             @endforeach
@@ -44,7 +43,7 @@
 </div>
 
 @if ($results->isNotEmpty())
-    <ul class="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+    <ul class="mt-8 grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         @foreach ($results as $result)
             <li>
                 <x-site.room-result :result="$result" :url="$urls[$result->room->id]"
@@ -54,4 +53,7 @@
     </ul>
 @endif
 
-<p class="mt-8 text-xs text-stone-500">{{ __('site.search.recheck') }}</p>
+<p class="mt-10 flex items-center gap-2 text-sm text-muted">
+    <x-site.icon name="info" class="size-4" />
+    {{ __('site.search.recheck') }}
+</p>

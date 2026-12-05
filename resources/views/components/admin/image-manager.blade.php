@@ -27,9 +27,9 @@
                     $name = 'gambar '.$loop->iteration.' '.$label;
                     $source = $image->hasGeneratedConversion('thumb') ? $image->getUrl('thumb') : $image->getUrl();
                 @endphp
-                <li class="rounded-md border border-slate-200 p-2">
+                <li class="rounded-lg border border-slate-200 bg-white p-2">
                     <div class="relative">
-                        <img src="{{ $source }}" alt="{{ ucfirst($name) }}" loading="lazy" class="aspect-[4/3] w-full rounded object-cover">
+                        <img src="{{ $source }}" alt="{{ ucfirst($name) }}" loading="lazy" class="aspect-[4/3] w-full rounded-md object-cover">
                         @if ($cover && $loop->first)
                             <x-admin.badge tone="green" class="absolute top-1 left-1">Sampul</x-admin.badge>
                         @endif
@@ -54,10 +54,10 @@
     @if ($spaceLeft > 0)
         <form method="POST" action="{{ $upload }}" enctype="multipart/form-data" class="mt-4 space-y-2">
             @csrf
-            <label for="images" class="block text-sm font-medium text-slate-800">Tambah gambar</label>
+            <label for="images" class="block text-sm font-semibold text-ink">Tambah gambar</label>
             <input id="images" name="images[]" type="file" multiple accept="{{ $types }}" required
                    aria-describedby="images-hint{{ $messages->isNotEmpty() ? ' images-error' : '' }}"
-                   class="block w-full text-sm text-slate-700 file:mr-3 file:rounded-md file:border-0 file:bg-slate-900 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-white">
+                   class="block w-full text-sm text-slate-700 file:mr-3 file:cursor-pointer file:rounded-lg file:border-0 file:bg-slate-900 file:px-3.5 file:py-2 file:text-sm file:font-semibold file:text-white">
             <p id="images-hint" class="text-xs text-slate-500">
                 JPEG, PNG, atau WebP, paling besar {{ Gallery::MAX_KILOBYTES / 1024 }} MB dan {{ Gallery::MAX_SIDE }} × {{ Gallery::MAX_SIDE }} piksel
                 per gambar. Masih bisa ditambah {{ $spaceLeft }} gambar (paling banyak {{ $max }}).

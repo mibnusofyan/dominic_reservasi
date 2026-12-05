@@ -8,8 +8,8 @@
     $states = [
         NightState::NotSet->value => ['Belum diatur', 'border-slate-200 bg-slate-50 text-slate-500'],
         NightState::NotForSale->value => ['Tidak dijual', 'border-slate-200 bg-slate-100 text-slate-600'],
-        NightState::SoldOut->value => ['Habis', 'border-red-200 bg-red-50 text-red-900'],
-        NightState::Open->value => ['Tersedia', 'border-green-200 bg-green-50 text-green-900'],
+        NightState::SoldOut->value => ['Habis', 'border-danger/25 bg-danger-soft text-danger'],
+        NightState::Open->value => ['Tersedia', 'border-success/25 bg-success-soft text-success'],
     ];
     $bulkOld = old('form') === 'bulk';
     $nightOld = old('form') === 'night';

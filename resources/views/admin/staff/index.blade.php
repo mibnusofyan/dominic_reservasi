@@ -16,7 +16,7 @@
     </div>
 
     @if ($withoutPassword > 0)
-        <p role="status" class="mt-4 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+        <p role="status" class="mt-4 rounded-lg border border-warning/25 bg-warning-soft px-4 py-3 text-sm text-ink">
             {{ $withoutPassword }} staf aktif belum membuat password, jadi belum bisa masuk. Buka stafnya, lalu kirim tautan untuk
             mengatur password.
         </p>
@@ -56,7 +56,7 @@
                     @if ($super)
                         Semua hotel
                     @elseif ($member->hotels->isEmpty())
-                        <span class="text-amber-800">Belum ada hotel</span>
+                        <span class="font-medium text-warning">Belum ada hotel</span>
                     @else
                         {{ $member->hotels->sortBy('id')->pluck('name')->implode(', ') }}
                     @endif

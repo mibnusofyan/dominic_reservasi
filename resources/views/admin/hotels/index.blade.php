@@ -33,7 +33,7 @@
                             <div class="text-xs text-slate-500">dan {{ $hotel->domains->count() - 1 }} domain lain</div>
                         @endif
                     @else
-                        <span class="text-amber-800">Belum ada domain</span>
+                        <span class="font-medium text-warning">Belum ada domain</span>
                     @endif
                 </td>
                 <td class="px-3 py-3 text-right whitespace-nowrap">{{ number_format((int) $hotel->rooms_count, 0, ',', '.') }}</td>

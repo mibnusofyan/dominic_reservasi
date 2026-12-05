@@ -14,6 +14,10 @@
     <link rel="stylesheet" href="/css/errors.css">
 </head>
 <body>
+    {{-- Nama grup sebagai teks, bukan tautan: halaman 503 sengaja tidak menawarkan jalan ke beranda. --}}
+    <header>
+        <p class="brand">{{ config('app.name') }}</p>
+    </header>
     <main>
         <div class="code">@yield('code')</div>
         <h1>@yield('title')</h1>

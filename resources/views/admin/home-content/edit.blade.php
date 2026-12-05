@@ -37,7 +37,7 @@
                                 <div class="text-xs text-slate-500">{{ $slider->description['id'] }}</div>
                             @endif
                             @if (! isset($slider->title['en']) && isset($slider->title['id']))
-                                <div class="text-xs text-amber-700">Judul bahasa Inggris belum diisi.</div>
+                                <div class="text-xs font-medium text-warning">Judul bahasa Inggris belum diisi.</div>
                             @endif
                         </div>
                     </li>

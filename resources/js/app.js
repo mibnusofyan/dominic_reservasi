@@ -10,6 +10,7 @@ document.querySelectorAll('[data-slider]').forEach((slider) => {
         return;
     }
 
+    const dots = [...slider.querySelectorAll('[data-slider-dot]')];
     let current = 0;
     let timer = null;
 
@@ -26,6 +27,8 @@ document.querySelectorAll('[data-slider]').forEach((slider) => {
                 slide.setAttribute('aria-hidden', 'true');
             }
         });
+
+        dots.forEach((dot, position) => dot.setAttribute('aria-current', position === current ? 'true' : 'false'));
     };
 
     const stop = () => {
@@ -41,6 +44,10 @@ document.querySelectorAll('[data-slider]').forEach((slider) => {
 
     slider.querySelector('[data-slider-prev]')?.addEventListener('click', () => show(current - 1));
     slider.querySelector('[data-slider-next]')?.addEventListener('click', () => show(current + 1));
+
+    // Titik penanda foto hanya berguna dengan JavaScript, jadi baru ditampilkan di sini.
+    dots.forEach((dot, position) => dot.addEventListener('click', () => show(position)));
+    slider.querySelector('[data-slider-dots]')?.removeAttribute('hidden');
 
     slider.addEventListener('mouseenter', stop);
     slider.addEventListener('mouseleave', start);
@@ -166,3 +173,37 @@ if (lightbox) {
 
     lightbox.addEventListener('close', () => image.removeAttribute('src'));
 }
+
+/*
+ | Tombol "Tampilkan semua foto" (data-lightbox-open="kelompok") membuka penampil foto di foto pertama kelompok itu.
+ | Tanpa JavaScript, tombolnya adalah tautan biasa ke berkas foto pertama.
+ */
+document.addEventListener('click', (event) => {
+    const opener = event.target.closest('[data-lightbox-open]');
+
+    if (!opener || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+        return;
+    }
+
+    const first = [...document.querySelectorAll('a[data-lightbox]')].find((link) => link.dataset.lightbox === opener.dataset.lightboxOpen);
+
+    if (first) {
+        event.preventDefault();
+        first.click();
+    }
+});
+
+/*
+ | Isian tanggal di bilah cari: klik di mana saja pada isian langsung membuka kalender, bukan hanya pada ikonnya.
+ */
+document.addEventListener('click', (event) => {
+    const input = event.target.closest('input[type="date"][data-picker]');
+
+    if (input && typeof input.showPicker === 'function') {
+        try {
+            input.showPicker();
+        } catch {
+            // Browser menolak (misalnya isian dinonaktifkan): biarkan perilaku bawaannya.
+        }
+    }
+});

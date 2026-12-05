@@ -1,64 +1,502 @@
 @import 'tailwindcss';
 
-@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
 
 /*
- | Identitas visual situs publik, diambil dari situs lama: biru sebagai warna utama, kuning sebagai
- | aksen, judul abu kebiruan dengan huruf besar, Lato untuk teks dan Raleway untuk judul.
+ | Design system Dominic Hotel Groups, dengan bahasa visual Airbnb (docs/design-system.md).
+ |
+ | - Warna utama tetap biru Dominic (#0a5cfe dari situs lama). Seperti Rausch di Airbnb, biru hanya dipakai untuk
+ |   ajakan utama (cari, pesan, bayar, masuk) dan penanda aktif; selebihnya netral.
+ | - Netral ala Airbnb: teks #222222, teks kedua #6a6a6a, garis #dddddd, latar lembut #f7f7f7.
+ | - Plus Jakarta Sans menggantikan Airbnb Cereal. Judul tebal dengan jarak huruf rapat, tanpa huruf besar semua.
+ | - Sudut membulat (isian 12px, kartu 16px, foto 20px, tombol pil), bayangan lembut, foto sebagai pusat perhatian.
  */
 @theme {
-    --font-sans: 'Lato', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji';
-    --font-display: 'Raleway', 'Lato', ui-sans-serif, system-ui, sans-serif;
+    --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji';
 
+    /* Biru Dominic: 500 adalah warna identitas; 50, 100, 600, dan 700 sama dengan desain lama. */
     --color-brand-50: #eef4ff;
     --color-brand-100: #dbe7ff;
+    --color-brand-200: #bdd3ff;
+    --color-brand-300: #8fb4ff;
+    --color-brand-400: #4f88ff;
     --color-brand-500: #0a5cfe;
     --color-brand-600: #084bd0;
     --color-brand-700: #0a3da6;
+    --color-brand-800: #0c3283;
+    --color-brand-900: #0f2a66;
+    --color-brand-950: #0b1a40;
 
+    /* Kuning aksen situs lama, kini hanya untuk sorotan kecil seperti lencana diskon. */
+    --color-accent-300: #f8dc5e;
     --color-accent-400: #f3c90f;
     --color-accent-500: #d9b204;
 
-    /* Warna judul situs lama (#a1b1c1) terlalu pucat di atas putih; versi lebih gelap dipakai untuk teks. */
-    --color-heading: #5f7386;
-    --color-heading-soft: #a1b1c1;
+    /* Netral: nama menurut peran, bukan menurut kecerahan. */
+    --color-ink: #222222;
+    --color-ink-soft: #484848;
+    --color-muted: #6a6a6a;
+    --color-subtle: #929292;
+    --color-line: #dddddd;
+    --color-line-soft: #ebebeb;
+    --color-mist: #f2f2f2;
+    --color-soft: #f7f7f7;
+
+    /* Hijau sukses Airbnb (#008a05) sedikit digelapkan: teks kecil di atas success-soft tetap kontras 4,5:1. */
+    --color-success: #007a05;
+    --color-success-soft: #ecf7ec;
+    --color-warning: #a85d00;
+    --color-warning-soft: #fff6e5;
+    --color-danger: #c13515;
+    --color-danger-soft: #fff0ed;
+
+    /*
+     | Panel admin memakai palet slate di puluhan halaman (dan beberapa test mengunci nama kelasnya). Palet itu dipetakan
+     | ke abu netral Airbnb, jadi panel admin ikut design system tanpa menulis ulang setiap halamannya.
+     */
+    --color-slate-50: #f7f7f7;
+    --color-slate-100: #f2f2f2;
+    --color-slate-200: #ebebeb;
+    --color-slate-300: #dddddd;
+    --color-slate-400: #b0b0b0;
+    --color-slate-500: #717171;
+    --color-slate-600: #5e5e5e;
+    --color-slate-700: #484848;
+    --color-slate-800: #333333;
+    --color-slate-900: #222222;
+    --color-slate-950: #161616;
+
+    /* Pesan salah formulir admin memakai text-red-700 (dikunci beberapa test); merahnya disamakan dengan danger. */
+    --color-red-700: #c13515;
+
+    /* Skala judul. */
+    --text-display: 3rem;
+    --text-display--line-height: 1.05;
+    --text-display--letter-spacing: -0.03em;
+    --text-display--font-weight: 800;
+    --text-micro: 0.625rem;
+    --text-micro--line-height: 0.875rem;
+    --text-micro--letter-spacing: 0.04em;
+    --text-micro--font-weight: 800;
+
+    --radius-field: 0.75rem;
+    --radius-card: 1rem;
+    --radius-photo: 1.25rem;
+    --radius-hero: 2rem;
+
+    --shadow-card: 0 6px 16px rgb(0 0 0 / 0.12);
+    --shadow-pill: 0 1px 2px rgb(0 0 0 / 0.08), 0 4px 12px rgb(0 0 0 / 0.05);
+    --shadow-float: 0 8px 28px rgb(0 0 0 / 0.28);
+    --shadow-badge: 0 0 0 1px rgb(0 0 0 / 0.02), 0 2px 6px rgb(0 0 0 / 0.04), 0 4px 8px rgb(0 0 0 / 0.1);
+
+    /* Kurva gerak standar Airbnb: cepat di awal, mendarat lembut. */
+    --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+
+    --animate-pop: pop 0.16s cubic-bezier(0.2, 0, 0, 1);
+    --animate-fade: fade 0.3s cubic-bezier(0.2, 0, 0, 1);
+
+    @keyframes pop {
+        from {
+            opacity: 0;
+            transform: translateY(-4px) scale(0.98);
+        }
+    }
+
+    @keyframes fade {
+        from {
+            opacity: 0;
+        }
+    }
+}
+
+/* Baris geser mendatar (cip menu, lompatan galeri) tanpa batang gulir, seperti baris kategori Airbnb. */
+@utility scrollbar-none {
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+        display: none;
+    }
+}
+
+@layer base {
+    html {
+        -webkit-tap-highlight-color: transparent;
+        /* Kepala halaman lengket setinggi 5rem: tautan jangkar tidak tertutup olehnya. */
+        scroll-padding-top: 6rem;
+    }
+
+    ::selection {
+        background-color: var(--color-brand-100);
+        color: var(--color-ink);
+    }
+
+    /* Cincin fokus hitam seperti Airbnb, jelas di atas putih maupun foto. */
+    :focus-visible {
+        outline: 2px solid var(--color-ink);
+        outline-offset: 2px;
+    }
+
+    input[type='checkbox'],
+    input[type='radio'] {
+        accent-color: var(--color-ink);
+    }
+
+    summary::-webkit-details-marker {
+        display: none;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+            animation-duration: 0.01ms !important;
+            transition-duration: 0.01ms !important;
+            scroll-behavior: auto !important;
+        }
+    }
 }
 
 @layer components {
-    /* Judul bagian: Raleway tebal, huruf besar, seperti situs lama. */
+    /* ---------------------------------------------------------------- Tata letak */
+
+    /* Lebar halaman seperti Airbnb: sampai 1760px, jarak tepi 20px di ponsel hingga 80px di layar lebar. */
+    .container-page {
+        @apply mx-auto w-full max-w-[1760px] px-5 sm:px-6 md:px-10 xl:px-20;
+    }
+
+    /* Halaman rinci (kamar, booking, event): isi selebar 1120px, seperti halaman listing Airbnb. */
+    .container-narrow {
+        @apply mx-auto w-full max-w-[1280px] px-5 sm:px-6 md:px-10 xl:px-20;
+    }
+
+    .container-text {
+        @apply mx-auto w-full max-w-3xl px-5 sm:px-6;
+    }
+
+    /* ---------------------------------------------------------------- Tipografi */
+
+    /* Judul halaman (h1). Nama kelasnya peninggalan desain lama dan dipakai di banyak halaman. */
     .section-title {
-        @apply font-display text-2xl font-bold tracking-wide text-heading uppercase sm:text-3xl;
+        @apply text-[1.625rem] leading-[1.15] font-bold tracking-[-0.02em] text-ink sm:text-[2rem];
     }
 
+    /* Judul bagian (h2), 22px seperti judul bagian halaman listing Airbnb. */
+    .section-heading {
+        @apply text-[1.375rem] leading-[1.25] font-semibold tracking-[-0.01em] text-ink;
+    }
+
+    .eyebrow {
+        @apply text-xs leading-4 font-bold tracking-[0.08em] text-brand-600 uppercase;
+    }
+
+    .lead {
+        @apply text-base leading-relaxed text-muted sm:text-lg;
+    }
+
+    /* ---------------------------------------------------------------- Tombol */
+
+    .btn,
+    .btn-brand,
+    .btn-dark,
+    .btn-outline,
+    .btn-light,
+    .btn-soft {
+        @apply inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full border border-transparent px-6 py-3 text-[0.9375rem] leading-5 font-semibold whitespace-nowrap transition duration-200 ease-standard select-none active:scale-[0.98] disabled:pointer-events-none disabled:opacity-40;
+    }
+
+    /* Ajakan utama: gradasi biru Dominic, setara gradasi Rausch pada tombol Reserve Airbnb. */
     .btn-brand {
-        @apply inline-flex items-center justify-center gap-2 rounded-sm bg-brand-500 px-5 py-2.5 text-xs font-black tracking-wide text-white uppercase transition-colors hover:bg-brand-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700;
+        @apply bg-linear-to-r from-[#1766ff] via-brand-500 to-[#0846d4] text-white hover:from-brand-500 hover:via-brand-600 hover:to-brand-700;
     }
 
-    /* Panel admin: isian, tombol, dan tautan yang sama di semua modul. */
-    .admin-input {
-        @apply w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 focus:border-slate-500 focus:ring-1 focus:ring-slate-500 focus:outline-none;
+    .btn-dark {
+        @apply bg-ink text-white hover:bg-black;
     }
 
-    .admin-btn {
-        @apply inline-flex items-center justify-center rounded-md bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900;
+    .btn-outline {
+        @apply border-ink bg-white text-ink hover:bg-soft;
     }
 
-    .admin-btn-secondary {
-        @apply inline-flex items-center justify-center rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900;
+    /* Tombol putih di atas foto. */
+    .btn-light {
+        @apply bg-white text-ink shadow-badge hover:bg-soft;
     }
 
-    .admin-btn-danger {
-        @apply inline-flex items-center justify-center rounded-md bg-red-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700;
+    .btn-soft {
+        @apply bg-mist text-ink hover:bg-line-soft;
     }
 
-    .admin-link {
-        @apply font-medium text-slate-900 underline decoration-slate-300 underline-offset-2 hover:decoration-slate-900;
+    .btn-sm {
+        @apply px-4 py-2 text-sm;
     }
 
-    /* Teks panjang dari Markdown, seperti kebijakan privasi. */
+    .btn-lg {
+        @apply px-8 py-3.5 text-base;
+    }
+
+    .btn-block {
+        @apply flex w-full;
+    }
+
+    /* Tombol ikon bulat, seperti tombol bahasa dan panah karusel Airbnb. */
+    .btn-icon {
+        @apply inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink transition-colors duration-200 hover:bg-mist disabled:pointer-events-none disabled:opacity-30;
+    }
+
+    .btn-icon-light {
+        @apply inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-black/10 bg-white/90 text-ink shadow-badge transition duration-200 hover:scale-105 hover:bg-white disabled:pointer-events-none disabled:opacity-0;
+    }
+
+    /* Tautan teks bergaris bawah, seperti "Tampilkan lebih banyak" di Airbnb. */
+    .link {
+        @apply font-semibold text-ink underline decoration-1 underline-offset-[3px] transition-colors hover:text-black hover:decoration-2;
+    }
+
+    /* ---------------------------------------------------------------- Isian formulir */
+
+    .label {
+        @apply mb-1.5 block text-sm font-semibold text-ink;
+    }
+
+    .field {
+        @apply block w-full rounded-field border border-subtle bg-white px-4 py-3 text-base leading-6 text-ink transition-[border-color,box-shadow] duration-200 placeholder:text-muted hover:border-ink focus:border-ink focus:ring-1 focus:ring-ink focus:outline-none disabled:cursor-not-allowed disabled:bg-soft disabled:text-subtle;
+    }
+
+    .field[aria-invalid='true'] {
+        @apply border-danger bg-danger-soft/50 ring-1 ring-danger;
+    }
+
+    select.field,
+    .select-chevron {
+        appearance: none;
+        background-image: url('../images/chevron-down.svg');
+        background-repeat: no-repeat;
+        background-position: right 1rem center;
+        background-size: 1rem;
+        padding-right: 2.75rem;
+    }
+
+    .field-error {
+        @apply mt-1.5 text-sm text-danger;
+    }
+
+    .field-hint {
+        @apply mt-1.5 text-sm text-muted;
+    }
+
+    /*
+     * Bintang penilaian ulasan, seperti formulir ulasan Airbnb: bintang pilihan dan semua bintang sebelumnya terisi
+     * hitam; saat disentuh, pratinjau mengikuti kursor. Urutan HTML tetap 1 sampai 5, jadi memakai :has().
+     */
+    .rating-star {
+        color: var(--color-line);
+    }
+
+    .rating-option:has(input:checked) .rating-star,
+    .rating-option:has(~ .rating-option input:checked) .rating-star {
+        color: var(--color-ink);
+    }
+
+    @media (hover: hover) {
+        .rating-scale:hover .rating-option .rating-star {
+            color: var(--color-line);
+        }
+
+        .rating-scale:hover .rating-option:hover .rating-star,
+        .rating-scale:hover .rating-option:has(~ .rating-option:hover) .rating-star {
+            color: var(--color-ink);
+        }
+
+        .rating-option:hover .rating-star {
+            transform: scale(1.08);
+        }
+    }
+
+    /* ---------------------------------------------------------------- Bilah cari dan kotak pemesanan */
+
+    /*
+     | Bilah cari: kotak bergaris di layar kecil, pil di layar lebar seperti pencarian Airbnb. Setiap bagian memakai
+     | label mengambang: isian menutupi seluruh bagian, jadi klik di mana saja langsung membuka pilihan.
+     */
+    .search-bar {
+        @apply rounded-[1.75rem] border border-line bg-white p-2 shadow-pill transition-colors duration-200 lg:flex lg:items-center lg:rounded-full lg:p-0 lg:pr-2;
+    }
+
+    .search-bar:focus-within {
+        @apply lg:bg-mist;
+    }
+
+    .search-fields {
+        @apply grid grid-cols-2 gap-px overflow-hidden rounded-[1.25rem] border border-line bg-line lg:flex lg:flex-1 lg:gap-0 lg:overflow-visible lg:rounded-full lg:border-0 lg:bg-transparent;
+    }
+
+    .search-segment {
+        @apply relative h-16 min-w-0 bg-white transition-colors duration-200 focus-within:z-10 focus-within:ring-2 focus-within:ring-ink focus-within:ring-inset hover:bg-soft lg:h-[4.125rem] lg:flex-1 lg:rounded-full lg:bg-transparent lg:focus-within:bg-white lg:focus-within:shadow-float lg:focus-within:ring-0 lg:hover:bg-line-soft lg:focus-within:hover:bg-white;
+    }
+
+    @media (width >= 64rem) {
+        .search-segment + .search-segment::before {
+            @apply absolute top-1/2 left-0 h-8 w-px -translate-y-1/2 bg-line transition-opacity duration-200 content-[''];
+        }
+
+        .search-segment:hover::before,
+        .search-segment:hover + .search-segment::before,
+        .search-segment:focus-within::before,
+        .search-segment:focus-within + .search-segment::before {
+            @apply opacity-0;
+        }
+    }
+
+    .search-label {
+        @apply pointer-events-none absolute top-3 left-4 z-10 text-xs leading-4 font-semibold text-ink lg:top-3.5 lg:left-7;
+    }
+
+    .search-input {
+        @apply absolute inset-0 size-full min-w-0 cursor-pointer appearance-none rounded-[inherit] border-0 bg-transparent pt-7 pr-3 pb-2 pl-4 text-sm leading-5 text-ink-soft focus:outline-none lg:pt-8 lg:pl-7;
+    }
+
+    /* Kotak pemesanan bergaris, seperti kotak tanggal pada kartu pemesanan Airbnb. */
+    .booking-fields {
+        @apply grid grid-cols-2 gap-px overflow-hidden rounded-field border border-subtle bg-subtle;
+    }
+
+    .booking-cell {
+        @apply relative h-14 min-w-0 bg-white focus-within:z-10 focus-within:rounded-lg focus-within:ring-2 focus-within:ring-ink focus-within:ring-inset;
+    }
+
+    .booking-label {
+        @apply pointer-events-none absolute top-2.5 left-3 z-10 text-micro text-ink uppercase;
+    }
+
+    .booking-input {
+        @apply absolute inset-0 size-full min-w-0 cursor-pointer appearance-none rounded-[inherit] border-0 bg-transparent pt-6 pr-2 pb-1.5 pl-3 text-sm leading-5 text-ink-soft focus:outline-none;
+    }
+
+    .search-input::-webkit-calendar-picker-indicator,
+    .booking-input::-webkit-calendar-picker-indicator {
+        @apply cursor-pointer opacity-50 hover:opacity-100;
+    }
+
+    /* ---------------------------------------------------------------- Permukaan */
+
+    .card {
+        @apply rounded-card border border-line bg-white;
+    }
+
+    /* Kartu yang mengambang, seperti kartu pemesanan di halaman listing Airbnb. */
+    .card-elevated {
+        @apply rounded-card border border-line bg-white shadow-card;
+    }
+
+    .panel {
+        @apply rounded-card bg-soft;
+    }
+
+    .menu-panel {
+        @apply absolute right-0 z-50 mt-2 min-w-60 overflow-hidden rounded-card bg-white py-2 text-sm text-ink shadow-float ring-1 ring-black/5 animate-pop;
+    }
+
+    .menu-item {
+        @apply flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-soft;
+    }
+
+    .menu-item[aria-current] {
+        @apply font-semibold;
+    }
+
+    .menu-divider {
+        @apply my-2 border-t border-line-soft;
+    }
+
+    /* ---------------------------------------------------------------- Lencana dan pesan */
+
+    .badge {
+        @apply inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs leading-4 font-semibold whitespace-nowrap ring-1 ring-inset;
+    }
+
+    .badge-neutral {
+        @apply bg-soft text-ink ring-line;
+    }
+
+    .badge-brand {
+        @apply bg-brand-50 text-brand-700 ring-brand-200;
+    }
+
+    .badge-success {
+        @apply bg-success-soft text-success ring-success/20;
+    }
+
+    .badge-warning {
+        @apply bg-warning-soft text-warning ring-warning/25;
+    }
+
+    .badge-danger {
+        @apply bg-danger-soft text-danger ring-danger/20;
+    }
+
+    /* Lencana di atas foto, seperti "Guest favorite" Airbnb. */
+    .badge-photo {
+        @apply inline-flex items-center gap-1 rounded-full border border-white/50 bg-white/85 px-3 py-1.5 text-[0.8125rem] leading-4 font-semibold text-ink shadow-badge backdrop-blur-sm;
+    }
+
+    .alert {
+        @apply flex items-start gap-3 rounded-card border px-4 py-3.5 text-sm leading-6;
+    }
+
+    .alert-info {
+        @apply border-brand-200 bg-brand-50 text-brand-900;
+    }
+
+    .alert-success {
+        @apply border-success/25 bg-success-soft text-[#0b4f0e];
+    }
+
+    .alert-warning {
+        @apply border-warning/25 bg-warning-soft text-[#5c3500];
+    }
+
+    .alert-danger {
+        @apply border-danger/25 bg-danger-soft text-[#7a1f0c];
+    }
+
+    /* ---------------------------------------------------------------- Navigasi */
+
+    /* Pil pilihan, seperti filter Airbnb. Yang terpilih ditandai aria-current. */
+    .chip {
+        @apply inline-flex shrink-0 items-center gap-2 rounded-full border border-line bg-white px-4 py-2 text-sm font-medium whitespace-nowrap text-ink transition-colors duration-200 hover:border-ink;
+    }
+
+    .chip[aria-current] {
+        @apply border-ink bg-soft font-semibold ring-1 ring-ink ring-inset;
+    }
+
+    /* Tab ikon dan label dengan garis bawah, seperti tab kategori di kepala halaman Airbnb. */
+    .tab {
+        @apply relative inline-flex items-center gap-2 py-2 text-sm font-semibold whitespace-nowrap text-muted transition-colors duration-200 hover:text-ink;
+    }
+
+    .tab::after {
+        @apply absolute inset-x-0 -bottom-px h-0.5 rounded-full bg-transparent transition-colors duration-200 content-[''];
+    }
+
+    .tab:hover::after {
+        @apply bg-line;
+    }
+
+    .tab[aria-current],
+    .tab[data-active] {
+        @apply text-ink;
+    }
+
+    .tab[aria-current]::after,
+    .tab[data-active]::after {
+        @apply bg-ink;
+    }
+
+    /* ---------------------------------------------------------------- Teks panjang dari Markdown */
+
     .prose-site {
-        @apply leading-relaxed text-stone-700;
+        @apply text-base leading-[1.7] text-ink-soft;
     }
 
     .prose-site > * + * {
@@ -66,30 +504,65 @@
     }
 
     .prose-site h2 {
-        @apply mt-10 scroll-mt-24 font-display text-xl font-bold text-stone-800;
+        @apply mt-12 scroll-mt-28 text-[1.375rem] leading-tight font-semibold tracking-[-0.01em] text-ink;
     }
 
     .prose-site h3 {
-        @apply mt-6 font-display text-lg font-bold text-stone-800;
+        @apply mt-8 text-lg font-semibold text-ink;
     }
 
     .prose-site ul {
-        @apply list-disc space-y-1 pl-6;
+        @apply list-disc space-y-1.5 pl-6 marker:text-subtle;
     }
 
     .prose-site ol {
-        @apply list-decimal space-y-1 pl-6;
+        @apply list-decimal space-y-1.5 pl-6 marker:text-muted;
     }
 
     .prose-site a {
-        @apply text-brand-600 underline hover:text-brand-700;
+        @apply font-semibold text-ink underline underline-offset-[3px] hover:text-brand-600;
     }
 
     .prose-site strong {
-        @apply font-bold text-stone-800;
+        @apply font-semibold text-ink;
     }
 
-    .btn-accent {
-        @apply inline-flex items-center justify-center gap-2 rounded-sm bg-accent-400 px-5 py-2.5 text-xs font-black tracking-wide text-stone-900 uppercase transition-colors hover:bg-accent-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-900;
+    .prose-site blockquote {
+        @apply border-l-2 border-line pl-4 text-muted;
+    }
+
+    .prose-site hr {
+        @apply my-10 border-line-soft;
+    }
+
+    /* ---------------------------------------------------------------- Panel admin */
+
+    .admin-input {
+        @apply w-full rounded-lg border border-subtle bg-white px-3 py-2 text-sm text-slate-900 transition-[border-color,box-shadow] duration-200 placeholder:text-slate-500 hover:border-slate-900 focus:border-slate-900 focus:ring-1 focus:ring-slate-900 focus:outline-none disabled:bg-slate-50 disabled:text-slate-500;
+    }
+
+    select.admin-input:not([multiple]) {
+        appearance: none;
+        background-image: url('../images/chevron-down.svg');
+        background-repeat: no-repeat;
+        background-position: right 0.75rem center;
+        background-size: 0.875rem;
+        padding-right: 2.25rem;
+    }
+
+    .admin-btn {
+        @apply inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-sm font-semibold text-white transition duration-200 hover:bg-black focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 active:scale-[0.98];
+    }
+
+    .admin-btn-secondary {
+        @apply inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-slate-900 bg-white px-3.5 py-2 text-sm font-semibold text-slate-900 transition duration-200 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 active:scale-[0.98];
+    }
+
+    .admin-btn-danger {
+        @apply inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-danger px-3.5 py-2 text-sm font-semibold text-white transition duration-200 hover:bg-[#a12c11] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger active:scale-[0.98];
+    }
+
+    .admin-link {
+        @apply font-semibold text-slate-900 underline decoration-slate-300 underline-offset-[3px] transition-colors hover:decoration-slate-900;
     }
 }

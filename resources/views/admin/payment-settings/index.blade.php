@@ -18,7 +18,7 @@
     </p>
 
     @if ($accounts->isEmpty())
-        <p role="status" class="mt-4 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+        <p role="status" class="mt-4 rounded-lg border border-warning/25 bg-warning-soft px-4 py-3 text-sm text-ink">
             Belum ada akun Doku, jadi checkout memakai biaya admin Rp0 dan batas bayar {{ $defaultDueMinutes }} menit. Tambahkan akun untuk
             semua hotel di bawah.
         </p>

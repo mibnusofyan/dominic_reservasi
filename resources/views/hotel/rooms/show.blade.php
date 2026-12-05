@@ -1,103 +1,169 @@
 @php
+    use App\Domain\Inventory\AvailabilityStatus;
     use App\Support\Money;
     use App\Support\PlainText;
+    use App\Support\StaySearch;
 
     $photos = $room->imageSet('images');
     $description = PlainText::fromHtml($room->description);
     $discounted = $room->nightly_price < $room->base_price;
+    $capacity = trans_choice('site.rooms.guests', $room->capacity, ['count' => $room->capacity]);
 
+    // Rincian kamar sebagai daftar ikon, seperti "Apa yang ditawarkan tempat ini" di Airbnb.
     $features = [
-        __('site.rooms.feature.type') => $room->roomType->name,
-        __('site.rooms.feature.capacity') => trans_choice('site.rooms.guests', $room->capacity, ['count' => $room->capacity]),
-        __('site.rooms.feature.bed') => __('site.rooms.bed.'.$room->bed_type->value),
-        __('site.rooms.feature.breakfast') => __($room->includes_breakfast ? 'site.rooms.value.included' : 'site.rooms.value.not_included'),
-        __('site.rooms.feature.wifi') => __($room->has_wifi ? 'site.rooms.value.available' : 'site.rooms.value.not_available'),
-        __('site.rooms.feature.smoking') => __($room->is_smoking ? 'site.rooms.value.smoking' : 'site.rooms.value.non_smoking'),
-        __('site.rooms.feature.extrabed') => __($room->allows_extrabed ? 'site.rooms.value.extrabed' : 'site.rooms.value.not_available'),
+        ['door', __('site.rooms.feature.type'), $room->roomType->name],
+        ['users', __('site.rooms.feature.capacity'), $capacity],
+        ['bed', __('site.rooms.feature.bed'), __('site.rooms.bed.'.$room->bed_type->value)],
+        ['coffee', __('site.rooms.feature.breakfast'), __($room->includes_breakfast ? 'site.rooms.value.included' : 'site.rooms.value.not_included')],
+        ['wifi', __('site.rooms.feature.wifi'), __($room->has_wifi ? 'site.rooms.value.available' : 'site.rooms.value.not_available')],
+        ['ban', __('site.rooms.feature.smoking'), __($room->is_smoking ? 'site.rooms.value.smoking' : 'site.rooms.value.non_smoking')],
+        ['plus', __('site.rooms.feature.extrabed'), __($room->allows_extrabed ? 'site.rooms.value.extrabed' : 'site.rooms.value.not_available')],
     ];
+
+    // Mosaik foto seperti halaman listing Airbnb: satu foto besar dan sampai empat foto kecil.
+    $mosaic = array_slice($photos, 0, 5);
+    $mosaicCount = count($mosaic);
+    // Di layar kecil hanya foto pertama yang tampil, selebar mosaik.
+    $tileClass = static fn (int $index): string => match (true) {
+        $index === 0 && $mosaicCount === 1 => 'col-span-4 row-span-2',
+        $index === 0 => 'col-span-4 row-span-2 md:col-span-2',
+        $mosaicCount === 2 => 'col-span-2 row-span-2 hidden md:block',
+        $mosaicCount === 3 || ($mosaicCount === 4 && $index === 1) => 'col-span-2 hidden md:block',
+        default => 'hidden md:block',
+    };
+    $available = $availability?->isAvailable() ?? false;
 @endphp
 
-<x-layouts.site :title="$room->name" :image="\App\Support\StructuredData::absolute($photos[0]['large'] ?? null)"
+<x-layouts.site :title="$room->name" :image="\App\Support\StructuredData::absolute($photos[0]['large'] ?? null)" :bottom-bar="true"
                 :description="__('site.rooms.meta', ['room' => $room->name, 'hotel' => $hotel->name, 'price' => Money::rupiah($room->nightly_price)])">
-    <x-site.page-header :title="$room->name" :breadcrumbs="[__('site.rooms.title') => route('rooms.index'), $room->name => null]">
-        <p class="mt-1 text-sm text-stone-600">{{ $room->roomType->name }}</p>
+    <x-site.page-header :title="$room->name" :breadcrumbs="[__('site.rooms.title') => route('rooms.index'), $room->name => null]" class="container-narrow">
+        <p class="mt-1.5 text-base text-muted">{{ $room->roomType->name }} · {{ $hotel->name }}</p>
     </x-site.page-header>
 
-    <div class="mx-auto grid max-w-6xl gap-10 px-4 py-10 lg:grid-cols-3">
-        <div class="lg:col-span-2">
-            @if ($photos !== [])
-                <a href="{{ $photos[0]['large'] }}" data-lightbox="room" data-caption="{{ $room->name }}"
-                   class="block overflow-hidden rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700">
-                    <img src="{{ $photos[0]['large'] }}" alt="{{ __('site.rooms.photo', ['room' => $room->name, 'number' => 1]) }}"
-                         fetchpriority="high" class="aspect-[16/10] w-full object-cover">
-                </a>
+    <div class="container-narrow pt-6">
+        @if ($photos !== [])
+            <div class="relative">
+                <div class="grid h-[19rem] grid-cols-4 grid-rows-2 gap-2 overflow-hidden rounded-card sm:h-[26rem] lg:h-[29rem]">
+                    @foreach ($mosaic as $index => $photo)
+                        <a href="{{ $photo['large'] }}" data-lightbox="room" data-caption="{{ $room->name }}"
+                           @class(['group relative block overflow-hidden bg-mist focus-visible:outline-offset-[-4px] focus-visible:outline-white', $tileClass($index)])>
+                            <img src="{{ $index === 0 ? $photo['large'] : $photo['thumb'] }}" alt="{{ __('site.rooms.photo', ['room' => $room->name, 'number' => $index + 1]) }}"
+                                 @if ($index === 0) fetchpriority="high" @else loading="lazy" @endif
+                                 class="size-full object-cover transition duration-300 ease-standard group-hover:brightness-90">
+                        </a>
+                    @endforeach
+                </div>
+
+                {{-- Foto selebihnya tetap masuk penampil foto, tanpa tampil di mosaik. --}}
+                @foreach (array_slice($photos, 5) as $index => $photo)
+                    <a href="{{ $photo['large'] }}" data-lightbox="room" data-caption="{{ $room->name }}" class="hidden">
+                        <span class="sr-only">{{ __('site.rooms.photo', ['room' => $room->name, 'number' => $index + 6]) }}</span>
+                    </a>
+                @endforeach
 
                 @if (count($photos) > 1)
-                    <ul class="mt-3 grid grid-cols-3 gap-3 sm:grid-cols-4">
-                        @foreach (array_slice($photos, 1) as $index => $photo)
-                            <li>
-                                <a href="{{ $photo['large'] }}" data-lightbox="room" data-caption="{{ $room->name }}"
-                                   class="block overflow-hidden rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700">
-                                    <img src="{{ $photo['thumb'] }}" alt="{{ __('site.rooms.photo', ['room' => $room->name, 'number' => $index + 2]) }}"
-                                         loading="lazy" class="aspect-[4/3] w-full object-cover">
-                                </a>
-                            </li>
-                        @endforeach
-                    </ul>
+                    <a href="{{ $photos[0]['large'] }}" data-lightbox-open="room"
+                       class="absolute right-4 bottom-4 inline-flex items-center gap-2 rounded-lg border border-ink bg-white px-4 py-2 text-sm font-semibold text-ink shadow-badge transition-colors hover:bg-soft">
+                        <x-site.icon name="grid" class="size-4" />
+                        {{ __('site.rooms.all_photos') }}
+                    </a>
                 @endif
-            @else
-                <div class="aspect-[16/10] w-full rounded-sm bg-stone-200" aria-hidden="true"></div>
-            @endif
+            </div>
+        @else
+            <div class="flex h-[19rem] w-full items-center justify-center rounded-card bg-soft text-subtle sm:h-[26rem]" aria-hidden="true">
+                <x-site.icon name="photo" class="size-14" :stroke="1" />
+            </div>
+        @endif
+    </div>
 
-            <h2 class="mt-10 font-display text-xl font-bold text-stone-800">{{ __('site.rooms.features') }}</h2>
-            <dl class="mt-4 grid gap-x-10 sm:grid-cols-2">
-                @foreach ($features as $label => $value)
-                    <div class="flex justify-between gap-4 border-b border-stone-200 py-3 text-sm">
-                        <dt class="text-stone-500">{{ $label }}</dt>
-                        <dd class="text-right font-bold text-stone-800">{{ $value }}</dd>
-                    </div>
-                @endforeach
-            </dl>
+    <div class="container-narrow grid gap-12 pt-8 pb-16 lg:grid-cols-[minmax(0,1fr)_23.5rem] lg:gap-20">
+        <div>
+            <div class="border-b border-line-soft pb-8">
+                <h2 class="section-heading">{{ $room->roomType->name }}</h2>
+                <p class="mt-1 text-base text-ink-soft">
+                    {{ $capacity }} · {{ __('site.rooms.bed.'.$room->bed_type->value) }}
+                    @if ($room->includes_breakfast) · {{ __('site.rooms.breakfast') }} @endif
+                </p>
+            </div>
+
+            <div class="border-b border-line-soft py-8">
+                <h2 class="section-heading">{{ __('site.rooms.features') }}</h2>
+                <dl class="mt-6 grid gap-x-10 gap-y-5 sm:grid-cols-2">
+                    @foreach ($features as [$icon, $label, $value])
+                        <div class="flex items-start gap-4">
+                            <x-site.icon :name="$icon" class="mt-0.5 size-6" :stroke="1.5" />
+                            <div>
+                                <dt class="text-sm text-muted">{{ $label }}</dt>
+                                <dd class="text-base font-medium text-ink">{{ $value }}</dd>
+                            </div>
+                        </div>
+                    @endforeach
+                </dl>
+            </div>
 
             @if ($description !== '')
-                <h2 class="mt-10 font-display text-xl font-bold text-stone-800">{{ __('site.rooms.about') }}</h2>
-                <p class="mt-4 leading-relaxed whitespace-pre-line text-stone-700">{{ $description }}</p>
+                <div class="py-8">
+                    <h2 class="section-heading">{{ __('site.rooms.about') }}</h2>
+                    <p class="mt-4 text-base leading-relaxed whitespace-pre-line text-ink-soft">{{ $description }}</p>
+                </div>
             @endif
         </div>
 
-        <aside class="lg:col-span-1">
-            <div class="rounded-sm border border-stone-200 bg-white p-6 shadow-sm lg:sticky lg:top-24">
+        <aside id="pesan" class="scroll-mt-28">
+            <div class="card-elevated p-6 lg:sticky lg:top-28">
                 @if ($availability === null)
-                    @if ($discounted)
-                        <p class="text-sm text-stone-500">
-                            <span class="sr-only">{{ __('site.rooms.normal_price') }}</span>
-                            <s>{{ Money::rupiah($room->base_price) }}</s>
-                        </p>
-                    @endif
-                    <p class="font-display text-3xl font-bold text-stone-800">{{ Money::rupiah($room->nightly_price) }}</p>
-                    <p class="text-sm text-stone-500">{{ __('site.rooms.per_night') }}</p>
+                    <p class="flex flex-wrap items-baseline gap-x-2">
+                        @if ($discounted)
+                            <span class="text-base text-muted">
+                                <span class="sr-only">{{ __('site.rooms.normal_price') }}</span>
+                                <s>{{ Money::rupiah($room->base_price) }}</s>
+                            </span>
+                        @endif
+                        <span class="text-[1.375rem] leading-tight font-bold tracking-[-0.01em] text-ink">{{ Money::rupiah($room->nightly_price) }}</span>
+                        <span class="text-base text-muted">{{ __('site.rooms.per_night') }}</span>
+                    </p>
 
-                    <p class="mt-4 text-sm text-stone-600">{{ __('site.rooms.price_for_night', ['date' => $checkIn->translatedFormat('j F Y')]) }}</p>
+                    <p class="mt-1 text-sm text-muted">{{ __('site.rooms.price_for_night', ['date' => $checkIn->translatedFormat('j F Y')]) }}</p>
                 @else
                     <x-site.stay-price :result="$availability" />
                 @endif
 
                 <h2 class="sr-only">{{ __('site.search.check') }}</h2>
-                <x-site.search-form :action="route('rooms.show', $room->urlKey())" :stay="$stay" :check-in="$checkIn"
-                                    :stacked="true" prefix="room" :submit="__('site.search.check')" class="mt-6 border-t border-stone-200 pt-5" />
+                <x-site.search-form :action="route('rooms.show', $room->urlKey())" :stay="$stay" :check-in="$checkIn" :secondary="$available"
+                                    :stacked="true" prefix="room" :submit="__('site.search.check')" :class="$availability !== null ? 'mt-6 border-t border-line pt-6' : 'mt-6'" />
 
-                <p class="mt-4 text-xs leading-relaxed text-stone-500">{{ __($availability === null ? 'site.rooms.availability_note' : 'site.search.recheck') }}</p>
+                <p class="mt-4 text-center text-sm leading-relaxed text-muted">{{ __($availability === null ? 'site.rooms.availability_note' : 'site.search.recheck') }}</p>
             </div>
         </aside>
     </div>
 
     @if ($otherRooms->isNotEmpty())
-        <x-site.section :title="__('site.rooms.other_rooms')" tone="grey">
-            <ul class="grid gap-6 md:grid-cols-3">
+        <x-site.section :title="__('site.rooms.other_rooms')" width="narrow" class="border-t border-line-soft">
+            <ul class="grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
                 @foreach ($otherRooms as $other)
                     <li><x-site.room-card :room="$other" :check-in="$checkIn" :stay="$stay" /></li>
                 @endforeach
             </ul>
         </x-site.section>
     @endif
+
+    {{-- Bilah pemesanan tetap di bawah layar kecil, seperti bilah "Reserve" Airbnb di ponsel. --}}
+    <div class="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white lg:hidden">
+        <div class="container-narrow flex h-20 items-center justify-between gap-4">
+            <p class="min-w-0">
+                @if ($available)
+                    <span class="block truncate text-base font-semibold text-ink">{{ Money::rupiah((int) $availability->roomSubtotal()) }}</span>
+                    <span class="block truncate text-sm text-muted">{{ trans_choice('site.search.nights_count', $availability->stay->nights, ['count' => $availability->stay->nights]) }} · {{ trans_choice('site.search.rooms_count', $availability->stay->rooms, ['count' => $availability->stay->rooms]) }}</span>
+                @else
+                    <span class="block truncate text-base font-semibold text-ink">{{ Money::rupiah($room->nightly_price) }}</span>
+                    <span class="block truncate text-sm text-muted">{{ __('site.rooms.per_night') }}</span>
+                @endif
+            </p>
+            @if ($available)
+                <a href="{{ route('checkout.create', ['room' => $room->id] + StaySearch::query($availability->stay)) }}" class="btn-brand">{{ __('site.checkout.book') }}</a>
+            @else
+                <a href="#pesan" class="btn-brand">{{ __('site.search.check') }}</a>
+            @endif
+        </div>
+    </div>
 </x-layouts.site>

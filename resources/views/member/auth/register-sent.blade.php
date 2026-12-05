@@ -1,9 +1,7 @@
 <x-layouts.site :title="__('site.register.sent_title')">
-    <x-site.page-header :title="__('site.register.sent_title')"
-                        :breadcrumbs="[__('site.register.title') => route('register'), __('site.register.sent_title') => null]" />
-
-    <div class="mx-auto max-w-md px-4 py-12">
-        <p role="status" class="rounded-sm border border-green-200 bg-green-50 px-5 py-4 text-sm leading-relaxed text-green-900">
+    <x-site.auth-card :title="__('site.register.sent_title')" icon="mail"
+                      :breadcrumbs="[__('site.register.title') => route('register'), __('site.register.sent_title') => null]">
+        <p role="status" class="text-lg leading-relaxed text-ink">
             @if ($email)
                 {{ __('site.register.sent_to', ['email' => $email]) }}
             @else
@@ -11,10 +9,10 @@
             @endif
         </p>
 
-        <p class="mt-4 text-sm leading-relaxed text-stone-600">{{ __('site.register.sent_help') }}</p>
+        <p class="mt-4 leading-relaxed text-muted">{{ __('site.register.sent_help') }}</p>
 
-        <p class="mt-6 text-center text-sm">
-            <a href="{{ route('login') }}" class="text-brand-600 hover:underline">{{ __('site.password_reset.back_to_login') }}</a>
+        <p class="mt-8 border-t border-line-soft pt-6 text-center text-sm">
+            <a href="{{ route('login') }}" class="link">{{ __('site.password_reset.back_to_login') }}</a>
         </p>
-    </div>
+    </x-site.auth-card>
 </x-layouts.site>

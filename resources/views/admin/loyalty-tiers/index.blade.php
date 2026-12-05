@@ -15,7 +15,7 @@
     </p>
 
     @unless ($tiers->contains('is_active', true))
-        <p role="status" class="mt-4 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+        <p role="status" class="mt-4 rounded-lg border border-warning/25 bg-warning-soft px-4 py-3 text-sm text-ink">
             Belum ada tingkat yang aktif, jadi tamu belum mendapat diskon tamu berulang.
         </p>
     @endunless

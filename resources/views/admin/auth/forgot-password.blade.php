@@ -1,19 +1,19 @@
 <x-layouts.admin-guest title="Atur password">
-    <p class="mt-1 text-sm text-slate-500">
+    <p class="leading-relaxed text-ink-soft">
         Masukkan email staf Anda. Kami kirimkan tautan untuk mengatur password baru.
     </p>
 
-    <form method="POST" action="{{ route('admin.password.email') }}" class="mt-6 space-y-4">
+    <form method="POST" action="{{ route('admin.password.email') }}" class="mt-6 space-y-5">
         @csrf
 
         <x-admin.field name="email" label="Email" type="email" required autofocus autocomplete="username" />
 
-        <button type="submit" class="w-full rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800">
+        <button type="submit" class="btn-brand btn-block rounded-lg py-3.5 text-base">
             Kirim tautan
         </button>
     </form>
 
-    <p class="mt-5 text-sm">
-        <a href="{{ route('admin.login') }}" class="text-slate-600 underline hover:text-slate-900">Kembali ke halaman masuk</a>
+    <p class="mt-8 border-t border-line-soft pt-6 text-center text-sm">
+        <a href="{{ route('admin.login') }}" class="admin-link">Kembali ke halaman masuk</a>
     </p>
 </x-layouts.admin-guest>

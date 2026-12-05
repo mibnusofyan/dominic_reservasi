@@ -1,43 +1,41 @@
 <x-layouts.site :title="__('site.password_reset.reset_title')">
-    <x-site.page-header :title="__('site.password_reset.reset_title')" :breadcrumbs="[__('site.password_reset.reset_title') => null]" />
-
-    <div class="mx-auto max-w-md px-4 py-12">
-        <form method="POST" action="{{ route('password.update') }}" class="space-y-5 rounded-sm border border-stone-200 bg-white p-6 shadow-sm">
+    <x-site.auth-card :title="__('site.password_reset.reset_title')" icon="lock" :breadcrumbs="[__('site.password_reset.reset_title') => null]">
+        <form method="POST" action="{{ route('password.update') }}" class="space-y-5">
             @csrf
             <input type="hidden" name="token" value="{{ $token }}">
 
             <div>
-                <label for="email" class="block text-sm font-bold text-stone-700">{{ __('site.auth.email') }}</label>
+                <label for="email" class="label">{{ __('site.auth.email') }}</label>
                 <input id="email" name="email" type="email" value="{{ old('email', $email) }}" required autocomplete="username"
                        @error('email') aria-invalid="true" aria-describedby="email-error" @enderror
-                       class="mt-1 w-full rounded-sm border border-stone-300 bg-stone-50 px-3 py-2 text-sm">
+                       class="field">
                 @error('email')
-                    <p id="email-error" class="mt-1 text-sm text-red-700">{{ $message }}</p>
+                    <p id="email-error" class="field-error">{{ $message }}</p>
                 @enderror
             </div>
 
             <div>
-                <label for="password" class="block text-sm font-bold text-stone-700">{{ __('site.password_reset.new_password') }}</label>
+                <label for="password" class="label">{{ __('site.password_reset.new_password') }}</label>
                 <input id="password" name="password" type="password" required autofocus autocomplete="new-password"
                        minlength="{{ \App\Domain\Member\Member::MIN_PASSWORD_LENGTH }}"
                        aria-describedby="password-hint @error('password') password-error @enderror"
                        @error('password') aria-invalid="true" @enderror
-                       class="mt-1 w-full rounded-sm border border-stone-300 bg-stone-50 px-3 py-2 text-sm">
-                <p id="password-hint" class="mt-1 text-xs text-stone-500">
+                       class="field">
+                <p id="password-hint" class="field-hint">
                     {{ __('site.password_reset.password_hint', ['min' => \App\Domain\Member\Member::MIN_PASSWORD_LENGTH]) }}
                 </p>
                 @error('password')
-                    <p id="password-error" class="mt-1 text-sm text-red-700">{{ $message }}</p>
+                    <p id="password-error" class="field-error">{{ $message }}</p>
                 @enderror
             </div>
 
             <div>
-                <label for="password_confirmation" class="block text-sm font-bold text-stone-700">{{ __('site.password_reset.confirm_password') }}</label>
+                <label for="password_confirmation" class="label">{{ __('site.password_reset.confirm_password') }}</label>
                 <input id="password_confirmation" name="password_confirmation" type="password" required autocomplete="new-password"
-                       class="mt-1 w-full rounded-sm border border-stone-300 bg-stone-50 px-3 py-2 text-sm">
+                       class="field">
             </div>
 
-            <button type="submit" class="btn-brand w-full">{{ __('site.password_reset.save') }}</button>
+            <button type="submit" class="btn-brand btn-lg btn-block">{{ __('site.password_reset.save') }}</button>
         </form>
-    </div>
+    </x-site.auth-card>
 </x-layouts.site>

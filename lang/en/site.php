@@ -178,6 +178,7 @@ return [
         'rights' => 'All rights reserved.',
         'privacy' => 'Privacy policy',
         'group' => 'Hotels in our group',
+        'explore' => 'Explore',
     ],
     'whatsapp' => 'Contact us on WhatsApp',
     'breadcrumb' => 'Breadcrumb',
@@ -200,6 +201,7 @@ return [
         'slider' => 'Hotel photos',
         'slider_prev' => 'Previous photo',
         'slider_next' => 'Next photo',
+        'slider_go' => 'Show photo :number',
         'view_facilities' => 'View all facilities',
         'view_rooms' => 'View all rooms',
         'sections' => [
@@ -248,6 +250,7 @@ return [
             'too_small' => 'Fits :capacity per room. For :guests, choose at least :rooms rooms.',
         ],
         'recheck' => 'Availability and prices are checked again when you book.',
+        'unavailable' => 'Unavailable',
     ],
     'checkout' => [
         'title' => 'Book a room',
@@ -464,10 +467,12 @@ return [
         'wifi' => 'Wi-Fi',
         'per_night' => 'per night',
         'normal_price' => 'Regular price',
+        'save' => 'Save :percent%',
         'prices_for' => 'Prices for the night of :date. Availability is checked when you book.',
         'meta_list' => 'Rooms at :hotel with nightly prices.',
         'meta' => ':room at :hotel, from :price per night.',
         'photo' => 'Photo of :room, number :number',
+        'all_photos' => 'Show all photos',
         'features' => 'Room details',
         'about' => 'About this room',
         'feature' => [

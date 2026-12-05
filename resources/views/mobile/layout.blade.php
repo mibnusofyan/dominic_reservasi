@@ -13,6 +13,9 @@
     <link rel="stylesheet" href="/css/mobile.css">
 </head>
 <body>
+    <header>
+        <p class="brand">{{ config('app.name') }}</p>
+    </header>
     <main>
         @yield('content')
     </main>

@@ -1,12 +1,12 @@
-{{-- Tombol login Google, hanya tampil bila klien OAuth sudah diatur (GOOGLE_CLIENT_ID). --}}
+{{-- Tombol login Google, hanya tampil bila klien OAuth sudah diatur (GOOGLE_CLIENT_ID). Gaya tombol sosial Airbnb. --}}
 @if (config('services.google.client_id'))
     <div class="mt-6">
-        <p class="flex items-center gap-3 text-xs tracking-wide text-stone-400 uppercase">
-            <span class="h-px flex-1 bg-stone-200"></span>{{ __('site.google.or') }}<span class="h-px flex-1 bg-stone-200"></span>
+        <p class="flex items-center gap-4 text-xs text-muted">
+            <span class="h-px flex-1 bg-line"></span>{{ __('site.google.or') }}<span class="h-px flex-1 bg-line"></span>
         </p>
         <a href="{{ route('google.redirect') }}"
-           class="mt-4 flex w-full items-center justify-center gap-3 rounded-sm border border-stone-300 bg-white px-4 py-2.5 text-sm font-bold text-stone-700 transition-colors hover:bg-stone-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700">
-            <svg class="size-5" viewBox="0 0 48 48" aria-hidden="true">
+           class="relative mt-5 flex h-12 w-full items-center justify-center rounded-lg border border-ink bg-white px-14 text-sm font-semibold text-ink transition-colors duration-200 hover:bg-soft active:scale-[0.99]">
+            <svg class="absolute left-5 size-5" viewBox="0 0 48 48" aria-hidden="true">
                 <path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3l5.7-5.7C34 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z"/>
                 <path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/>
                 <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2c-2 1.5-4.5 2.4-7.2 2.4-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/>

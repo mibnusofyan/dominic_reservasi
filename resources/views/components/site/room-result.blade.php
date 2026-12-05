@@ -8,47 +8,63 @@
     $stay = $result->stay;
     $image = $room->imageUrl('images', 'thumb');
     $subtotal = $result->roomSubtotal();
+
+    // Rincian dalam baris pendek yang dipotong bila terlalu panjang, seperti baris keterangan kartu Airbnb.
+    $lines = array_filter([
+        [trans_choice('site.rooms.guests', $room->capacity, ['count' => $room->capacity]), __('site.rooms.bed.'.$room->bed_type->value)],
+        $room->includes_breakfast ? [__('site.rooms.breakfast')] : [],
+    ]);
 @endphp
 
-{{-- Kartu hasil pencarian. Seluruh kartu bisa diklik lewat satu tautan di judul (pola "stretched link"). --}}
-<article @class([
-    'relative flex h-full flex-col overflow-hidden rounded-sm border transition-shadow focus-within:ring-2 focus-within:ring-brand-700 hover:shadow-md',
-    'border-stone-200 bg-white' => $result->isAvailable(),
-    'border-stone-200 bg-stone-50' => ! $result->isAvailable(),
-])>
-    @if ($image)
-        <img src="{{ $image }}" alt="" loading="lazy" @class(['aspect-[4/3] w-full object-cover', 'opacity-60' => ! $result->isAvailable()])>
-    @else
-        <div class="aspect-[4/3] w-full bg-stone-200" aria-hidden="true"></div>
-    @endif
-
-    <div class="flex flex-1 flex-col p-5">
-        @if ($hotelName)
-            <p class="text-xs font-black tracking-wide text-brand-600 uppercase">{{ $hotelName }}</p>
+{{--
+    Kartu hasil pencarian, seperti kartu listing Airbnb. Kamar yang tidak tersedia fotonya dipudarkan. Seluruh kartu
+    bisa diklik lewat satu tautan di judul (pola "stretched link").
+--}}
+<article class="group relative flex h-full flex-col">
+    <div class="relative overflow-hidden rounded-photo bg-mist">
+        @if ($image)
+            <img src="{{ $image }}" alt="" loading="lazy" @class(['aspect-[20/19] w-full object-cover transition-transform duration-500 ease-standard group-hover:scale-[1.03]', 'opacity-50 grayscale' => ! $result->isAvailable()])>
+        @else
+            <div class="flex aspect-[20/19] w-full items-center justify-center bg-soft text-subtle" aria-hidden="true">
+                <x-site.icon name="bed" class="size-10" :stroke="1.25" />
+            </div>
         @endif
-        <{{ $heading }} class="font-display text-lg font-medium text-stone-800">
-            <a href="{{ $url }}" class="after:absolute after:inset-0 hover:text-brand-600 focus-visible:outline-none">{{ $room->name }}</a>
+        @unless ($result->isAvailable())
+            <span class="badge-photo absolute top-3 left-3">{{ __('site.search.unavailable') }}</span>
+        @endunless
+    </div>
+
+    <div class="mt-3 flex flex-1 flex-col">
+        @if ($hotelName)
+            <p class="mb-0.5 text-xs leading-4 font-semibold text-brand-600">{{ $hotelName }}</p>
+        @endif
+        <{{ $heading }} class="text-[0.9375rem] leading-5 font-semibold text-ink">
+            <a href="{{ $url }}" class="after:absolute after:inset-0 after:z-10 after:rounded-photo focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-4 focus-visible:after:outline-ink">{{ $room->name }}</a>
         </{{ $heading }}>
 
-        <ul class="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-stone-600">
-            <li>{{ trans_choice('site.rooms.guests', $room->capacity, ['count' => $room->capacity]) }}</li>
-            <li>{{ __('site.rooms.bed.'.$room->bed_type->value) }}</li>
-            @if ($room->includes_breakfast)
-                <li>{{ __('site.rooms.breakfast') }}</li>
-            @endif
-        </ul>
+        <div class="mt-1 text-sm leading-5 text-muted">
+            @foreach ($lines as $line)
+                <p class="truncate">
+                    @foreach ($line as $item)
+                        @unless ($loop->first)<span aria-hidden="true"> · </span>@endunless{{ $item }}
+                    @endforeach
+                </p>
+            @endforeach
+        </div>
 
-        <div class="mt-auto pt-5">
+        <div class="mt-auto pt-2">
             @switch ($result->status)
                 @case (AvailabilityStatus::Available)
-                    @if ($subtotal < $result->normalSubtotal())
-                        <p class="text-sm text-stone-500">
-                            <span class="sr-only">{{ __('site.rooms.normal_price') }}</span>
-                            <s>{{ Money::rupiah($result->normalSubtotal()) }}</s>
-                        </p>
-                    @endif
-                    <p class="font-display text-xl font-bold text-stone-800">{{ Money::rupiah((int) $subtotal) }}</p>
-                    <p class="text-xs text-stone-500">
+                    <p class="text-[0.9375rem] leading-5 text-ink">
+                        @if ($subtotal < $result->normalSubtotal())
+                            <span class="mr-1 text-muted">
+                                <span class="sr-only">{{ __('site.rooms.normal_price') }}</span>
+                                <s>{{ Money::rupiah($result->normalSubtotal()) }}</s>
+                            </span>
+                        @endif
+                        <span class="font-semibold">{{ Money::rupiah((int) $subtotal) }}</span>
+                    </p>
+                    <p class="mt-0.5 text-sm text-muted underline decoration-line underline-offset-2">
                         {{ __('site.search.total_for', [
                             'nights' => trans_choice('site.search.nights_count', $stay->nights, ['count' => $stay->nights]),
                             'rooms' => trans_choice('site.search.rooms_count', $stay->rooms, ['count' => $stay->rooms]),
@@ -56,7 +72,7 @@
                     </p>
                     @break
                 @case (AvailabilityStatus::TooSmall)
-                    <p class="text-sm leading-relaxed text-stone-700">
+                    <p class="text-sm leading-relaxed text-ink-soft">
                         {{ __('site.search.status.too_small', [
                             'capacity' => trans_choice('site.rooms.guests', $room->capacity, ['count' => $room->capacity]),
                             'guests' => trans_choice('site.rooms.guests', $stay->guests, ['count' => $stay->guests]),
@@ -65,7 +81,7 @@
                     </p>
                     @break
                 @default
-                    <p class="text-sm font-bold text-stone-600">{{ __('site.search.status.'.$result->status->value) }}</p>
+                    <p class="text-sm font-semibold text-muted">{{ __('site.search.status.'.$result->status->value) }}</p>
             @endswitch
         </div>
     </div>

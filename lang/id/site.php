@@ -178,6 +178,7 @@ return [
         'rights' => 'Hak cipta dilindungi.',
         'privacy' => 'Kebijakan privasi',
         'group' => 'Hotel dalam grup kami',
+        'explore' => 'Jelajahi',
     ],
     'whatsapp' => 'Hubungi kami lewat WhatsApp',
     'breadcrumb' => 'Lokasi halaman',
@@ -200,6 +201,7 @@ return [
         'slider' => 'Foto hotel',
         'slider_prev' => 'Foto sebelumnya',
         'slider_next' => 'Foto berikutnya',
+        'slider_go' => 'Tampilkan foto :number',
         'view_facilities' => 'Lihat semua fasilitas',
         'view_rooms' => 'Lihat semua kamar',
         'sections' => [
@@ -248,6 +250,7 @@ return [
             'too_small' => 'Muat :capacity per kamar. Untuk :guests, pilih paling sedikit :rooms kamar.',
         ],
         'recheck' => 'Ketersediaan dan harga diperiksa ulang saat pemesanan.',
+        'unavailable' => 'Tidak tersedia',
     ],
     'checkout' => [
         'title' => 'Pesan kamar',
@@ -464,10 +467,12 @@ return [
         'wifi' => 'Wi-Fi',
         'per_night' => 'per malam',
         'normal_price' => 'Harga normal',
+        'save' => 'Hemat :percent%',
         'prices_for' => 'Harga untuk malam :date. Ketersediaan diperiksa saat pemesanan.',
         'meta_list' => 'Daftar kamar :hotel beserta harga per malam.',
         'meta' => ':room di :hotel, mulai :price per malam.',
         'photo' => 'Foto :room, nomor :number',
+        'all_photos' => 'Tampilkan semua foto',
         'features' => 'Rincian kamar',
         'about' => 'Tentang kamar ini',
         'feature' => [

@@ -25,6 +25,8 @@ use App\Http\Admin\Controllers\PromoCodeController;
 use App\Http\Admin\Controllers\RateController;
 use App\Http\Admin\Controllers\ReviewController;
 use App\Http\Admin\Controllers\RoomController;
+use App\Support\Money;
+use Carbon\CarbonImmutable;
 use Spatie\Activitylog\Models\Activity;
 use Spatie\Permission\Models\Role;
 
@@ -152,6 +154,86 @@ final class ActivityEntry
         $changes = $entry->getProperty('changes');
 
         return is_array($changes) ? array_values(array_filter($changes, is_string(...))) : [];
+    }
+
+    /**
+     * Malam yang berubah pada catatan harga dan jatah (App\Domain\Inventory\NightlyRates), dikelompokkan menurut nilai
+     * lama dan barunya supaya ubah massal sampai 366 malam tetap terbaca. Kelompok urut menurut malam pertamanya, dan
+     * tanggalnya diringkas per bulan, misalnya "14–15, 17 Des 2026; 4 Jan 2027".
+     *
+     * @return list<array{change: string, nights: int, dates: string}>
+     */
+    public static function nightlyChangeGroups(Activity $entry): array
+    {
+        $groups = [];
+
+        foreach ((array) $entry->getProperty('changes', []) as $change) {
+            $date = is_array($change) ? ($change['date'] ?? null) : null;
+
+            if (! is_string($date) || preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) !== 1) {
+                continue;
+            }
+
+            $groups[self::nightlyValue($change['from'] ?? null).' → '.self::nightlyValue($change['to'] ?? null)][] = $date;
+        }
+
+        $result = [];
+
+        foreach ($groups as $change => $dates) {
+            $dates = array_values(array_unique($dates));
+            sort($dates);
+            $result[] = ['change' => (string) $change, 'nights' => count($dates), 'dates' => self::nightList($dates)];
+        }
+
+        return $result;
+    }
+
+    /**
+     * Nilai satu malam pada catatan harga dan jatah: harganya dan jatahnya, atau "belum diatur" bila malam itu tidak
+     * punya tarif.
+     */
+    public static function nightlyValue(mixed $value): string
+    {
+        if (! is_array($value) || ! is_numeric($value['price'] ?? null) || ! is_numeric($value['allotment'] ?? null)) {
+            return 'belum diatur';
+        }
+
+        return Money::rupiah((int) $value['price']).', jatah '.(int) $value['allotment'];
+    }
+
+    /**
+     * Tanggal per bulan, dengan malam berurutan diringkas jadi rentang: "14–15, 17 Des 2026; 4 Jan 2027".
+     *
+     * @param  list<string>  $dates  Y-m-d, urut dan tanpa kembar
+     */
+    private static function nightList(array $dates): string
+    {
+        $months = [];
+
+        foreach ($dates as $date) {
+            $months[substr($date, 0, 7)][] = (int) substr($date, 8, 2);
+        }
+
+        $parts = [];
+
+        foreach ($months as $month => $days) {
+            $runs = [];
+            $start = $previous = $days[0];
+
+            foreach (array_slice($days, 1) as $day) {
+                if ($day !== $previous + 1) {
+                    $runs[] = $start === $previous ? (string) $start : $start.'–'.$previous;
+                    $start = $day;
+                }
+
+                $previous = $day;
+            }
+
+            $runs[] = $start === $previous ? (string) $start : $start.'–'.$previous;
+            $parts[] = implode(', ', $runs).' '.CarbonImmutable::parse($month.'-01')->translatedFormat('M Y');
+        }
+
+        return implode('; ', $parts);
     }
 
     private static function roomUrl(Activity $entry, Room $room, bool $here): ?string

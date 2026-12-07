@@ -64,6 +64,41 @@ it('menampilkan harga malam yang dipilih', function (): void {
         ->assertSee('value="'.$tomorrow->toDateString().'"', false);
 });
 
+it('tidak menampilkan harga normal seolah harga malam yang tidak dijual atau belum diatur', function (): void {
+    $room = roomFor($this->hotel, ['name' => 'Deluxe Twin', 'base_price' => 295_000]);
+    $notForSale = today()->addDay();
+    $notSet = today()->addDays(2);
+    RoomRate::query()->create(['room_id' => $room->id, 'date' => $notForSale->toDateString(), 'price' => 0, 'allotment' => 0]);
+
+    foreach ([$notForSale, $notSet] as $night) {
+        $this->get('http://satu.dominicgroups.test/rooms/'.$room->urlKey().'?check_in='.$night->toDateString())
+            ->assertOk()
+            ->assertDontSee('Harga untuk malam')
+            ->assertSeeInOrder(['Harga normal', 'Rp295.000', 'per malam', 'Belum bisa dipesan untuk malam '.$night->translatedFormat('j F Y').'.'])
+            // Bilah pemesanan di layar kecil juga menyebutnya harga normal.
+            ->assertSee('Harga normal per malam');
+    }
+
+    $this->withSession(['locale' => 'en'])->get('http://satu.dominicgroups.test/rooms/'.$room->urlKey().'?check_in='.$notSet->toDateString())
+        ->assertOk()
+        ->assertDontSee('Price for the night of')
+        ->assertSeeInOrder(['Regular price', 'Rp295.000', 'per night', 'Not bookable for the night of '.$notSet->locale('en')->translatedFormat('j F Y').' yet.'])
+        ->assertSee('Regular price per night');
+});
+
+it('tetap menyebut harga malam yang dipilih bila malam itu berharga', function (): void {
+    $room = roomFor($this->hotel, ['base_price' => 295_000]);
+    $night = today()->addDay();
+    RoomRate::query()->create(['room_id' => $room->id, 'date' => $night->toDateString(), 'price' => 295_000, 'allotment' => 0]);
+
+    // Jatah habis tetap berharga: katalog menampilkan harganya, ketersediaan diperiksa saat pemesanan.
+    $this->get('http://satu.dominicgroups.test/rooms/'.$room->urlKey().'?check_in='.$night->toDateString())
+        ->assertOk()
+        ->assertSee('Harga untuk malam '.$night->translatedFormat('j F Y').'.')
+        ->assertDontSee('Belum bisa dipesan')
+        ->assertDontSee('Harga normal per malam');
+});
+
 it('menjawab 404 untuk kamar hotel lain, kamar nonaktif, dan kamar yang dihapus', function (): void {
     $other = Hotel::factory()->withDomain('dua.dominicgroups.test')->create();
     $foreign = roomFor($other, ['name' => 'Kamar Hotel Lain']);

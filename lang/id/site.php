@@ -467,6 +467,8 @@ return [
         'wifi' => 'Wi-Fi',
         'per_night' => 'per malam',
         'normal_price' => 'Harga normal',
+        'normal_per_night' => 'Harga normal per malam',
+        'not_bookable' => 'Belum bisa dipesan untuk malam :date.',
         'save' => 'Hemat :percent%',
         'prices_for' => 'Harga untuk malam :date. Ketersediaan diperiksa saat pemesanan.',
         'meta_list' => 'Daftar kamar :hotel beserta harga per malam.',

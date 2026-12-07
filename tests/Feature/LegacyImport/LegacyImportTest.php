@@ -245,6 +245,18 @@ it('mengimpor slider, fasilitas, paket, dan event milik hotel yang ada', functio
         ->and(Event::query()->findOrFail(1)->created_by)->toBeNull();
 });
 
+it('mengubah HTML editor lama menjadi teks biasa, dengan baris dan paragraf tetap ada', function (): void {
+    expect(Room::query()->findOrFail(1)->description)->toBe("Standard 2 Bed (Room Only)\nLuas Kamar 20m")
+        // Teks tanpa tag tidak diubah.
+        ->and(Room::query()->findOrFail(2)->description)->toBe("Kamar luas\r\nBalkon & taman")
+        ->and(Event::query()->findOrFail(1)->content)->toBe("Acara malam tahun baru\n\nMulai pukul 19.00")
+        ->and(Package::query()->findOrFail(1)->description)->toBe("Ruang rapat\nMakan siang")
+        ->and(Hotel::query()->findOrFail(1)->description)->toBe('Hotel di pusat kota.')
+        ->and(Slider::query()->findOrFail(1)->description)->toBe(['id' => "Kamar nyaman\ndi pusat kota", 'en' => 'Cozy rooms'])
+        // Deskripsi yang hanya berisi tag menjadi kosong.
+        ->and(GalleryItem::query()->findOrFail(1)->description)->toBeNull();
+});
+
 it('tidak mengimpor baris galeri yang nama berkas gambarnya bisa dijalankan sebagai skrip', function (): void {
     expect(GalleryItem::query()->find(3))->toBeNull();
 

@@ -113,7 +113,8 @@ final class LegacyFixture
         return [
             'hotel' => [
                 ['id' => 1, 'hotel_name' => 'Hotel Satu', 'hotel_alias' => 'DM', 'logo' => 'logo.png', 'link_url' => 'https://Satu.Example.test/', 'telepon_hotel' => '0281 123456',
-                    'link_instagram' => 'https://instagram.example/satu', 'instagram' => '@satu', 'created_at' => '2023-01-01 00:00:00'],
+                    'link_instagram' => 'https://instagram.example/satu', 'instagram' => '@satu', 'created_at' => '2023-01-01 00:00:00',
+                    'deskripsi' => '<p>Hotel di pusat kota.</p>'],
                 ['id' => 5, 'hotel_name' => 'Hotel Lima', 'hotel_alias' => 'Viena', 'link_url' => 'https://lima.example.test/', 'created_at' => '2023-01-01 00:00:00',
                     // Isian media sosial seperti di data lama: nama akun, beranda jejaring, dan teks biasa.
                     'link_facebook' => 'https://www.facebook.com/', 'facebook' => 'Hotel Lima', 'link_twitter' => '@HotelLima',
@@ -164,9 +165,12 @@ final class LegacyFixture
             'room_type' => [['id' => 1, 'hotel_id' => 1, 'name' => 'Deluxe', 'no_urut' => 1]],
             'rooms' => [
                 ['id_room' => 1, 'id_room_type' => 1, 'room_name' => 'Deluxe Double', 'hotel_id' => 1, 'bed_capacity' => 2, 'bed_type' => '["Double"]',
-                    'meal' => 'Breakfast', 'wifi' => 1, 'price_idr' => 400000, 'add_bed' => 1, 'rooms_qty' => 5, 'is_smoking' => 'No Smoking', 'sorting' => 'B'],
+                    'meal' => 'Breakfast', 'wifi' => 1, 'price_idr' => 400000, 'add_bed' => 1, 'rooms_qty' => 5, 'is_smoking' => 'No Smoking', 'sorting' => 'B',
+                    // Deskripsi dari editor lama berisi HTML, dengan baris baru sumber yang hanya spasi.
+                    'room_description' => "<p>Standard 2 Bed (Room Only)<br />\r\nLuas Kamar 20m</p>"],
                 ['id_room' => 2, 'id_room_type' => 1, 'room_name' => 'Deluxe Twin', 'hotel_id' => 1, 'bed_capacity' => 2, 'bed_type' => '["Twin"]',
-                    'meal' => 'No Free Food', 'wifi' => 0, 'price_idr' => 350000, 'add_bed' => 0, 'rooms_qty' => 3, 'is_smoking' => 'Smoking', 'sorting' => 'A'],
+                    'meal' => 'No Free Food', 'wifi' => 0, 'price_idr' => 350000, 'add_bed' => 0, 'rooms_qty' => 3, 'is_smoking' => 'Smoking', 'sorting' => 'A',
+                    'room_description' => "Kamar luas\r\nBalkon & taman"],
             ],
             'rooms_price' => [
                 ['id' => 1, 'id_room' => 1, 'date' => '2026-09-20', 'price' => 400000, 'qty' => 3],
@@ -200,12 +204,13 @@ final class LegacyFixture
             'overview' => [['id' => 1, 'hotel_id' => 1, 'title_en' => 'Welcome', 'title_indo' => 'Selamat datang', 'deskripsi_en' => 'About us', 'deskripsi_indo' => '']],
             'home_conten' => [['id' => 1, 'hotel_id' => 1, 'title_galery_in' => 'Galeri', 'title_galery_en' => 'Gallery', 'title_news_in' => 'Berita']],
             'slider_home' => [
-                ['id' => 1, 'hotel_id' => 1, 'title_en' => 'Stay', 'title_indo' => 'Menginap', 'image' => 'slide.png'],
+                ['id' => 1, 'hotel_id' => 1, 'title_en' => 'Stay', 'title_indo' => 'Menginap', 'image' => 'slide.png',
+                    'deskripsi_indo' => '<p>Kamar nyaman<br>di pusat kota</p>', 'deskripsi_en' => 'Cozy rooms'],
                 ['id' => 2, 'hotel_id' => 1, 'title_en' => null, 'title_indo' => null],
                 ['id' => 3, 'hotel_id' => 10, 'title_en' => 'All', 'title_indo' => 'Semua'],
             ],
             'fasilitas' => [['id' => 1, 'hotel_id' => 1, 'order' => 2, 'name' => 'Kolam renang', 'desc' => 'Buka setiap hari']],
-            'paket' => [['id' => 1, 'hotel_id' => 1, 'order' => 1, 'name' => 'Paket rapat', 'desc' => null]],
+            'paket' => [['id' => 1, 'hotel_id' => 1, 'order' => 1, 'name' => 'Paket rapat', 'desc' => "<p>Ruang rapat<br />\r\nMakan siang</p>"]],
             'category_galery' => [
                 // Anak ditulis lebih dulu daripada induknya.
                 ['id' => 1, 'id_hotel' => 1, 'nama_category' => 'Kamar Deluxe', 'sub_category' => 2],
@@ -213,11 +218,12 @@ final class LegacyFixture
                 ['id' => 3, 'id_hotel' => 1, 'nama_category' => 'Induk hilang', 'sub_category' => 77],
             ],
             'gallery' => [
-                ['id' => 1, 'hotel_id' => null, 'id_category' => 1, 'name' => 'Foto kamar', 'desc' => '', 'sort_order' => 3, 'img' => 'foto.png'],
+                ['id' => 1, 'hotel_id' => null, 'id_category' => 1, 'name' => 'Foto kamar', 'desc' => '<p>&nbsp;</p>', 'sort_order' => 3, 'img' => 'foto.png'],
                 ['id' => 2, 'hotel_id' => 1, 'id_category' => 55, 'name' => 'Tanpa kategori', 'desc' => '', 'sort_order' => 1],
                 ['id' => 3, 'hotel_id' => 1, 'id_category' => 1, 'name' => '1', 'desc' => '', 'sort_order' => 4, 'img' => '1700000000pintu.php.jpg'],
             ],
-            'event' => [['id_event' => 1, 'hotel_id' => 1, 'title' => 'Malam tahun baru', 'content' => 'Acara', 'date_begining' => '2026-12-31', 'date_end' => '2027-01-01', 'id_petugas' => 42]],
+            'event' => [['id_event' => 1, 'hotel_id' => 1, 'title' => 'Malam tahun baru', 'content' => "<p>Acara malam&nbsp;tahun baru</p>\r\n<p>Mulai pukul 19.00</p>",
+                'date_begining' => '2026-12-31', 'date_end' => '2027-01-01', 'id_petugas' => 42]],
             'reservasi_detail' => [
                 ['id' => 100, 'id_reservasi' => 10, 'id_room' => 1, 'bed_type' => '["Double"]', 'date_checkin' => '2026-09-20', 'date_checkout' => '2026-09-22', 'qty_room' => 2, 'harga' => 400000],
                 ['id' => 101, 'id_reservasi' => 11, 'id_room' => 1, 'bed_type' => '["Single"]', 'date_checkin' => '2026-09-20', 'date_checkout' => '2026-09-21', 'qty_room' => 1, 'harga' => 400000],

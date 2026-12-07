@@ -15,8 +15,10 @@ use Illuminate\Database\Eloquent\Collection;
  * Ini katalog, bukan pencarian ketersediaan: kamar tetap tampil walau jatahnya habis.
  * Pemeriksaan ketersediaan dilakukan saat pemesanan.
  *
- * Setiap kamar membawa gambar, jenis kamar, dan atribut "nightly_price": harga malam itu bila ada,
- * selain itu harga bawaan kamar.
+ * Setiap kamar membawa gambar, jenis kamar, dan dua atribut:
+ * - "night_priced": apakah malam itu punya harga. Malam tanpa tarif atau berharga 0 (tidak dijual) tidak bisa dipesan.
+ * - "nightly_price": harga malam itu bila ada, selain itu harga bawaan kamar. Situs menyebut harga bawaan itu
+ *   "harga normal", bukan harga malam itu.
  */
 final class RoomListing
 {
@@ -86,7 +88,9 @@ final class RoomListing
     {
         foreach ($rooms as $room) {
             $rate = $room->rates->first();
-            $room->setAttribute('nightly_price', $rate !== null && $rate->price > 0 ? $rate->price : $room->base_price);
+            $priced = $rate !== null && $rate->price > 0;
+            $room->setAttribute('night_priced', $priced);
+            $room->setAttribute('nightly_price', $priced ? $rate->price : $room->base_price);
         }
 
         return $rooms;

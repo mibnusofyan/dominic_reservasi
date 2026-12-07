@@ -21,6 +21,6 @@
     <p class="text-xs text-slate-500">
         Tagihan {{ $entry->getProperty('invoice_number') }}
         @if ($entry->getProperty('amount') !== null) · {{ Money::rupiah((int) $entry->getProperty('amount')) }} @endif
-        @if ($entry->getProperty('method')) · {{ $entry->getProperty('method') }} @endif
+        @if (is_string($entry->getProperty('method')) && $entry->getProperty('method') !== '') · {{ \App\Domain\Payment\PaymentMethod::label($entry->getProperty('method'), 'id') }} @endif
     </p>
 @endif

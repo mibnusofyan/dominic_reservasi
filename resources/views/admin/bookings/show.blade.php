@@ -193,7 +193,7 @@
                                         <div class="mt-1 max-w-56 text-xs text-red-700">Pembayaran diterima Doku tanpa melunasi booking. Periksa dan kembalikan dana bila perlu.</div>
                                     @endif
                                 </td>
-                                <td class="{{ $cell }}">{{ $payment->method ?? '—' }}</td>
+                                <td class="{{ $cell }}">{{ \App\Domain\Payment\PaymentMethod::label($payment->method, 'id') ?? '—' }}</td>
                                 <td class="{{ $cell }} whitespace-nowrap">{{ $payment->created_at?->translatedFormat('j M Y, H:i') }}</td>
                                 <td class="{{ $cell }} whitespace-nowrap">{{ $payment->expires_at?->translatedFormat('j M Y, H:i') ?? '—' }}</td>
                                 <td class="{{ $cell }} whitespace-nowrap">{{ $payment->paid_at?->translatedFormat('j M Y, H:i') ?? '—' }}</td>

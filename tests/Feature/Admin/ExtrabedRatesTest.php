@@ -132,6 +132,34 @@ it('mengubah extrabed satu malam dan banyak malam, dengan riwayat milik hotel', 
         ->assertSee('Belum ada perubahan yang dicatat untuk kamar ini.');
 });
 
+it('menjadikan extrabed belum diatur lagi, termasuk malam yang tidak dijual', function (): void {
+    extrabedRow($this->hotel, '2026-12-12', 150_000, 3);
+    extrabedRow($this->hotel, '2026-12-13', 0, 0);
+    extrabedRow($this->other, '2026-12-12', 900_000, 9);
+
+    $this->actingAs($this->staff, 'staff')
+        ->post($this->rates, ['sheet' => 'extrabed', 'date' => '2026-12-12', 'clear' => '1'])
+        ->assertRedirect($this->extrabeds)
+        ->assertSessionHas('status', 'Dijadikan belum diatur untuk 1 malam.');
+
+    $this->actingAs($this->staff, 'staff')
+        ->post($this->rates.'/bulk', ['sheet' => 'extrabed', 'from' => '2026-12-13', 'to' => '2026-12-13', 'days' => range(1, 7), 'clear' => '1'])
+        ->assertRedirect($this->extrabeds)
+        ->assertSessionHas('status', 'Dijadikan belum diatur untuk 1 malam.');
+
+    expect(ExtrabedRate::query()->where('hotel_id', $this->hotel->id)->count())->toBe(0)
+        // Extrabed hotel lain tidak tersentuh.
+        ->and(ExtrabedRate::query()->where('hotel_id', $this->other->id)->count())->toBe(1);
+
+    $response = $this->actingAs($this->staff, 'staff')->get($this->extrabeds)
+        ->assertSeeInOrder(['Riwayat perubahan',
+            'Harga dan jatah dihapus untuk 1 malam', 'Rp0, jatah 0 → belum diatur (1 malam): 13 Des 2026',
+            'Harga dan jatah dihapus untuk 1 malam', '12 Des 2026: Rp150.000, jatah 3 → belum diatur']);
+    $nights = calendarNights($response->viewData('nights'));
+    expect($nights['2026-12-12'][4])->toBe('not_set')
+        ->and($nights['2026-12-13'][4])->toBe('not_set');
+});
+
 it('memakai aturan isian yang sama dengan kalender kamar', function (): void {
     $night = fn (array $input) => $this->actingAs($this->staff, 'staff')->post($this->rates, ['sheet' => 'extrabed'] + $input);
 

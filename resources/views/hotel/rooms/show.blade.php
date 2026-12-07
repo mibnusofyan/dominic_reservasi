@@ -6,7 +6,9 @@
 
     $photos = $room->imageSet('images');
     $description = PlainText::fromHtml($room->description);
-    $discounted = $room->nightly_price < $room->base_price;
+    // Malam tanpa harga tidak bisa dipesan: harga bawaan tampil sebagai harga normal, bukan harga malam itu.
+    $priced = (bool) $room->night_priced;
+    $discounted = $priced && $room->nightly_price < $room->base_price;
     $capacity = trans_choice('site.rooms.guests', $room->capacity, ['count' => $room->capacity]);
 
     // Rincian kamar sebagai daftar ikon, seperti "Apa yang ditawarkan tempat ini" di Airbnb.
@@ -118,12 +120,14 @@
                                 <span class="sr-only">{{ __('site.rooms.normal_price') }}</span>
                                 <s>{{ Money::rupiah($room->base_price) }}</s>
                             </span>
+                        @elseif (! $priced)
+                            <span class="text-base text-muted">{{ __('site.rooms.normal_price') }}</span>
                         @endif
                         <span class="text-[1.375rem] leading-tight font-bold tracking-[-0.01em] text-ink">{{ Money::rupiah($room->nightly_price) }}</span>
                         <span class="text-base text-muted">{{ __('site.rooms.per_night') }}</span>
                     </p>
 
-                    <p class="mt-1 text-sm text-muted">{{ __('site.rooms.price_for_night', ['date' => $checkIn->translatedFormat('j F Y')]) }}</p>
+                    <p class="mt-1 text-sm text-muted">{{ __($priced ? 'site.rooms.price_for_night' : 'site.rooms.not_bookable', ['date' => $checkIn->translatedFormat('j F Y')]) }}</p>
                 @else
                     <x-site.stay-price :result="$availability" />
                 @endif
@@ -156,7 +160,7 @@
                     <span class="block truncate text-sm text-muted">{{ trans_choice('site.search.nights_count', $availability->stay->nights, ['count' => $availability->stay->nights]) }} · {{ trans_choice('site.search.rooms_count', $availability->stay->rooms, ['count' => $availability->stay->rooms]) }}</span>
                 @else
                     <span class="block truncate text-base font-semibold text-ink">{{ Money::rupiah($room->nightly_price) }}</span>
-                    <span class="block truncate text-sm text-muted">{{ __('site.rooms.per_night') }}</span>
+                    <span class="block truncate text-sm text-muted">{{ __($priced ? 'site.rooms.per_night' : 'site.rooms.normal_per_night') }}</span>
                 @endif
             </p>
             @if ($available)

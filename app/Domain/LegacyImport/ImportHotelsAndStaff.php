@@ -101,7 +101,7 @@ final class ImportHotelsAndStaff extends Importer
                 'id' => $id,
                 'code' => Str::upper((string) $this->fit($context, 'hotels', 'code', $row->hotel_alias, 10)),
                 'name' => (string) $this->fit($context, 'hotels', 'name', $row->hotel_name, 150),
-                'description' => $this->text($row->deskripsi),
+                'description' => $this->plainText($row->deskripsi),
                 'address' => $this->text($row->address),
                 'email' => $this->fit($context, 'hotels', 'email', $row->email_hotel, 150),
                 'reservation_email' => $this->fit($context, 'hotels', 'reservation_email', $row->email_reservasi, 150),

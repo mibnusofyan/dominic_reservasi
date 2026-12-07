@@ -55,7 +55,7 @@
                     <div>{{ __('site.invoice.paid_at') }}: {{ $booking->paid_at->translatedFormat('j F Y, H:i') }}</div>
                 @endif
                 @if ($payment?->method)
-                    <div>{{ __('site.invoice.method') }}: {{ $payment->method }}</div>
+                    <div>{{ __('site.invoice.method') }}: {{ \App\Domain\Payment\PaymentMethod::label($payment->method) }}</div>
                 @endif
             </td>
         </tr>

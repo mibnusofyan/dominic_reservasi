@@ -108,6 +108,34 @@ it('memakai harga bawaan bila malam itu belum punya harga, dan mengabaikan tangg
     }
 });
 
+it('menyebut harga bawaan sebagai harga normal pada malam yang tidak dijual atau belum diatur', function (): void {
+    $notForSale = roomFor($this->hotel, ['name' => 'Kamar Tidak Dijual', 'base_price' => 295_000, 'sort_order' => 1]);
+    roomFor($this->hotel, ['name' => 'Kamar Belum Diatur', 'base_price' => 310_000, 'sort_order' => 2]);
+    $priced = roomFor($this->hotel, ['name' => 'Kamar Berharga', 'base_price' => 400_000, 'sort_order' => 3]);
+    $night = today()->addDay();
+
+    RoomRate::query()->create(['room_id' => $notForSale->id, 'date' => $night->toDateString(), 'price' => 0, 'allotment' => 0]);
+    RoomRate::query()->create(['room_id' => $priced->id, 'date' => $night->toDateString(), 'price' => 350_000, 'allotment' => 5]);
+
+    $notBookable = 'Belum bisa dipesan untuk malam '.$night->translatedFormat('j M').'.';
+    $response = $this->get('http://satu.dominicgroups.test/rooms?check_in='.$night->toDateString())
+        ->assertOk()
+        ->assertSeeInOrder(['Kamar Tidak Dijual', 'Harga normal', 'Rp295.000', 'per malam', $notBookable,
+            'Kamar Belum Diatur', 'Harga normal', 'Rp310.000', 'per malam', $notBookable,
+            'Kamar Berharga', 'Rp400.000', 'Rp350.000', 'per malam']);
+    // Kamar yang berharga malam itu tidak diberi keterangan "belum bisa dipesan".
+    expect(substr_count((string) $response->getContent(), $notBookable))->toBe(2);
+
+    // Kartu di beranda memakai malam ini.
+    $this->get('http://satu.dominicgroups.test/')
+        ->assertOk()
+        ->assertSeeInOrder(['Kamar Tidak Dijual', 'Harga normal', 'Rp295.000', 'per malam', 'Belum bisa dipesan untuk malam '.today()->translatedFormat('j M').'.']);
+
+    $this->withSession(['locale' => 'en'])->get('http://satu.dominicgroups.test/rooms?check_in='.$night->toDateString())
+        ->assertOk()
+        ->assertSeeInOrder(['Kamar Belum Diatur', 'Regular price', 'Rp310.000', 'per night', 'Not bookable for the night of '.$night->locale('en')->translatedFormat('j M').' yet.']);
+});
+
 it('tidak punya daftar kamar di situs grup', function (): void {
     $this->get('http://dominicgroups.test/rooms')->assertNotFound();
 });

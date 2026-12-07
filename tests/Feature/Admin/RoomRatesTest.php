@@ -13,6 +13,7 @@ use App\Domain\Inventory\RoomRate;
 use App\Domain\Inventory\RoomRateSheet;
 use App\Domain\Inventory\Stay;
 use App\Domain\Staff\Staff;
+use App\Http\Admin\ActivityEntry;
 use Carbon\CarbonImmutable;
 use Spatie\Activitylog\Models\Activity;
 use Spatie\Permission\Models\Permission;
@@ -168,6 +169,111 @@ it('mengubah banyak malam menurut rentang dan hari, tanpa menyentuh isian yang d
     $this->actingAs($this->staff, 'staff')->get($this->rates.'?room='.$this->room->id.'&month=2026-12')
         ->assertSee('14 Des 2026 – 27 Des 2026')
         ->assertSee('(Jum, Sab)');
+});
+
+it('menampilkan nilai lama dan baru setiap malam pada ubah massal', function (): void {
+    rateRow($this->room, '2026-12-14', 300_000, 5);
+    rateRow($this->room, '2026-12-15', 300_000, 5);
+    rateRow($this->room, '2026-12-16', 350_000, 5);
+    rateRow($this->room, '2026-12-17', 300_000, 5);
+
+    $this->actingAs($this->staff, 'staff')
+        ->post($this->rates.'/bulk', ['room' => $this->room->id, 'from' => '2026-12-14', 'to' => '2026-12-18', 'days' => range(1, 7), 'price' => '400000'])
+        ->assertSessionHas('status', 'Diubah untuk 5 malam.');
+
+    // Malam dengan nilai lama dan baru yang sama dikelompokkan, urut menurut malam pertamanya.
+    $this->actingAs($this->staff, 'staff')->get($this->rates.'?room='.$this->room->id.'&month=2026-12')
+        ->assertSeeInOrder(['Riwayat perubahan', 'Harga dan jatah diubah untuk 5 malam', 'Harga Rp400.000', '14 Des 2026 – 18 Des 2026',
+            'Nilai lama dan baru per malam',
+            'Rp300.000, jatah 5 → Rp400.000, jatah 5 (3 malam): 14–15, 17 Des 2026',
+            'Rp350.000, jatah 5 → Rp400.000, jatah 5 (1 malam): 16 Des 2026',
+            'belum diatur → Rp400.000, jatah 0 (1 malam): 18 Des 2026']);
+});
+
+it('meringkas malam ubah massal per bulan, supaya 366 malam tetap terbaca', function (): void {
+    $bulk = fn (array $input) => $this->actingAs($this->staff, 'staff')
+        ->post($this->rates.'/bulk', ['room' => $this->room->id, 'from' => '2026-12-12', 'to' => '2027-12-12'] + $input)
+        ->assertSessionHasNoErrors();
+
+    // Jumat dan Sabtu lebih mahal, lalu semua malam diubah sekaligus.
+    $bulk(['days' => [1, 2, 3, 4, 7], 'price' => '300000', 'allotment' => '5']);
+    $bulk(['days' => [5, 6], 'price' => '350000', 'allotment' => '5']);
+    $bulk(['days' => range(1, 7), 'price' => '400000'])->assertSessionHas('status', 'Diubah untuk 366 malam.');
+
+    $groups = ActivityEntry::nightlyChangeGroups(Activity::query()->inLog(RoomRateSheet::LOG)->latest('id')->firstOrFail());
+
+    expect($groups)->toHaveCount(2)
+        ->and($groups[0]['change'])->toBe('Rp350.000, jatah 5 → Rp400.000, jatah 5')
+        ->and($groups[0]['nights'])->toBe(105)
+        ->and($groups[0]['dates'])->toStartWith('12, 18–19, 25–26 Des 2026; 1–2, 8–9, 15–16, 22–23, 29–30 Jan 2027; ')
+        ->and($groups[0]['dates'])->toEndWith('; 3–4, 10–11 Des 2027')
+        ->and($groups[1]['change'])->toBe('Rp300.000, jatah 5 → Rp400.000, jatah 5')
+        ->and($groups[1]['nights'])->toBe(261)
+        // Rentang yang melewati akhir bulan dipecah per bulan.
+        ->and($groups[1]['dates'])->toStartWith('13–17, 20–24, 27–31 Des 2026; 3–7, 10–14, 17–21, 24–28, 31 Jan 2027; 1–4, ')
+        ->and($groups[1]['dates'])->toEndWith('; 1–2, 5–9, 12 Des 2027');
+
+    $this->actingAs($this->staff, 'staff')->get($this->rates.'?room='.$this->room->id.'&month=2026-12')
+        ->assertSee('Rp350.000, jatah 5 → Rp400.000, jatah 5 (105 malam): 12, 18–19, 25–26 Des 2026; 1–2, 8–9');
+});
+
+it('menjadikan malam belum diatur lagi, satu malam atau banyak malam, dan mencatat nilai lamanya', function (): void {
+    rateRow($this->room, '2026-12-12', 300_000, 3);
+    rateRow($this->room, '2026-12-18', 300_000, 3);
+    rateRow($this->room, '2026-12-19', 350_000, 2);
+    rateRow($this->suite, '2026-12-12', 500_000, 1);
+    bookNights($this->room, ['2026-12-19'], 1, BookingStatus::Paid);
+    $calendar = $this->rates.'?room='.$this->room->id.'&month=2026-12';
+
+    // Pilihan ini hanya untuk malam yang punya tarif.
+    $this->actingAs($this->staff, 'staff')->get($calendar.'&date=2026-12-12')
+        ->assertSeeInOrder(['Ubah malam Sabtu, 12 Desember 2026', 'Jadikan belum diatur', 'Harga dan jatah malam ini dihapus', 'Ya, jadikan belum diatur']);
+    $this->actingAs($this->staff, 'staff')->get($calendar.'&date=2026-12-13')
+        ->assertSee('Ubah malam Minggu, 13 Desember 2026')
+        ->assertDontSee('Harga dan jatah malam ini dihapus');
+
+    // Isian harga dan jatah diabaikan, walau kosong: yang dihapus tetap harga dan jatahnya.
+    $this->actingAs($this->staff, 'staff')
+        ->post($this->rates, ['room' => $this->room->id, 'date' => '2026-12-12', 'price' => '', 'allotment' => '', 'clear' => '1'])
+        ->assertRedirect($calendar)
+        ->assertSessionHasNoErrors()
+        ->assertSessionHas('status', 'Dijadikan belum diatur untuk 1 malam.')
+        ->assertSessionMissing('warning');
+
+    expect(RoomRate::query()->where('room_id', $this->room->id)->whereDate('date', '2026-12-12')->exists())->toBeFalse()
+        // Kamar lain tidak tersentuh.
+        ->and(RoomRate::query()->where('room_id', $this->suite->id)->count())->toBe(1);
+
+    $entry = Activity::query()->inLog(RoomRateSheet::LOG)->sole();
+    expect($entry->causer?->is($this->staff))->toBeTrue()
+        ->and($entry->description)->toBe('Harga dan jatah dihapus untuk 1 malam')
+        ->and($entry->getProperty('changes'))->toBe([
+            ['date' => '2026-12-12', 'from' => ['price' => 300_000, 'allotment' => 3], 'to' => null],
+        ]);
+
+    // Malam yang memang belum diatur tidak dicatat lagi, dan malam yang sudah lewat tidak bisa diubah.
+    $this->actingAs($this->staff, 'staff')
+        ->post($this->rates, ['room' => $this->room->id, 'date' => '2026-12-12', 'clear' => '1'])
+        ->assertSessionHas('status', 'Tidak ada yang berubah: malam yang dipilih memang belum diatur.');
+    $this->actingAs($this->staff, 'staff')
+        ->post($this->rates, ['room' => $this->room->id, 'date' => '2026-12-09', 'clear' => '1'])
+        ->assertSessionHasErrors(['date' => 'Malam yang sudah lewat tidak bisa diubah.']);
+    expect(Activity::query()->inLog(RoomRateSheet::LOG)->count())->toBe(1);
+
+    // Banyak malam: malam yang sudah terjual diberi peringatan, dan bookingnya tetap terhitung.
+    $this->actingAs($this->staff, 'staff')
+        ->post($this->rates.'/bulk', ['room' => $this->room->id, 'from' => '2026-12-14', 'to' => '2026-12-20', 'days' => range(1, 7), 'price' => '1', 'clear' => '1'])
+        ->assertSessionHasNoErrors()
+        ->assertSessionHas('status', 'Dijadikan belum diatur untuk 2 malam; 5 malam lain memang belum diatur.')
+        ->assertSessionHas('warning', 'Pada 1 malam sudah ada kamar yang terjual. Booking yang ada tetap berlaku.');
+    expect(RoomRate::query()->where('room_id', $this->room->id)->count())->toBe(0);
+
+    $response = $this->actingAs($this->staff, 'staff')->get($calendar)
+        ->assertSeeInOrder(['Riwayat perubahan',
+            'Harga dan jatah dihapus untuk 2 malam', '14 Des 2026 – 20 Des 2026', 'Nilai lama dan baru per malam',
+            'Rp300.000, jatah 3 → belum diatur (1 malam): 18 Des 2026', 'Rp350.000, jatah 2 → belum diatur (1 malam): 19 Des 2026',
+            'Harga dan jatah dihapus untuk 1 malam', '12 Des 2026: Rp300.000, jatah 3 → belum diatur']);
+    expect(calendarNights($response->viewData('nights'))['2026-12-19'])->toBe([null, null, 1, 0, 'not_set', false]);
 });
 
 it('menolak isian yang tidak sah', function (): void {

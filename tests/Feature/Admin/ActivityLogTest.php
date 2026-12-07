@@ -132,9 +132,10 @@ it('menampilkan catatan booking serta harga dan jatah beserta pelaku, hotel, dan
     expect(activityIds($html))->toBe(idsOf([$extrabeds, $roomRates, $cancelled, $paid, $created]))
         ->and($html)->toContain('5 catatan')
         ->and(activityRow($html, $created))->toBe('10 Des 2026 09:00 Tamu: Siti Aminah Booking Hotel Satu Booking dibuat, menunggu pembayaran: '.$code.' Tagihan INV-1 · Rp650.000')
-        ->and(activityRow($html, $paid))->toBe('10 Des 2026 09:05 Sistem Booking Hotel Satu Pembayaran diterima: '.$code.' Tagihan INV-1 · Rp650.000 · VIRTUAL_ACCOUNT_BCA')
+        ->and(activityRow($html, $paid))->toBe('10 Des 2026 09:05 Sistem Booking Hotel Satu Pembayaran diterima: '.$code.' Tagihan INV-1 · Rp650.000 · Virtual Account BCA')
         ->and(activityRow($html, $cancelled))->toBe('10 Des 2026 09:05 Staf: Rina Resepsionis Booking Hotel Satu Dibatalkan staf hotel: '.$code.' Alasan: Tamu batal. Sebelumnya Lunas · Tanpa email ke tamu')
-        ->and(activityRow($html, $roomRates))->toBe('10 Des 2026 09:05 Staf: Rina Resepsionis Harga & jatah kamar Hotel Satu Harga dan jatah diubah untuk 2 malam: Deluxe Garden Harga Rp400.000 · Jatah 4 · 21 Des 2026 – 22 Des 2026')
+        ->and(activityRow($html, $roomRates))->toBe('10 Des 2026 09:05 Staf: Rina Resepsionis Harga & jatah kamar Hotel Satu Harga dan jatah diubah untuk 2 malam: Deluxe Garden Harga Rp400.000 · Jatah 4 · 21 Des 2026 – 22 Des 2026'
+            .' Nilai lama dan baru per malam belum diatur → Rp400.000, jatah 4 (2 malam): 21–22 Des 2026')
         ->and(activityRow($html, $extrabeds))->toBe('10 Des 2026 09:05 Staf: Rina Resepsionis Harga & jatah extrabed Hotel Dua Harga dan jatah diubah untuk 1 malam: Extrabed Harga Rp100.000 · Jatah 2 · 23 Des 2026: belum diatur → Rp100.000, jatah 2')
         // Booking dan kalender hotel aktif tertaut; kalender bulan perubahannya yang dibuka.
         ->and(activityRowHtml($html, $created))->toContain('href="'.e(route('admin.bookings.show', ['code' => $code])).'"')

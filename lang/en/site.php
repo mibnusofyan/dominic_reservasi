@@ -467,6 +467,8 @@ return [
         'wifi' => 'Wi-Fi',
         'per_night' => 'per night',
         'normal_price' => 'Regular price',
+        'normal_per_night' => 'Regular price per night',
+        'not_bookable' => 'Not bookable for the night of :date yet.',
         'save' => 'Save :percent%',
         'prices_for' => 'Prices for the night of :date. Availability is checked when you book.',
         'meta_list' => 'Rooms at :hotel with nightly prices.',

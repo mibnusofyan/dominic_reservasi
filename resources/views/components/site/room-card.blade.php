@@ -6,7 +6,10 @@
     use App\Support\StaySearch;
 
     $image = $room->imageUrl('images', 'thumb');
-    $discounted = $room->nightly_price < $room->base_price;
+    // Malam tanpa harga tidak bisa dipesan: harga bawaan tampil sebagai harga normal, bukan harga malam itu.
+    $priced = (bool) $room->night_priced;
+    $night = $checkIn ?? today();
+    $discounted = $priced && $room->nightly_price < $room->base_price;
     $saving = $discounted && $room->base_price > 0 ? (int) round((1 - $room->nightly_price / $room->base_price) * 100) : 0;
     // Pencarian yang sedang dibuka ikut dibawa ke detail kamar.
     $url = $stay !== null
@@ -66,9 +69,14 @@
                     <span class="sr-only">{{ __('site.rooms.normal_price') }}</span>
                     <s>{{ Money::rupiah($room->base_price) }}</s>
                 </span>
+            @elseif (! $priced)
+                <span class="text-muted">{{ __('site.rooms.normal_price') }}</span>
             @endif
             <span class="font-semibold">{{ Money::rupiah($room->nightly_price) }}</span>
             <span class="text-muted">{{ __('site.rooms.per_night') }}</span>
         </p>
+        @unless ($priced)
+            <p class="mt-0.5 text-sm leading-5 text-muted">{{ __('site.rooms.not_bookable', ['date' => $night->translatedFormat('j M')]) }}</p>
+        @endunless
     </div>
 </article>

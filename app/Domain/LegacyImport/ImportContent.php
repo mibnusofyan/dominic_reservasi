@@ -59,7 +59,7 @@ final class ImportContent extends Importer
             $rows[(int) $row->hotel_id] = [
                 'hotel_id' => (int) $row->hotel_id,
                 'overview_title' => $this->bilingual($row->title_indo, $row->title_en),
-                'overview_description' => $this->bilingual($row->deskripsi_indo, $row->deskripsi_en),
+                'overview_description' => $this->bilingual($row->deskripsi_indo, $row->deskripsi_en, plain: true),
                 'section_titles' => null,
                 'created_at' => $now,
                 'updated_at' => $now,
@@ -114,7 +114,7 @@ final class ImportContent extends Importer
                 'id' => (int) $row->id,
                 'hotel_id' => $hotelId,
                 'title' => $this->bilingual($row->title_indo, $row->title_en),
-                'description' => $this->bilingual($row->deskripsi_indo, $row->deskripsi_en),
+                'description' => $this->bilingual($row->deskripsi_indo, $row->deskripsi_en, plain: true),
                 'sort_order' => $position[$hotelId],
                 'created_at' => $now,
                 'updated_at' => $now,
@@ -143,7 +143,7 @@ final class ImportContent extends Importer
                 'id' => (int) $row->id,
                 'hotel_id' => (int) $row->hotel_id,
                 'name' => $this->fit($context, $table, 'name', $row->name, 100) ?? 'Tanpa nama',
-                'description' => $this->text($row->desc),
+                'description' => $this->plainText($row->desc),
                 'sort_order' => $this->int($row->order),
                 'created_at' => $now,
                 'updated_at' => $now,
@@ -219,7 +219,7 @@ final class ImportContent extends Importer
                 'hotel_id' => $category['hotel_id'],
                 'gallery_category_id' => $category['id'],
                 'title' => $this->fit($context, 'gallery_items', 'title', $row->name, 100) ?? 'Tanpa judul',
-                'description' => $this->text($row->desc),
+                'description' => $this->plainText($row->desc),
                 'sort_order' => $this->int($row->sort_order),
                 'created_at' => $now,
                 'updated_at' => $now,
@@ -246,7 +246,7 @@ final class ImportContent extends Importer
                 'id' => (int) $row->id_event,
                 'hotel_id' => (int) $row->hotel_id,
                 'title' => $this->fit($context, 'events', 'title', $row->title, 100) ?? 'Tanpa judul',
-                'content' => $this->text($row->content),
+                'content' => $this->plainText($row->content),
                 'starts_on' => $this->date($row->date_begining),
                 'ends_on' => $this->date($row->date_end),
                 'created_by' => $staffIds->has((int) $row->id_petugas) ? (int) $row->id_petugas : null,
@@ -270,19 +270,22 @@ final class ImportContent extends Importer
     }
 
     /**
+     * @param  bool  $plain  teks dari editor lama yang HTML-nya dijadikan teks biasa (plainText), seperti deskripsi
      * @return array<string, string>
      */
-    private function translations(mixed $indonesian, mixed $english): array
+    private function translations(mixed $indonesian, mixed $english, bool $plain = false): array
     {
-        return array_filter(['id' => $this->text($indonesian), 'en' => $this->text($english)], static fn (?string $value): bool => $value !== null);
+        $text = fn (mixed $value): ?string => $plain ? $this->plainText($value) : $this->text($value);
+
+        return array_filter(['id' => $text($indonesian), 'en' => $text($english)], static fn (?string $value): bool => $value !== null);
     }
 
     /**
      * Pasangan kolom dua bahasa menjadi satu nilai JSON: {"id": "...", "en": "..."}.
      */
-    private function bilingual(mixed $indonesian, mixed $english): ?string
+    private function bilingual(mixed $indonesian, mixed $english, bool $plain = false): ?string
     {
-        $values = $this->translations($indonesian, $english);
+        $values = $this->translations($indonesian, $english, $plain);
 
         return $values === [] ? null : (string) json_encode($values, JSON_UNESCAPED_UNICODE);
     }

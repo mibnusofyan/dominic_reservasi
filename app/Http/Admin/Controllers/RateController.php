@@ -71,31 +71,36 @@ final class RateController extends Controller
     }
 
     /**
-     * Mengubah harga dan jatah satu malam.
+     * Mengubah harga dan jatah satu malam, atau menjadikannya belum diatur lagi (clear=1, isian harga dan jatah
+     * diabaikan). Isian yang kosong tetap berarti tidak diubah.
      */
     public function update(Request $request, NightlyRates $rates): RedirectResponse
     {
         $sheet = $this->sheet($request);
+        $clear = $request->boolean('clear');
         self::normalizeNumbers($request);
 
         $data = $request->validate([
             'date' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
-            ...self::valueRules(),
+            ...($clear ? [] : self::valueRules()),
         ], self::messages());
 
         $date = CarbonImmutable::createFromFormat('!Y-m-d', $data['date']);
-        $result = $rates->apply($sheet, [$date], self::value($data, 'price'), self::value($data, 'allotment'), $this->staff($request));
+        $result = $clear
+            ? $rates->clear($sheet, [$date], $this->staff($request))
+            : $rates->apply($sheet, [$date], self::value($data, 'price'), self::value($data, 'allotment'), $this->staff($request));
 
-        return $this->back($sheet, $date, $result);
+        return $this->back($sheet, $date, $result, $clear);
     }
 
     /**
      * Mengubah harga dan/atau jatah banyak malam sekaligus: rentang tanggal dan hari dalam seminggu, seperti di sistem
-     * lama. Baris yang belum ada dibuat.
+     * lama. Baris yang belum ada dibuat. Dengan clear=1, malam yang dipilih dijadikan belum diatur lagi.
      */
     public function bulk(Request $request, NightlyRates $rates): RedirectResponse
     {
         $sheet = $this->sheet($request);
+        $clear = $request->boolean('clear');
         self::normalizeNumbers($request);
 
         // Galat formulir ini terpisah (bag "bulk") dari formulir satu malam, yang memakai nama isian yang sama.
@@ -104,7 +109,7 @@ final class RateController extends Controller
             'to' => ['required', 'date_format:Y-m-d', 'after_or_equal:from'],
             'days' => ['required', 'array', 'min:1'],
             'days.*' => ['integer', 'between:1,7'],
-            ...self::valueRules(),
+            ...($clear ? [] : self::valueRules()),
         ], self::messages());
 
         $from = CarbonImmutable::createFromFormat('!Y-m-d', $data['from']);
@@ -127,17 +132,23 @@ final class RateController extends Controller
         }
 
         sort($days);
-        $result = $rates->apply($sheet, $nights, self::value($data, 'price'), self::value($data, 'allotment'), $this->staff($request), [
+        $context = [
             'range' => ['from' => $from->toDateString(), 'to' => $to->toDateString()],
             'weekdays' => $days,
-        ]);
+        ];
+        $result = $clear
+            ? $rates->clear($sheet, $nights, $this->staff($request), $context)
+            : $rates->apply($sheet, $nights, self::value($data, 'price'), self::value($data, 'allotment'), $this->staff($request), $context);
 
-        return $this->back($sheet, $from, $result);
+        return $this->back($sheet, $from, $result, $clear);
     }
 
-    private function back(RateSheet $sheet, CarbonImmutable $month, RateUpdate $result): RedirectResponse
+    private function back(RateSheet $sheet, CarbonImmutable $month, RateUpdate $result, bool $clear = false): RedirectResponse
     {
         $message = match (true) {
+            $clear && $result->changed === 0 => 'Tidak ada yang berubah: malam yang dipilih memang belum diatur.',
+            $clear && $result->unchanged > 0 => 'Dijadikan belum diatur untuk '.$result->changed.' malam; '.$result->unchanged.' malam lain memang belum diatur.',
+            $clear => 'Dijadikan belum diatur untuk '.$result->changed.' malam.',
             $result->changed === 0 => 'Tidak ada yang berubah: nilai malam yang dipilih sudah sama.',
             $result->unchanged > 0 => 'Diubah untuk '.$result->changed.' malam; '.$result->unchanged.' malam lain sudah bernilai sama.',
             default => 'Diubah untuk '.$result->changed.' malam.',
@@ -145,10 +156,11 @@ final class RateController extends Controller
 
         $redirect = redirect()->route('admin.rates.index', self::target($sheet) + ['month' => $month->format('Y-m')])->with('status', $message);
         $unit = $sheet instanceof ExtrabedRateSheet ? 'extrabed' : 'kamar';
+        $warning = $clear
+            ? 'Pada '.$result->belowSold.' malam sudah ada '.$unit.' yang terjual. Booking yang ada tetap berlaku.'
+            : 'Pada '.$result->belowSold.' malam, jatah lebih kecil dari '.$unit.' yang sudah terjual. Booking yang ada tetap berlaku, dan sisanya 0.';
 
-        return $result->belowSold > 0
-            ? $redirect->with('warning', 'Pada '.$result->belowSold.' malam, jatah lebih kecil dari '.$unit.' yang sudah terjual. Booking yang ada tetap berlaku, dan sisanya 0.')
-            : $redirect;
+        return $result->belowSold > 0 ? $redirect->with('warning', $warning) : $redirect;
     }
 
     /**

@@ -46,11 +46,13 @@ it('menampilkan tipe kamar hotel aktif urut tampil, beserta jumlah kamarnya', fu
         ->assertSeeInOrder(['value="Suite"', 'value="Deluxe"', 'value="Family"'], false)
         ->assertDontSee('Tipe Hotel Lain')
         ->assertSeeInOrder(['0 kamar', 'dan 1 kamar yang sudah dihapus', '2 kamar', '0 kamar'])
-        // Hanya tipe yang tidak dipakai kamar mana pun yang bisa dihapus.
+        // Hanya tipe yang tidak dipakai kamar mana pun yang bisa dihapus, dan penghapusannya dikonfirmasi dulu.
         ->assertSee('action="'.$this->types.'/'.$family->id.'"', false)
-        ->assertSee('Hapus<span class="sr-only"> tipe Family</span>', false)
+        ->assertSeeInOrder(['<summary', 'Hapus<span class="sr-only"> tipe Family</span></summary>', 'Ya, hapus tipe Family</button>'], false)
         ->assertDontSee('tipe Deluxe</span>', false)
-        ->assertDontSee('tipe Suite</span>', false);
+        ->assertDontSee('tipe Suite</span>', false)
+        ->assertDontSee('Ya, hapus tipe Deluxe')
+        ->assertDontSee('Ya, hapus tipe Suite');
 });
 
 it('menambah tipe kamar di akhir urutan, dengan nama unik per hotel', function (): void {

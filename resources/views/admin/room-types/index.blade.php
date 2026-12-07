@@ -70,11 +70,14 @@
                     </td>
                     <td class="px-3 py-3 text-right whitespace-nowrap">
                         @if ($type->all_rooms_count === 0)
-                            <form method="POST" action="{{ route('admin.room-types.destroy', ['roomType' => $type->id]) }}">
-                                @csrf
-                                @method('DELETE')
-                                <button type="submit" class="admin-btn-secondary">Hapus<span class="sr-only"> tipe {{ $type->name }}</span></button>
-                            </form>
+                            <details>
+                                <summary class="cursor-pointer text-sm font-medium text-red-700">Hapus<span class="sr-only"> tipe {{ $type->name }}</span></summary>
+                                <form method="POST" action="{{ route('admin.room-types.destroy', ['roomType' => $type->id]) }}" class="mt-2">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="admin-btn-danger">Ya, hapus tipe {{ $type->name }}</button>
+                                </form>
+                            </details>
                         @else
                             <span class="text-xs text-slate-500">Dipakai kamar</span>
                         @endif

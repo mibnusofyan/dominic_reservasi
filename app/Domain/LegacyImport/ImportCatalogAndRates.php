@@ -101,7 +101,7 @@ final class ImportCatalogAndRates extends Importer
                 'hotel_id' => $hotelId,
                 'room_type_id' => (int) $row->id_room_type,
                 'name' => $this->fit($context, 'rooms', 'name', $row->room_name, 80) ?? 'Tanpa nama',
-                'description' => $this->text($row->room_description),
+                'description' => $this->plainText($row->room_description),
                 'capacity' => $this->int($row->bed_capacity),
                 'bed_type' => ($bedType ?? BedType::Double)->value,
                 'includes_breakfast' => trim((string) $row->meal) === 'Breakfast',

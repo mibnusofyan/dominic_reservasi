@@ -123,7 +123,10 @@
 
         @if ($editing !== null)
             <x-admin.card :title="'Ubah malam '.$editing->date->translatedFormat('l, j F Y')" id="ubah" class="mt-4 scroll-mt-4">
-                <p>Terjual {{ $editing->sold }} {{ $unit }}. Isian yang dikosongkan tidak diubah.</p>
+                <p>
+                    Terjual {{ $editing->sold }} {{ $unit }}. Isian yang dikosongkan tidak diubah.
+                    @if ($editing->price !== null) Untuk menghapus harga dan jatahnya, pakai <strong>Jadikan belum diatur</strong>. @endif
+                </p>
                 <form method="POST" action="{{ route('admin.rates.update') }}" class="mt-3 flex flex-wrap items-end gap-3">
                     @csrf
                     <input type="hidden" name="form" value="night">
@@ -147,6 +150,22 @@
                         <p class="mt-2 text-sm text-red-700">{{ $message }}</p>
                     @enderror
                 @endforeach
+                @if ($editing->price !== null)
+                    <details class="mt-4">
+                        <summary class="cursor-pointer text-sm font-medium text-red-700">Jadikan belum diatur</summary>
+                        <form method="POST" action="{{ route('admin.rates.update') }}" class="mt-2">
+                            @csrf
+                            <input type="hidden" name="form" value="night">
+                            @foreach ($target as $name => $value)
+                                <input type="hidden" name="{{ $name }}" value="{{ $value }}">
+                            @endforeach
+                            <input type="hidden" name="date" value="{{ $editing->date->toDateString() }}">
+                            <input type="hidden" name="clear" value="1">
+                            <p class="text-slate-600">Harga dan jatah malam ini dihapus, jadi malam ini tidak bisa dipesan sampai diisi lagi. Booking yang sudah ada tetap berlaku.</p>
+                            <button type="submit" class="admin-btn-danger mt-2">Ya, jadikan belum diatur</button>
+                        </form>
+                    </details>
+                @endif
             </x-admin.card>
         @endif
 
@@ -189,7 +208,8 @@
                 </fieldset>
                 <p class="text-xs text-slate-500">
                     Isian harga atau jatah yang dikosongkan tidak diubah. Malam yang belum punya tarif dibuat, dan isiannya yang
-                    dikosongkan diisi 0. Paling panjang {{ NightlyRates::MAX_NIGHTS }} malam sekaligus.
+                    dikosongkan diisi 0. Untuk menghapus harga dan jatah malam yang dipilih, pakai <strong>Jadikan belum diatur</strong>.
+                    Paling panjang {{ NightlyRates::MAX_NIGHTS }} malam sekaligus.
                 </p>
                 @if ($extrabeds && ($hotel->extrabed_default_price !== null || $hotel->extrabed_default_allotment !== null))
                     <p class="text-xs text-slate-500">
@@ -202,7 +222,17 @@
                         <p class="text-sm text-red-700">{{ $bulkErrors->first($field) }}</p>
                     @endif
                 @endforeach
-                <button type="submit" class="admin-btn">Terapkan ke malam yang dipilih</button>
+                <div class="flex flex-wrap items-start gap-x-6 gap-y-3">
+                    <button type="submit" class="admin-btn">Terapkan ke malam yang dipilih</button>
+                    <details class="pt-2">
+                        <summary class="cursor-pointer text-sm font-medium text-red-700">Jadikan belum diatur</summary>
+                        <p class="mt-2 max-w-prose text-slate-600">
+                            Harga dan jatah malam yang dipilih dihapus, apa pun isian harga dan jatahnya, jadi malam itu tidak bisa
+                            dipesan sampai diisi lagi. Booking yang sudah ada tetap berlaku.
+                        </p>
+                        <button type="submit" name="clear" value="1" class="admin-btn-danger mt-2">Ya, jadikan belum diatur</button>
+                    </details>
+                </div>
             </form>
         </x-admin.card>
 

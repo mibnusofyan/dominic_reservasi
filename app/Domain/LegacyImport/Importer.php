@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Domain\LegacyImport;
 
+use App\Support\PlainText;
+
 /**
  * Dasar setiap langkah impor. Semua penulisan memakai upsert dengan kunci yang tetap
  * (ID lama atau kunci unik), sehingga impor boleh dijalankan berulang tanpa menggandakan baris.
@@ -39,6 +41,16 @@ abstract class Importer
         $value = trim((string) $value);
 
         return $value === '' || $value === '0' ? null : $value;
+    }
+
+    /**
+     * Teks yang ditulis dengan editor sistem lama, misalnya deskripsi kamar: seperti text(), lalu HTML-nya dijadikan teks
+     * biasa dengan baris dan paragraf tetap ada (PlainText::fromLegacyHtml), supaya form panel admin tidak menampilkan
+     * tag. Teks tanpa tag tidak berubah.
+     */
+    protected function plainText(mixed $value): ?string
+    {
+        return PlainText::fromLegacyHtml($this->text($value));
     }
 
     /**

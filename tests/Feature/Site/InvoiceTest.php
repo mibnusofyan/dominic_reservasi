@@ -112,7 +112,9 @@ it('mengisi invoice dengan data hotel, tamu, harga per malam, potongan, dan biay
         ->toContain('info@hotel.test')
         ->toContain('Nomor invoice: <strong>'.$booking->code.'</strong>')
         ->toContain('Dibayar: '.$booking->paid_at?->translatedFormat('j F Y, H:i'))
-        ->toContain('Metode bayar: VIRTUAL_ACCOUNT_BCA')
+        // Kode kanal Doku yang tersimpan ditampilkan dengan nama yang mudah dibaca.
+        ->toContain('Metode bayar: Virtual Account BCA')
+        ->not->toContain('VIRTUAL_ACCOUNT_BCA')
         ->toContain('Siti Aminah')
         ->toContain('tamu@example.test')
         ->toContain('Check-in: '.$this->checkIn->translatedFormat('l, j F Y'))
@@ -126,6 +128,26 @@ it('mengisi invoice dengan data hotel, tamu, harga per malam, potongan, dan biay
         ->toContain('Potongan kode HEMAT50 – Rp50.000')
         ->toContain('Biaya admin Rp4.500')
         ->toContain('Total dibayar Rp604.500');
+});
+
+it('menulis metode bayar dengan nama yang mudah dibaca dalam bahasa invoice, dan kode baru apa adanya', function (): void {
+    $booking = paidBooking($this);
+    $invoice = null;
+    View::composer('booking.invoice', function (Illuminate\View\View $view) use (&$invoice): void {
+        $invoice ??= $view->getData();
+    });
+
+    $this->get($this->base.invoicePath($booking))->assertOk();
+
+    app()->setLocale('en');
+    expect(view('booking.invoice', $invoice)->render())->toContain('Payment method: BCA Virtual Account');
+
+    app()->setLocale('id');
+    $invoice['payment']->method = 'QRIS_DOKU';
+    expect(view('booking.invoice', $invoice)->render())->toContain('Metode bayar: QRIS (Doku)');
+
+    $invoice['payment']->method = 'KANAL_BARU_DOKU';
+    expect(view('booking.invoice', $invoice)->render())->toContain('Metode bayar: KANAL_BARU_DOKU');
 });
 
 it('menautkan invoice dari halaman booking hanya bila booking sudah lunas', function (): void {

@@ -147,7 +147,7 @@ it('menampilkan rincian booking dengan harga per malam, potongan, riwayat tagiha
         ->assertSeeInOrder(['Deluxe Twin, malam', 'Rp300.000', 'Deluxe Twin, malam', 'Rp350.000', 'Kode HEMAT50', '– Rp50.000',
             'Biaya admin', 'Rp4.500', 'Total tagihan', 'Rp604.500'])
         // Tagihan terbaru lebih dulu.
-        ->assertSeeInOrder(['DM-RINCI1-B', 'Ref. REF-778899', 'Doku', 'Lunas', 'VIRTUAL_ACCOUNT_BCA', 'DM-RINCI1-A', 'Kedaluwarsa'])
+        ->assertSeeInOrder(['DM-RINCI1-B', 'Ref. REF-778899', 'Doku', 'Lunas', 'Virtual Account BCA', 'DM-RINCI1-A', 'Kedaluwarsa'])
         ->assertDontSee('tanpa melunasi booking')
         ->assertSeeInOrder(['Undangan ulasan', 'Ulasan tamu', '4 dari 5', 'Menunggu moderasi', 'Kamar bersih.']);
 });
@@ -161,8 +161,29 @@ it('menandai pembayaran yang diterima Doku tanpa melunasi booking', function ():
     $this->actingAs($this->staff, 'staff')->get('/admin/bookings/DM-TELAT1')
         ->assertOk()
         ->assertSeeInOrder(['DM-TELAT1', 'Doku', 'Rp300.000', 'Kedaluwarsa',
-            'Pembayaran diterima Doku tanpa melunasi booking. Periksa dan kembalikan dana bila perlu.', 'VIRTUAL_ACCOUNT_BCA'])
-        ->assertSeeInOrder(['Pembayaran diterima tanpa melunasi booking', 'Tagihan DM-TELAT1', 'Rp300.000', 'VIRTUAL_ACCOUNT_BCA']);
+            'Pembayaran diterima Doku tanpa melunasi booking. Periksa dan kembalikan dana bila perlu.', 'Virtual Account BCA'])
+        ->assertSeeInOrder(['Pembayaran diterima tanpa melunasi booking', 'Tagihan DM-TELAT1', 'Rp300.000', 'Virtual Account BCA']);
+});
+
+it('menulis metode bayar dengan nama yang mudah dibaca dan kode baru apa adanya, tanpa mengubah kode tersimpan', function (): void {
+    $booking = adminBooking($this->room, ['code' => 'DM-METODE1'], BookingStatus::Expired);
+    $qris = $booking->payments()->create(['gateway' => GatewayCode::Doku, 'invoice_number' => 'DM-METODE1-A', 'amount' => 300_000,
+        'status' => PaymentStatus::Expired]);
+    $unknown = $booking->payments()->create(['gateway' => GatewayCode::Doku, 'invoice_number' => 'DM-METODE1-B', 'amount' => 300_000,
+        'status' => PaymentStatus::Expired]);
+    app(SettleBooking::class)->unsettled($qris, 300_000, 'QRIS_DOKU');
+    app(SettleBooking::class)->unsettled($unknown, 300_000, 'KANAL_BARU_DOKU');
+
+    $this->actingAs($this->staff, 'staff')->get('/admin/bookings/DM-METODE1')
+        ->assertOk()
+        // Riwayat tagihan (terbaru lebih dulu), lalu riwayat status.
+        ->assertSeeInOrder(['DM-METODE1-B', 'KANAL_BARU_DOKU', 'DM-METODE1-A', 'QRIS (Doku)'])
+        ->assertSeeInOrder(['Tagihan DM-METODE1-A', 'Rp300.000', 'QRIS (Doku)'])
+        ->assertSeeInOrder(['Tagihan DM-METODE1-B', 'Rp300.000', 'KANAL_BARU_DOKU'])
+        ->assertDontSee('QRIS_DOKU');
+
+    expect($qris->fresh()?->method)->toBe('QRIS_DOKU')
+        ->and($unknown->fresh()?->method)->toBe('KANAL_BARU_DOKU');
 });
 
 it('kembali ke daftar booking dengan filter yang tadi dipakai', function (): void {

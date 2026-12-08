@@ -236,8 +236,13 @@ Kepala situs lengket setinggi 5rem; `scroll-padding-top: 6rem` menjaga tautan ja
 ### Admin (`x-admin.*` dan tata letak)
 
 - **Tata letak admin**: menu samping terang dengan garis tipis, dikelompokkan (Reservasi, Kamar & harga, Konten
-  situs, Pengaturan). Kepala lengket berisi pemilih hotel berbentuk pil, inisial staf, dan tombol keluar. Di ponsel
-  menu berubah menjadi baris cip yang bisa digeser.
+  situs, Pengaturan). Di atasnya tampil logo hotel yang sedang dikelola (ukuran `thumb`, tinggi 40px, lebar paling
+  besar 88px), juga di kepala halaman versi ponsel. Hotel tanpa logo memakai huruf awal namanya di kotak biru bergradasi,
+  dan staf yang belum punya hotel melihat huruf awal nama grup. Setiap menu punya ikon garis `x-site.icon` berukuran 18px: abu (`muted`), menghitam saat
+  disorot, dan biru (`brand-600`) pada menu yang sedang dibuka. Modul yang juga ada di menu situs publik memakai ikon
+  yang sama (Kamar `bed`, Fasilitas `sparkles`, Paket `gift`, Promo `tag`, Event `calendar`, Booking `receipt`).
+  Kepala lengket berisi pemilih hotel berbentuk pil, inisial staf, dan tombol keluar. Di ponsel menu berubah menjadi
+  baris cip yang bisa digeser, tanpa ikon.
 - **Tata letak tamu admin**: kartu masuk seperti di situs, dengan tombol biru selebar kartu.
 - `badge` (dengan titik penanda, nada `amber`, `green`, `red`, netral), `card`, `empty`, `flash` (dengan ikon),
   `table` (kepala abu huruf biasa, baris menyala saat disorot), `filters`, `filter-field`, `form-field`, `field`,
@@ -274,7 +279,8 @@ Font Plus Jakarta Sans tidak dimuat di halaman ini; mereka memakai font sistem b
    - `class="admin-input mt-1"` dan `class="mt-0.5"` pada beberapa isian admin;
    - label kartu dashboard `block text-sm text-slate-600`;
    - tombol naik/turun (`move-buttons`): satu karakter ▲/▼ dalam `<span aria-hidden="true">`;
-   - tautan menu admin berisi teks saja (test membaca labelnya);
+   - tautan menu admin berisi teks saja (test membaca labelnya), jadi ikon menu samping berada di `<li>`, di luar
+     tautan;
    - `<select id="active-hotel" name="hotel_id" data-submit-on-change`;
    - `public/css/errors.css` memuat `main { max-width: 28rem;`.
 6. Kelas Tailwind di komponen kelas (`@layer components`) kalah oleh utility, jadi utility di Blade bisa menimpa

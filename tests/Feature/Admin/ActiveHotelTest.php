@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 use App\Domain\Hotel\Hotel;
 use App\Domain\Staff\Staff;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 beforeEach(function (): void {
     config(['tenancy.landing_hosts' => ['localhost']]);
@@ -98,4 +101,21 @@ it('memberi tahu staf yang belum ditugaskan ke hotel mana pun', function (): voi
     $this->actingAs(Staff::factory()->create(), 'staff')->get('/admin')
         ->assertOk()
         ->assertSee('belum ditugaskan ke hotel mana pun');
+});
+
+it('menampilkan logo hotel aktif di atas menu samping, atau huruf awal namanya bila hotel belum punya logo', function (): void {
+    Storage::fake('public');
+    $withLogo = Hotel::factory()->create(['name' => 'Hotel Satu']);
+    $withLogo->addMedia(UploadedFile::fake()->image('logo-satu.png', 300, 120))->toMediaCollection(Hotel::LOGO);
+    $withoutLogo = Hotel::factory()->create(['name' => 'Wisma Dua']);
+
+    $staff = Staff::factory()->create();
+    $staff->hotels()->attach([$withLogo->id, $withoutLogo->id]);
+    $sidebar = fn (): string => Str::before(Str::after($this->actingAs($staff, 'staff')->get('/admin')->assertOk()->getContent(), '<aside'), '</aside>');
+
+    expect($sidebar())->toContain('<img src="/storage/')->toContain('/logo-satu')->not->toContain('aria-hidden="true">H</span>');
+
+    $this->actingAs($staff, 'staff')->put('/admin/active-hotel', ['hotel_id' => $withoutLogo->id])->assertRedirect(route('admin.dashboard'));
+
+    expect($sidebar())->not->toContain('<img')->toContain('aria-hidden="true">W</span>');
 });

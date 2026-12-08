@@ -2,65 +2,72 @@
 
 @php
     // Menu panel admin, dikelompokkan seperti menu tuan rumah Airbnb; modul hanya tampil bagi staf yang punya haknya.
+    // Modul yang juga ada di menu situs publik memakai ikon yang sama di sana (Kamar, Fasilitas, Paket, Promo, Event)
+    // dan di menu member (Booking).
     $navItems = array_values(array_filter([
-        ['group' => null, 'label' => 'Dashboard', 'url' => route('admin.dashboard'), 'active' => request()->routeIs('admin.dashboard')],
+        ['group' => null, 'label' => 'Dashboard', 'icon' => 'dashboard', 'url' => route('admin.dashboard'), 'active' => request()->routeIs('admin.dashboard')],
         $adminStaff->can('bookings.manage')
-            ? ['group' => 'Reservasi', 'label' => 'Booking', 'url' => route('admin.bookings.index'), 'active' => request()->routeIs('admin.bookings.*')]
+            ? ['group' => 'Reservasi', 'label' => 'Booking', 'icon' => 'receipt', 'url' => route('admin.bookings.index'), 'active' => request()->routeIs('admin.bookings.*')]
             : null,
         $adminStaff->can('members.manage')
-            ? ['group' => 'Reservasi', 'label' => 'Member', 'url' => route('admin.members.index'), 'active' => request()->routeIs('admin.members.*')]
+            ? ['group' => 'Reservasi', 'label' => 'Member', 'icon' => 'users', 'url' => route('admin.members.index'), 'active' => request()->routeIs('admin.members.*')]
             : null,
         $adminStaff->can('promo-codes.manage')
-            ? ['group' => 'Reservasi', 'label' => 'Kode promo', 'url' => route('admin.promo-codes.index'), 'active' => request()->routeIs('admin.promo-codes.*')]
+            ? ['group' => 'Reservasi', 'label' => 'Kode promo', 'icon' => 'ticket', 'url' => route('admin.promo-codes.index'), 'active' => request()->routeIs('admin.promo-codes.*')]
             : null,
         $adminStaff->can('loyalty-tiers.manage')
-            ? ['group' => 'Reservasi', 'label' => 'Diskon tamu berulang', 'url' => route('admin.loyalty-tiers.index'), 'active' => request()->routeIs('admin.loyalty-tiers.*')]
+            ? ['group' => 'Reservasi', 'label' => 'Diskon tamu berulang', 'icon' => 'award', 'url' => route('admin.loyalty-tiers.index'), 'active' => request()->routeIs('admin.loyalty-tiers.*')]
             : null,
         $adminStaff->can('reviews.manage')
-            ? ['group' => 'Reservasi', 'label' => 'Ulasan', 'url' => route('admin.reviews.index'), 'active' => request()->routeIs('admin.reviews.*')]
+            ? ['group' => 'Reservasi', 'label' => 'Ulasan', 'icon' => 'star-outline', 'url' => route('admin.reviews.index'), 'active' => request()->routeIs('admin.reviews.*')]
             : null,
         $adminStaff->can('rooms.manage')
-            ? ['group' => 'Kamar & harga', 'label' => 'Kamar', 'url' => route('admin.rooms.index'), 'active' => request()->routeIs('admin.rooms.*', 'admin.room-types.*')]
+            ? ['group' => 'Kamar & harga', 'label' => 'Kamar', 'icon' => 'bed', 'url' => route('admin.rooms.index'), 'active' => request()->routeIs('admin.rooms.*', 'admin.room-types.*')]
             : null,
         $adminStaff->can('rooms.manage')
-            ? ['group' => 'Kamar & harga', 'label' => 'Harga & jatah', 'url' => route('admin.rates.index'), 'active' => request()->routeIs('admin.rates.*')]
+            ? ['group' => 'Kamar & harga', 'label' => 'Harga & jatah', 'icon' => 'banknote', 'url' => route('admin.rates.index'), 'active' => request()->routeIs('admin.rates.*')]
             : null,
         $adminStaff->can('hotels.manage')
-            ? ['group' => 'Konten situs', 'label' => 'Konten beranda', 'url' => route('admin.home-content.edit'), 'active' => request()->routeIs('admin.home-content.*', 'admin.sliders.*')]
+            ? ['group' => 'Konten situs', 'label' => 'Konten beranda', 'icon' => 'home', 'url' => route('admin.home-content.edit'), 'active' => request()->routeIs('admin.home-content.*', 'admin.sliders.*')]
             : null,
         $adminStaff->can('facilities.manage')
-            ? ['group' => 'Konten situs', 'label' => 'Fasilitas', 'url' => route('admin.facilities.index'), 'active' => request()->routeIs('admin.facilities.*')]
+            ? ['group' => 'Konten situs', 'label' => 'Fasilitas', 'icon' => 'sparkles', 'url' => route('admin.facilities.index'), 'active' => request()->routeIs('admin.facilities.*')]
             : null,
         $adminStaff->can('packages.manage')
-            ? ['group' => 'Konten situs', 'label' => 'Paket', 'url' => route('admin.packages.index'), 'active' => request()->routeIs('admin.packages.*')]
+            ? ['group' => 'Konten situs', 'label' => 'Paket', 'icon' => 'gift', 'url' => route('admin.packages.index'), 'active' => request()->routeIs('admin.packages.*')]
             : null,
         $adminStaff->can('promos.manage')
-            ? ['group' => 'Konten situs', 'label' => 'Promo', 'url' => route('admin.promos.index'), 'active' => request()->routeIs('admin.promos.*')]
+            ? ['group' => 'Konten situs', 'label' => 'Promo', 'icon' => 'tag', 'url' => route('admin.promos.index'), 'active' => request()->routeIs('admin.promos.*')]
             : null,
         $adminStaff->can('gallery.manage')
-            ? ['group' => 'Konten situs', 'label' => 'Galeri', 'url' => route('admin.gallery.index'), 'active' => request()->routeIs('admin.gallery.*')]
+            ? ['group' => 'Konten situs', 'label' => 'Galeri', 'icon' => 'photo', 'url' => route('admin.gallery.index'), 'active' => request()->routeIs('admin.gallery.*')]
             : null,
         $adminStaff->can('events.manage')
-            ? ['group' => 'Konten situs', 'label' => 'Event', 'url' => route('admin.events.index'), 'active' => request()->routeIs('admin.events.*')]
+            ? ['group' => 'Konten situs', 'label' => 'Event', 'icon' => 'calendar', 'url' => route('admin.events.index'), 'active' => request()->routeIs('admin.events.*')]
             : null,
         $adminStaff->can('hotel-settings.manage')
-            ? ['group' => 'Pengaturan', 'label' => 'Hotel', 'url' => route('admin.hotels.index'), 'active' => request()->routeIs('admin.hotels.*')]
+            ? ['group' => 'Pengaturan', 'label' => 'Hotel', 'icon' => 'building', 'url' => route('admin.hotels.index'), 'active' => request()->routeIs('admin.hotels.*')]
             : null,
         $adminStaff->can('payment-settings.manage')
-            ? ['group' => 'Pengaturan', 'label' => 'Pembayaran', 'url' => route('admin.payment-settings.index'), 'active' => request()->routeIs('admin.payment-settings.*')]
+            ? ['group' => 'Pengaturan', 'label' => 'Pembayaran', 'icon' => 'card', 'url' => route('admin.payment-settings.index'), 'active' => request()->routeIs('admin.payment-settings.*')]
             : null,
         $adminStaff->can('access.manage')
-            ? ['group' => 'Pengaturan', 'label' => 'Staf', 'url' => route('admin.staff.index'), 'active' => request()->routeIs('admin.staff.*')]
+            ? ['group' => 'Pengaturan', 'label' => 'Staf', 'icon' => 'id-badge', 'url' => route('admin.staff.index'), 'active' => request()->routeIs('admin.staff.*')]
             : null,
         $adminStaff->can('access.manage')
-            ? ['group' => 'Pengaturan', 'label' => 'Posisi', 'url' => route('admin.positions.index'), 'active' => request()->routeIs('admin.positions.*')]
+            ? ['group' => 'Pengaturan', 'label' => 'Posisi', 'icon' => 'shield', 'url' => route('admin.positions.index'), 'active' => request()->routeIs('admin.positions.*')]
             : null,
         $adminStaff->can('activity-log.view')
-            ? ['group' => 'Pengaturan', 'label' => 'Log aktivitas', 'url' => route('admin.activity-log.index'), 'active' => request()->routeIs('admin.activity-log.*')]
+            ? ['group' => 'Pengaturan', 'label' => 'Log aktivitas', 'icon' => 'history', 'url' => route('admin.activity-log.index'), 'active' => request()->routeIs('admin.activity-log.*')]
             : null,
     ]));
     $navGroups = collect($navItems)->groupBy(fn (array $item): string => $item['group'] ?? '');
     $staffInitial = mb_strtoupper(mb_substr($adminStaff->fullName(), 0, 1));
+
+    // Tanda di atas menu: logo hotel yang sedang dikelola. Hotel tanpa logo memakai huruf awal namanya, dan staf yang
+    // belum punya hotel melihat huruf awal nama grup.
+    $hotelLogo = $adminActiveHotel?->imageUrl(\App\Domain\Hotel\Hotel::LOGO, 'thumb');
+    $hotelInitial = mb_strtoupper(mb_substr($adminActiveHotel?->name ?? (string) config('app.name'), 0, 1));
 @endphp
 
 <!DOCTYPE html>
@@ -77,7 +84,11 @@
         {{-- Menu samping terang dengan garis tipis, seperti panel tuan rumah Airbnb. Tautannya teks saja (test membaca labelnya). --}}
         <aside class="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-line-soft bg-white md:flex">
             <div class="flex h-18 shrink-0 items-center gap-3 px-6">
-                <span class="flex size-9 items-center justify-center rounded-[0.625rem] bg-linear-to-br from-[#1766ff] via-brand-500 to-[#0846d4] text-[0.9375rem] font-extrabold text-white shadow-badge" aria-hidden="true">D</span>
+                @if ($hotelLogo !== null)
+                    <img src="{{ $hotelLogo }}" alt="" class="h-10 w-auto max-w-22 shrink-0 object-contain">
+                @else
+                    <span class="flex size-9 shrink-0 items-center justify-center rounded-[0.625rem] bg-linear-to-br from-[#1766ff] via-brand-500 to-[#0846d4] text-[0.9375rem] font-extrabold text-white shadow-badge" aria-hidden="true">{{ $hotelInitial }}</span>
+                @endif
                 <div class="min-w-0 leading-tight">
                     <p class="text-[0.9375rem] font-bold tracking-tight text-ink">Panel Admin</p>
                     <p class="truncate text-xs text-muted">{{ config('app.name') }}</p>
@@ -92,10 +103,17 @@
                         @endif
                         <ul class="space-y-0.5">
                             @foreach ($items as $item)
-                                <li>
+                                {{-- Ikon di luar tautan karena tautan menu berisi teks saja (test membaca labelnya). Ikon
+                                     menumpang di ruang kiri tautan dan tidak menangkap klik, jadi seluruh baris tetap tautan. --}}
+                                <li class="group relative">
+                                    <x-site.icon :name="$item['icon']" @class([
+                                        'pointer-events-none absolute top-1/2 left-3 size-4.5 -translate-y-1/2 transition-colors duration-200',
+                                        'text-brand-600' => $item['active'],
+                                        'text-muted group-focus-within:text-ink group-hover:text-ink' => ! $item['active'],
+                                    ]) />
                                     <a href="{{ $item['url'] }}" @if ($item['active']) aria-current="page" @endif
                                        @class([
-                                           'block rounded-lg px-3 py-2 transition-colors duration-200',
+                                           'block rounded-lg py-2 pr-3 pl-10 transition-colors duration-200',
                                            'bg-mist font-semibold text-ink' => $item['active'],
                                            'text-ink-soft hover:bg-soft hover:text-ink' => ! $item['active'],
                                        ])>
@@ -112,7 +130,11 @@
         <div class="flex min-w-0 flex-1 flex-col">
             <header class="sticky top-0 z-30 flex min-h-18 items-center justify-between gap-3 border-b border-line-soft bg-white/95 px-4 py-3 backdrop-blur sm:gap-4 sm:px-6 lg:px-8">
                 <div class="flex min-w-0 flex-1 items-center gap-3">
-                    <span class="flex size-9 shrink-0 items-center justify-center rounded-[0.625rem] bg-linear-to-br from-[#1766ff] via-brand-500 to-[#0846d4] text-[0.9375rem] font-extrabold text-white shadow-badge md:hidden" aria-hidden="true">D</span>
+                    @if ($hotelLogo !== null)
+                        <img src="{{ $hotelLogo }}" alt="" class="h-9 w-auto max-w-16 shrink-0 object-contain md:hidden">
+                    @else
+                        <span class="flex size-9 shrink-0 items-center justify-center rounded-[0.625rem] bg-linear-to-br from-[#1766ff] via-brand-500 to-[#0846d4] text-[0.9375rem] font-extrabold text-white shadow-badge md:hidden" aria-hidden="true">{{ $hotelInitial }}</span>
+                    @endif
 
                     <form method="POST" action="{{ route('admin.active-hotel.update') }}" class="flex min-w-0 flex-1 items-center gap-2.5 text-sm sm:flex-none">
                         @csrf

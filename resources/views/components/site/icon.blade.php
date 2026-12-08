@@ -162,6 +162,28 @@
         @case('list')
             <path d="M9 6.5h11M9 12h11M9 17.5h11"/><path d="M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01" stroke-width="2.5"/>
             @break
+        {{-- Ikon menu panel admin (dashboard, kode promo, diskon tamu berulang, ulasan, harga, staf, log aktivitas). --}}
+        @case('dashboard')
+            <rect x="3.75" y="3.75" width="7" height="9" rx="1.5"/><rect x="13.25" y="3.75" width="7" height="5" rx="1.5"/><rect x="13.25" y="11.25" width="7" height="9" rx="1.5"/><rect x="3.75" y="15.25" width="7" height="5" rx="1.5"/>
+            @break
+        @case('ticket')
+            <path d="M3.75 7.25a1.5 1.5 0 0 1 1.5-1.5h13.5a1.5 1.5 0 0 1 1.5 1.5v2.5a2.25 2.25 0 0 0 0 4.5v2.5a1.5 1.5 0 0 1-1.5 1.5H5.25a1.5 1.5 0 0 1-1.5-1.5v-2.5a2.25 2.25 0 0 0 0-4.5Z"/><path d="M14.5 5.75v1.5M14.5 11.25v1.5M14.5 16.75v1.5"/>
+            @break
+        @case('award')
+            <circle cx="12" cy="9.25" r="5.5"/><path d="m8.6 13.6-1.35 6.9L12 18l4.75 2.5-1.35-6.9"/>
+            @break
+        @case('star-outline')
+            <path d="M12 4.08l2.55 5.15 5.69.83-4.12 4.01.97 5.67L12 17.06l-5.09 2.68.97-5.67-4.11-4.01 5.68-.83z"/>
+            @break
+        @case('banknote')
+            <rect x="3" y="6.25" width="18" height="11.5" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6.5 12h.01M17.5 12h.01" stroke-width="2.5"/>
+            @break
+        @case('id-badge')
+            <rect x="3.75" y="5.25" width="16.5" height="13.5" rx="2"/><circle cx="9" cy="10.75" r="2"/><path d="M6 15.75c.45-1.35 1.6-2.25 3-2.25s2.55.9 3 2.25"/><path d="M14.25 10h3M14.25 13.5h3"/>
+            @break
+        @case('history')
+            <path d="M3.75 12a8.25 8.25 0 1 0 2.42-5.83L3.75 8.25"/><path d="M3.75 4.75v3.5h3.5"/><path d="M12 7.75v4.5l3 1.75"/>
+            @break
         @case('whatsapp')
             <path fill="currentColor" stroke="none" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1-.2.2-.6.8-.8 1-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.3.1-.2 0-.3 0-.5l-.8-1.9c-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.5.1-.7.3-.2.3-.9.9-.9 2.2s1 2.5 1.1 2.7c.1.2 1.9 2.9 4.6 4 .6.3 1.1.4 1.5.5.6.2 1.2.2 1.7.1.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3Z"/>
             @break

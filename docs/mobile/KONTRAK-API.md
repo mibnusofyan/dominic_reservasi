@@ -1,7 +1,8 @@
 # Kontrak API Mobile — Dominic Groups
 
-> **Status:** v1.4-draf, berlaku untuk `/api/mobile/v1` di project ini (Laravel 13); endpoint Inkremen 0–4 sudah ada
-> **Tanggal:** 2 Desember 2026
+> **Status:** v1.5-draf, berlaku untuk `/api/mobile/v1` di project ini (Laravel 13); endpoint Inkremen 0–4 dan hapus
+> akun Inkremen 5 sudah ada
+> **Tanggal:** 8 Desember 2026
 > **Acuan:** `docs/mobile/RENCANA-PENGEMBANGAN.md` (§4.1, §5)
 >
 > Kontrak ini merinci setiap field: tipe, sumber, dan aturannya. Bila berbeda dengan rencana, kontrak ini yang berlaku dan
@@ -20,6 +21,8 @@
 >   riwayat, detail, status bayar, invoice, dan halaman kembali ke aplikasi. Perbedaan dengan kontrak lama pindah ke §6.
 > - v1.4-draf (2 Desember 2026): ulasan Inkremen 4 (§6): `POST /me/bookings/{code}/review`, serta `reviewable` dan
 >   `review` di BookingDetail. Perbedaan dengan kontrak lama pindah ke §7.
+> - v1.5-draf (8 Desember 2026): hapus akun Inkremen 5 (§7, keputusan M-11): `DELETE /me`, `POST /me/deletion-code`, dan
+>   halaman web `/mobile/delete-account`. Perbedaan dengan kontrak lama pindah ke §8.
 
 ---
 
@@ -113,14 +116,16 @@ metode yang salah dijawab sebelum middleware API berjalan, sehingga pesannya ber
   `error-validation-availability`; akun (§4): `auth-session`, `pending-code`, `me`, `countries`, `loyalty`, `error-invalid-credentials`, `error-code-invalid`, `error-code-expired`, `error-rate-limited`,
   `error-validation-register`; pemesanan (§5): `quote`, `booking`, `bookings`, `payment-status`, `error-price-changed`,
   `error-room-unavailable`, `error-promo-code-rejected`, `error-email-not-verified`; ulasan (§6): `review`,
-  `booking-reviewed`, `error-review-not-allowed`, `error-review-already-submitted`, `error-validation-review`.
+  `booking-reviewed`, `error-review-not-allowed`, `error-review-already-submitted`, `error-validation-review`; hapus akun
+  (§7): `account-deleted`, `error-account-has-active-bookings`, `error-validation-delete-account`.
 - Data katalog contoh ditulis `tests/Support/MobileCatalog.php` dengan id tetap; request contoh memakai alamat
   `http://localhost`, supaya alamat situs hotel di contoh tidak bergantung pada `APP_URL`. Member contoh ditulis
   `tests/Support/MobileAccount.php`; teks rahasia token di contoh diganti `<token>`, karena id token berganti setiap kali
   tes berjalan. Booking contoh dibuat lewat `POST /bookings` dengan Doku sandbox tiruan (`tests/Support/MobileBooking.php`),
   lalu kode acaknya diganti `DM-7K3QXM`. Untuk ulasan, booking itu dilunasi, waktu dimajukan ke 7 Desember 2026 (sehari
   setelah check-out), dan ulasannya mendapat id tetap 1002. Tanda tangan `invoice_url` dibuat dengan `APP_KEY`, yang
-  berbeda di setiap lingkungan, jadi di contoh ditulis `<signature>`.
+  berbeda di setiap lingkungan, jadi di contoh ditulis `<signature>`. Untuk hapus akun, booking contoh yang masih
+  menunggu pembayaran itulah yang menahan penghapusan (409).
 
 ---
 
@@ -488,7 +493,8 @@ Aturan isian sama dengan form situs dan kolom `members`:
   kelima menghabiskan kode dan mendapat `CODE_EXPIRED`, begitu pula percobaan sesudahnya, termasuk dengan kode yang benar.
 - Kode baru untuk tujuan dan email yang sama paling cepat 60 detik setelah kode sebelumnya (429 `RATE_LIMITED` dengan
   `Retry-After`). Kode lama tidak berlaku lagi begitu kode baru dibuat.
-- Tujuan kode: daftar, reset password, dan verifikasi email; kode satu tujuan tidak berlaku untuk tujuan lain.
+- Tujuan kode: daftar, reset password, verifikasi email, dan hapus akun (§7); kode satu tujuan tidak berlaku untuk tujuan
+  lain.
 - Disimpan sebagai HMAC dengan `APP_KEY` dan tidak pernah dicatat di log. Email dikirim lewat antrean dalam bahasa
   permintaan, dengan muatan antrean terenkripsi.
 
@@ -521,8 +527,8 @@ Aturan isian sama dengan form situs dan kolom `members`:
 
 | Pembatas | Endpoint | Batas |
 | --- | --- | --- |
-| `mobile-auth` | login, Google, verifikasi pendaftaran, reset password, ganti password, verifikasi email | 5 per menit per (endpoint, email atau member, IP) dan 20 per jam per (endpoint, IP) |
-| `mobile-code` | daftar, kirim ulang, lupa password, minta kode verifikasi email | 5 per jam per (endpoint, email atau member) dan 20 per jam per (endpoint, IP), ditambah jeda 60 detik antar kode (§4.4.4) |
+| `mobile-auth` | login, Google, verifikasi pendaftaran, reset password, ganti password, verifikasi email, hapus akun (§7) | 5 per menit per (endpoint, email atau member, IP) dan 20 per jam per (endpoint, IP) |
+| `mobile-code` | daftar, kirim ulang, lupa password, minta kode verifikasi email, minta kode hapus akun (§7) | 5 per jam per (endpoint, email atau member) dan 20 per jam per (endpoint, IP), ditambah jeda 60 detik antar kode (§4.4.4) |
 
 Semua tetap juga terkena `mobile-read` (§1.5). Lewat batas: 429 `RATE_LIMITED` dengan `Retry-After` (detik).
 
@@ -810,7 +816,114 @@ Aplikasi tidak bisa mengubah atau menghapus ulasan, sama dengan situs.
 
 ---
 
-## 7. Perbedaan dengan kontrak lama v0.4
+## 7. Endpoint Inkremen 5: hapus akun
+
+Member menghapus akunnya sendiri (keputusan M-11), dari Profil aplikasi atau dari halaman web tanpa aplikasi. Kebijakan
+Google Play mewajibkan keduanya untuk aplikasi yang bisa membuat akun: menu di dalam aplikasi, dan alamat web yang
+didaftarkan di Play Console. Akun member dipakai bersama aplikasi dan situs (§4), jadi menghapusnya juga mengakhiri akses
+di situs. Penghapusannya dikerjakan `App\Domain\Member\MemberDeletion`, yang dipakai API (`AccountDeletionController`)
+maupun halaman web (`AccountDeletionPageController`). Endpoint API di bagian ini ber-token (§4.1) dan menjawab
+`Cache-Control: no-store, private`.
+
+Alur di aplikasi:
+1. Profil, Hapus Akun, membuka dialog yang menjelaskan data yang dihapus dan yang tetap disimpan.
+2. Akun dengan password (`has_password` true) mengisi password. Akun tanpa password (hanya Google) meminta kode lewat
+   `POST /me/deletion-code`, lalu mengisi kode dari email.
+3. Member mencentang persetujuan, lalu aplikasi mengirim `DELETE /me` sebagai `POST` dengan `X-HTTP-Method-Override`
+   (§1.1).
+4. Jawaban 200: aplikasi mengakhiri sesi tanpa `POST /auth/logout`, karena server sudah mencabut semua token, keluar dari
+   Google Sign-In, lalu kembali ke Login dengan pesan. Jawaban 409 `ACCOUNT_HAS_ACTIVE_BOOKINGS`: dialog tetap terbuka
+   dan menampilkan kode booking yang menahan.
+
+### 7.1 Aturan
+
+**Data yang dihapus dan yang disimpan.** Atas keputusan hotel, profil dianonimkan, bukan dihapus dari tabel: booking
+dan ulasan merujuk member dengan kunci asing, dan riwayat transaksi tetap dibutuhkan hotel.
+
+| Data | Setelah akun dihapus |
+| --- | --- |
+| Baris `members` | Dihapus lunak (`deleted_at`). `email`, `password`, `legacy_password`, `first_name`, `last_name`, `phone`, `country_id`, `avatar_url`, `email_verified_at`, dan `remember_token` dikosongkan; `accepts_marketing` menjadi `false` |
+| Token aplikasi semua perangkat | Dihapus; permintaan berikutnya dengan token itu dijawab 401 `UNAUTHENTICATED` |
+| Tautan Google (`member_social_accounts`) | Dihapus |
+| Kode email (`member_auth_codes`) dan tautan atur password situs (`member_password_reset_tokens`) | Dihapus |
+| Jawaban `Idempotency-Key` yang disimpan (`api_idempotency_keys`) | Dihapus |
+| Booking, pembayaran, dan invoice | Disimpan utuh sebagai catatan transaksi, termasuk salinan nama, email, dan telepon tamu di booking. Panel admin tetap menampilkannya, dengan keterangan "(akun sudah dihapus)" di detail booking |
+| Ulasan | Tetap tampil di situs dan di `GET /hotels/{id}/reviews`, dengan nama "Tamu" (`Member::publicName()`) |
+
+Sesudahnya:
+- Login dengan email lama, di aplikasi maupun di situs, gagal seperti email yang tidak terdaftar (401
+  `INVALID_CREDENTIALS` di API). Akun tidak bisa dipulihkan.
+- Email itu bebas dipakai lagi. Mendaftar (§4.4.3) atau masuk lewat Google (§4.4.2) membuat member baru tanpa riwayat
+  akun lama. `ACCOUNT_UNAVAILABLE` tidak muncul, karena email dan tautan Google akun lama sudah dihapus.
+- Alamat email lama menerima pemberitahuan "Akun Anda sudah dihapus" dalam bahasa permintaan (`MemberAccountDeleted`,
+  lewat antrean), supaya pemiliknya tahu bila bukan dia yang menghapus.
+
+**Syarat: tidak ada booking aktif.** Akun belum bisa dihapus selama member punya booking aktif, karena tamu masih
+membutuhkan email konfirmasi, invoice, dan kabar dari hotel. Booking aktif adalah:
+- `pending` yang batas bayarnya (`expires_at`) belum lewat (status `awaiting_payment`, §5.1);
+- `paid` yang tanggal check-out-nya hari ini atau nanti (status `paid`).
+
+Booking kedaluwarsa, gagal, dibatalkan, dan lunas yang tanggal check-out-nya sudah lewat (`completed`) tidak menahan.
+Selama ada booking aktif, `POST /me/deletion-code` dan `DELETE /me` dijawab 409 `ACCOUNT_HAS_ACTIVE_BOOKINGS` dengan
+`booking_codes`, yaitu kode booking itu urut tanggal check-in. Saat menghapus, syarat ini diperiksa lagi di dalam
+transaksi yang mengunci baris member.
+
+### 7.2 `DELETE /me`
+
+| Isian | Aturan |
+| --- | --- |
+| `password` | Wajib bila `has_password` true dan `code` tidak dikirim. Password MD5 sistem lama juga diterima. Salah: 422 `fields.password` |
+| `code` | Wajib bila `has_password` false: 6 angka dari `POST /me/deletion-code`. Boleh juga dipakai akun berpassword, karena pemilik email selalu bisa mengatur password lewat lupa password. Bila `code` dikirim, `password` tidak diperiksa |
+
+Jawaban 200, `data: null`. Urutan pemeriksaan:
+1. Isian: 422 `VALIDATION_FAILED`. Spasi di awal dan akhir kode dibuang, dan kode kosong dibaca sebagai tidak diisi.
+2. Booking aktif: 409 (§7.1). Password dan percobaan kode belum terpakai.
+3. Password (422 `fields.password`) atau kode (422 `CODE_INVALID`, lalu `CODE_EXPIRED`, §4.4.4).
+4. Akun dihapus (§7.1).
+
+Pembatas `mobile-auth` (§4.5): 5 percobaan per menit per member dan IP.
+
+### 7.3 `POST /me/deletion-code`
+
+Mengirim kode 6 angka ke email member, untuk akun tanpa password. Tanpa isian. Jawaban 202 PendingCode.
+
+- Kode ini bertujuan hapus akun, dengan aturan §4.4.4: berlaku 30 menit, 5 percobaan, dan jeda 60 detik antar kode. Kode
+  tujuan lain, misalnya verifikasi email, tidak berlaku.
+- Booking aktif diperiksa lebih dulu: 409, dan tidak ada kode yang dikirim.
+- Member tanpa email: 422 `fields.email`.
+- Pembatas `mobile-code` (§4.5). Kode baru sebelum jeda habis: 429 `RATE_LIMITED` dengan `Retry-After`.
+
+### 7.4 Kode galat hapus akun
+
+| HTTP | `code` | Kapan |
+| --- | --- | --- |
+| 409 | `ACCOUNT_HAS_ACTIVE_BOOKINGS` | Masih ada booking aktif (§7.1). `error.booking_codes` (string[]) berisi kode booking itu, urut tanggal check-in |
+
+Galat lain memakai kode yang sudah ada: 422 `VALIDATION_FAILED` (`fields.password`, `fields.code`, `fields.email`),
+`CODE_INVALID`, `CODE_EXPIRED`, dan 429 `RATE_LIMITED`.
+
+### 7.5 Halaman web hapus akun
+
+`/mobile/delete-account`, di luar prefix API, adalah alamat yang didaftarkan di Play Console, untuk orang yang sudah
+menghapus aplikasinya. Seperti halaman setelah membayar (§5.4), halaman ini bisa dibuka di host mana pun, tanpa sesi,
+cookie, dan `X-Api-Key`; bahasanya dari `Accept-Language` browser. Jawabannya membawa `Cache-Control: no-store` dan
+`noindex`, dan halaman ini 404 bila `MOBILE_API_ENABLED` mati.
+
+| Langkah | Permintaan | Jawaban |
+| --- | --- | --- |
+| 1. Email | `GET /mobile/delete-account` | Penjelasan data yang dihapus dan disimpan, syarat booking aktif, tautan ke bagian masa simpan data di kebijakan privasi, dan isian email |
+| 2. Kode | `POST /mobile/delete-account` dengan `email` | Halaman isian kode, sama untuk email apa pun. Kode hanya dikirim ke email member yang tidak dihapus. Selama jeda 60 detik tidak ada kode baru, dan halaman menampilkan sisa jedanya |
+| 3. Hapus | `POST /mobile/delete-account/confirm` dengan `email`, `code`, `confirm` | Kode benar dan persetujuan dicentang: akun dihapus seperti `DELETE /me`, lalu halaman "Akun sudah dihapus". Masih ada booking aktif: 409, halaman yang mendaftar kode bookingnya |
+
+- Galat isian dan kode dijawab 422 di halaman yang sama, dengan pesan API (§4.4.4). Kode untuk email yang tidak menerima
+  kode dijawab seperti kode yang salah, dan booking aktif baru diperiksa setelah kode terbukti. Jadi halaman ini tidak
+  bisa dipakai menebak email member atau bookingnya.
+- Kode email menggantikan token CSRF: permintaan dari situs lain tidak bisa menghapus akun tanpa kode itu.
+- Pembatas: langkah 2 memakai `mobile-code`, langkah 3 `mobile-auth` (§4.5).
+
+---
+
+## 8. Perbedaan dengan kontrak lama v0.4
 
 | Kontrak lama | Kontrak ini |
 | --- | --- |
@@ -854,3 +967,4 @@ Aplikasi tidak bisa mengubah atau menghapus ulasan, sama dengan situs.
 | — | `GET /me/bookings/{code}/invoice` |
 | `GET /vouchers`, klaim, `GET /me/vouchers` | Dihapus (M-01) |
 | Ulasan hanya dibaca | `POST /me/bookings/{code}/review` (M-12); `reviewable` dan `review` di BookingDetail; `REVIEW_NOT_ALLOWED`, `REVIEW_ALREADY_SUBMITTED` |
+| — | Hapus akun (M-11): `POST /me/deletion-code`, `DELETE /me`, halaman `/mobile/delete-account`; `ACCOUNT_HAS_ACTIVE_BOOKINGS` |

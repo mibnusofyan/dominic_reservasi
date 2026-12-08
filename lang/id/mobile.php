@@ -37,6 +37,7 @@ return [
         'PAYMENT_NOT_CONFIGURED' => 'Pembayaran online belum tersedia di hotel ini.',
         'REVIEW_NOT_ALLOWED' => 'Ulasan bisa ditulis setelah menginap, untuk booking yang sudah lunas.',
         'REVIEW_ALREADY_SUBMITTED' => 'Ulasan untuk booking ini sudah kami terima.',
+        'ACCOUNT_HAS_ACTIVE_BOOKINGS' => 'Akun belum bisa dihapus karena masih ada booking yang menunggu pembayaran atau belum selesai menginap.',
     ],
 
     // Nama isian di pesan validasi (MobileRequest).
@@ -71,6 +72,7 @@ return [
         'idempotency_key' => 'Idempotency-Key',
         'rating' => 'penilaian',
         'comment' => 'komentar',
+        'confirm' => 'persetujuan',
     ],
 
     'validation' => [
@@ -104,6 +106,7 @@ return [
         'register_again' => 'Pendaftaran untuk email ini tidak ditemukan atau sudah lewat 24 jam. Silakan daftar ulang.',
         'no_email' => 'Akun ini belum punya email. Tambahkan email lewat profil di situs.',
         'google_unavailable' => 'Masuk lewat Google belum tersedia di aplikasi.',
+        'password_wrong' => 'Password salah.',
     ],
 
     // Email kode 6 digit (MemberEmailCode). Salam penutupnya memakai teks email situs.
@@ -125,5 +128,60 @@ return [
             'intro' => 'Masukkan kode ini di aplikasi :app untuk memverifikasi email Anda:',
             'ignore' => 'Bila Anda tidak memintanya, abaikan email ini.',
         ],
+        'delete_account' => [
+            'subject' => 'Kode untuk menghapus akun',
+            'intro' => 'Masukkan kode ini untuk menghapus akun :app Anda:',
+            'ignore' => 'Bila Anda tidak memintanya, abaikan email ini. Akun Anda tidak berubah.',
+        ],
+    ],
+
+    // Email setelah akun dihapus (MemberAccountDeleted), ke alamat email akun itu.
+    'deleted_mail' => [
+        'subject' => 'Akun Anda sudah dihapus',
+        'intro' => 'Akun :app dengan alamat email ini sudah dihapus. Nama, email, nomor telepon, password, dan tautan akun Google Anda sudah kami hapus.',
+        'kept' => 'Riwayat booking dan pembayaran tetap disimpan hotel sebagai catatan transaksi selama diwajibkan peraturan perundang-undangan.',
+        'again' => 'Anda bisa mendaftar lagi dengan email ini kapan saja sebagai akun baru.',
+        'warning' => 'Bila bukan Anda yang menghapus akun ini, hubungi hotel kami.',
+    ],
+
+    // Halaman hapus akun tanpa aplikasi (docs/mobile/KONTRAK-API.md §7.5), alamat yang didaftarkan di Play Console.
+    'delete_page' => [
+        'title' => 'Hapus akun :app',
+        'page_title' => 'Hapus akun',
+        'intro' => 'Akun member :app dipakai bersama di aplikasi Dominic dan di situs hotel kami. Setelah dihapus, Anda tidak bisa lagi masuk di keduanya, dan akun tidak bisa dipulihkan.',
+        'how_title' => 'Cara menghapus akun',
+        'how_app' => 'Di aplikasi Dominic: buka Profil, lalu pilih Hapus Akun.',
+        'how_web' => 'Tanpa aplikasi: masukkan email akun Anda di bawah. Kami mengirim kode 6 digit ke email itu, lalu Anda memasukkan kode tersebut di halaman ini.',
+        'deleted_title' => 'Data yang dihapus',
+        'deleted_items' => [
+            'Nama, email, nomor telepon, dan negara.',
+            'Password, foto profil, dan tautan akun Google.',
+            'Sesi masuk di aplikasi dan pilihan menerima email promosi.',
+        ],
+        'kept_title' => 'Data yang tetap disimpan',
+        'kept_items' => [
+            'Riwayat booking dan pembayaran, termasuk nama, email, dan nomor telepon tamu yang tercatat di booking. Hotel menyimpannya sebagai catatan transaksi selama diwajibkan peraturan perundang-undangan, misalnya ketentuan perpajakan.',
+            'Ulasan yang sudah Anda tulis tetap tampil, tanpa nama Anda.',
+        ],
+        'privacy' => 'Masa simpan data dijelaskan di :link.',
+        'privacy_link' => 'kebijakan privasi',
+        'privacy_anchor' => '7-berapa-lama-data-disimpan',
+        'condition_title' => 'Sebelum menghapus',
+        'condition' => 'Akun belum bisa dihapus selama masih ada booking yang menunggu pembayaran atau belum selesai menginap. Tunggu sampai booking itu selesai atau kedaluwarsa, atau hubungi hotel bila ingin membatalkannya.',
+        'again' => 'Setelah akun dihapus, email yang sama bisa dipakai mendaftar lagi sebagai akun baru, tanpa riwayat akun lama.',
+        'email_label' => 'Email akun',
+        'send_code' => 'Kirim kode',
+        'code_title' => 'Masukkan kode',
+        'code_text' => 'Bila :email terdaftar sebagai member, kami sudah mengirim kode 6 digit ke email itu. Kode berlaku :minutes menit.',
+        'code_label' => 'Kode dari email',
+        'confirm_label' => 'Saya mengerti bahwa akun saya dihapus permanen dan tidak bisa dipulihkan.',
+        'confirm_required' => 'Centang persetujuan untuk menghapus akun.',
+        'delete_button' => 'Hapus akun',
+        'start_over' => 'Minta kode baru atau ganti email',
+        'blocked_title' => 'Akun belum bisa dihapus',
+        'blocked_bookings' => 'Booking yang masih berjalan:',
+        'blocked_hint' => 'Akun bisa dihapus setelah booking itu selesai menginap atau kedaluwarsa. Hubungi hotel bila ingin membatalkannya.',
+        'done_title' => 'Akun sudah dihapus',
+        'done_text' => 'Akun Anda dan data profilnya sudah dihapus. Kami mengirim pemberitahuan ke email akun tersebut.',
     ],
 ];

@@ -37,6 +37,7 @@ return [
         'PAYMENT_NOT_CONFIGURED' => 'Online payment is not available at this hotel yet.',
         'REVIEW_NOT_ALLOWED' => 'You can write a review after your stay, for a paid booking.',
         'REVIEW_ALREADY_SUBMITTED' => 'We have already received the review for this booking.',
+        'ACCOUNT_HAS_ACTIVE_BOOKINGS' => 'Your account cannot be deleted yet because a booking is still awaiting payment or its stay has not ended.',
     ],
 
     'attributes' => [
@@ -70,6 +71,7 @@ return [
         'idempotency_key' => 'Idempotency-Key',
         'rating' => 'rating',
         'comment' => 'comment',
+        'confirm' => 'confirmation',
     ],
 
     'validation' => [
@@ -101,6 +103,7 @@ return [
         'register_again' => 'No sign-up for this email was found in the last 24 hours. Please sign up again.',
         'no_email' => 'This account has no email yet. Add one in your profile on the website.',
         'google_unavailable' => 'Signing in with Google is not available in the app yet.',
+        'password_wrong' => 'The password is incorrect.',
     ],
 
     'code_mail' => [
@@ -121,5 +124,58 @@ return [
             'intro' => 'Enter this code in the :app app to verify your email:',
             'ignore' => 'If you did not ask for this, ignore this email.',
         ],
+        'delete_account' => [
+            'subject' => 'Your code to delete your account',
+            'intro' => 'Enter this code to delete your :app account:',
+            'ignore' => 'If you did not ask for this, ignore this email. Your account has not changed.',
+        ],
+    ],
+
+    'deleted_mail' => [
+        'subject' => 'Your account has been deleted',
+        'intro' => 'The :app account with this email address has been deleted. We have deleted your name, email, phone number, password, and linked Google account.',
+        'kept' => 'The hotel keeps your booking and payment history as transaction records for as long as the law requires.',
+        'again' => 'You can sign up again with this email at any time as a new account.',
+        'warning' => 'If you did not delete this account, please contact our hotel.',
+    ],
+
+    'delete_page' => [
+        'title' => 'Delete your :app account',
+        'page_title' => 'Delete account',
+        'intro' => 'Your :app member account works in both the Dominic app and our hotel websites. Once it is deleted, you can no longer sign in to either, and the account cannot be restored.',
+        'how_title' => 'How to delete your account',
+        'how_app' => 'In the Dominic app: open Profile, then choose Delete Account.',
+        'how_web' => 'Without the app: enter your account email below. We send a 6-digit code to that email, and you enter the code on this page.',
+        'deleted_title' => 'Data we delete',
+        'deleted_items' => [
+            'Your name, email, phone number, and country.',
+            'Your password, profile photo, and linked Google account.',
+            'Your app sign-ins and your choice to receive promotional emails.',
+        ],
+        'kept_title' => 'Data we keep',
+        'kept_items' => [
+            'Your booking and payment history, including the guest name, email, and phone number recorded with each booking. The hotel keeps it as transaction records for as long as the law requires, for example tax rules.',
+            'Reviews you have written stay visible, without your name.',
+        ],
+        'privacy' => 'How long we keep data is explained in our :link.',
+        'privacy_link' => 'privacy policy',
+        'privacy_anchor' => '7-how-long-we-keep-your-data',
+        'condition_title' => 'Before you delete',
+        'condition' => 'Your account cannot be deleted while a booking is still awaiting payment or its stay has not ended. Wait until the booking has ended or expired, or contact the hotel if you want to cancel it.',
+        'again' => 'After your account is deleted, you can sign up again with the same email as a new account, without the old account\'s history.',
+        'email_label' => 'Account email',
+        'send_code' => 'Send code',
+        'code_title' => 'Enter the code',
+        'code_text' => 'If :email belongs to a member, we have sent a 6-digit code to that email. The code is valid for :minutes minutes.',
+        'code_label' => 'Code from the email',
+        'confirm_label' => 'I understand that my account is deleted permanently and cannot be restored.',
+        'confirm_required' => 'Tick the confirmation to delete your account.',
+        'delete_button' => 'Delete account',
+        'start_over' => 'Get a new code or use another email',
+        'blocked_title' => 'Your account cannot be deleted yet',
+        'blocked_bookings' => 'Bookings still in progress:',
+        'blocked_hint' => 'You can delete the account once these bookings have ended or expired. Contact the hotel if you want to cancel one.',
+        'done_title' => 'Your account has been deleted',
+        'done_text' => 'Your account and its profile data have been deleted. We have sent a notice to the account\'s email.',
     ],
 ];

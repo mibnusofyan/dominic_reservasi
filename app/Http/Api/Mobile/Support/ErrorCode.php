@@ -50,6 +50,9 @@ enum ErrorCode: string
     case ReviewNotAllowed = 'REVIEW_NOT_ALLOWED';
     case ReviewAlreadySubmitted = 'REVIEW_ALREADY_SUBMITTED';
 
+    // Hapus akun (KONTRAK-API.md §7.4).
+    case AccountHasActiveBookings = 'ACCOUNT_HAS_ACTIVE_BOOKINGS';
+
     public function status(): int
     {
         return match ($this) {
@@ -61,7 +64,8 @@ enum ErrorCode: string
             self::NotFound => 404,
             self::MethodNotAllowed => 405,
             self::EmailAlreadyVerified, self::RoomUnavailable, self::ExtrabedUnavailable, self::PriceChanged,
-            self::RequestInProgress, self::ReviewNotAllowed, self::ReviewAlreadySubmitted => 409,
+            self::RequestInProgress, self::ReviewNotAllowed, self::ReviewAlreadySubmitted,
+            self::AccountHasActiveBookings => 409,
             self::RateLimited => 429,
             self::BadRequest => 400,
             self::ServerError => 500,

@@ -271,11 +271,16 @@
                         <p class="mt-1 text-sm text-red-700">{{ $message }}</p>
                     @enderror
                 </div>
-                <label class="flex items-start gap-2">
-                    <input type="checkbox" name="notify_guest" value="1" class="mt-0.5"
-                           @checked(session()->hasOldInput() ? old('notify_guest') : true)>
-                    <span>Kirim email pemberitahuan ke tamu ({{ $booking->member->email }})</span>
-                </label>
+                {{-- Akun yang sudah dihapus tidak menerima email lagi (M-11), jadi pilihan email tidak ditawarkan. --}}
+                @if ($booking->member->trashed())
+                    <p class="text-sm text-slate-600">Email pemberitahuan tidak dikirim karena akun member tamu ini sudah dihapus.</p>
+                @else
+                    <label class="flex items-start gap-2">
+                        <input type="checkbox" name="notify_guest" value="1" class="mt-0.5"
+                               @checked(session()->hasOldInput() ? old('notify_guest') : true)>
+                        <span>Kirim email pemberitahuan ke tamu ({{ $booking->member->email }})</span>
+                    </label>
+                @endif
                 <button type="submit" class="admin-btn-danger">Batalkan booking</button>
             </form>
         </x-admin.card>

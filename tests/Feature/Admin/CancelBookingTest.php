@@ -11,6 +11,7 @@ use App\Domain\Inventory\AvailabilitySearch;
 use App\Domain\Inventory\AvailabilityStatus;
 use App\Domain\Inventory\Stay;
 use App\Domain\Member\Member;
+use App\Domain\Member\MemberDeletion;
 use App\Domain\Payment\GatewayCode;
 use App\Domain\Payment\Payment;
 use App\Domain\Payment\PaymentStatus;
@@ -188,4 +189,24 @@ it('menampilkan formulir pembatalan lalu riwayat status setelah dibatalkan', fun
         ->assertSeeInOrder(['Dibatalkan', 'Riwayat status', 'Staf: Rina Resepsionis', 'Dibatalkan staf hotel', 'Alasan: Tamu meminta batal.',
             'Sebelumnya Menunggu bayar', 'Email pemberitahuan dikirim ke tamu'])
         ->assertDontSee('Alasan pembatalan');
+});
+
+it('tidak menawarkan email pemberitahuan bila akun member tamu sudah dihapus', function (): void {
+    // Booking lunas yang masa menginapnya sudah lewat tidak menahan penghapusan akun, tapi masih bisa dibatalkan staf.
+    $booking = cancellable($this, BookingStatus::Paid, CarbonImmutable::today()->subDays(5));
+    expect(app(MemberDeletion::class)->delete($this->member))->toBe([]);
+
+    $this->actingAs($this->staff, 'staff')->get($this->base.$booking->code)
+        ->assertOk()
+        ->assertSeeInOrder(['Batalkan booking', 'Alasan pembatalan', 'Email pemberitahuan tidak dikirim karena akun member tamu ini sudah dihapus.'])
+        ->assertDontSee('name="notify_guest"', false)
+        ->assertDontSee('Kirim email pemberitahuan ke tamu');
+
+    $this->actingAs($this->staff, 'staff')
+        ->post($this->base.$booking->code.'/cancel', ['status' => 'paid', 'reason' => 'Pesanan ganda.'])
+        ->assertSessionHas('status', 'Booking dibatalkan tanpa email ke tamu.');
+
+    expect($booking->refresh()->status)->toBe(BookingStatus::Cancelled)
+        ->and(app(BookingHistory::class)->of($booking)->sole()->getProperty('guest_notified'))->toBeFalse();
+    Notification::assertSentTimes(BookingCancelled::class, 0);
 });

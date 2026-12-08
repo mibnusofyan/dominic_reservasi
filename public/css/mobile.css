@@ -111,6 +111,49 @@ form { display: grid; gap: 12px; }
 
 .button:focus-visible { outline: 2px solid #222222; outline-offset: 3px; }
 
+/* Tindakan yang tidak bisa dibatalkan, seperti menghapus akun. */
+.button.danger { background: #c13515; }
+
+.button.danger:hover { background: #a42d12; }
+
+/* Halaman berisi penjelasan dan formulir (hapus akun): rata kiri, dengan judul bagian dan daftar. */
+.document { text-align: left; }
+
+.document h2 { margin: 28px 0 8px; font-size: 1.125rem; line-height: 1.4; font-weight: 700; }
+
+.document p { margin-bottom: 16px; }
+
+.document ul { margin: 0 0 16px; padding-left: 20px; color: #484848; }
+
+.document li + li { margin-top: 6px; }
+
+.document form { margin-top: 28px; }
+
+a { color: #0a5cfe; }
+
+label { font-weight: 600; }
+
+input[type="email"], input[type="text"] {
+    width: 100%;
+    min-height: 52px;
+    padding: 12px 16px;
+    font: inherit;
+    color: #222222;
+    background: #ffffff;
+    border: 1px solid #b0b0b0;
+    border-radius: 12px;
+}
+
+input[type="email"]:focus-visible, input[type="text"]:focus-visible { outline: 2px solid #222222; outline-offset: 1px; }
+
+input[aria-invalid="true"] { border-color: #c13515; }
+
+.check { display: flex; align-items: flex-start; gap: 10px; font-weight: 400; }
+
+.check input { width: 20px; height: 20px; margin: 2px 0 0; flex: none; accent-color: #222222; }
+
+.error { margin: -4px 0 0; font-size: 0.875rem; color: #c13515; }
+
 @media (prefers-reduced-motion: reduce) {
     .button { transition: none; }
 }

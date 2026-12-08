@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use App\Domain\Hotel\Hotel;
 use App\Domain\Hotel\HotelContent;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 
 beforeEach(function (): void {
     config(['tenancy.landing_hosts' => ['dominicgroups.test']]);
@@ -55,6 +57,27 @@ it('menampilkan hotel lain di menu dan kontak hotel di kaki halaman', function (
         ->assertSee('href="https://wa.me/6281234567890"', false)
         ->assertDontSee('6289911112222')->assertDontSee('0899 1111 2222')
         ->assertSee('https://instagram.example/satu', false);
+});
+
+it('menampilkan logo hotel lain di menu hotel, atau ikon gedung bila hotel itu belum punya logo', function (): void {
+    Storage::fake('public');
+    Hotel::factory()->withDomain('satu.dominicgroups.test')->create(['name' => 'Hotel Satu']);
+    $withLogo = Hotel::factory()->withDomain('dua.dominicgroups.test')->create(['name' => 'Hotel Dua']);
+    $withLogo->addMedia(UploadedFile::fake()->image('logo-dua.png', 300, 120))->toMediaCollection(Hotel::LOGO);
+    Hotel::factory()->withDomain('tiga.dominicgroups.test')->create(['name' => 'Hotel Tiga']);
+
+    $page = (string) $this->get('http://satu.dominicgroups.test/')->assertOk()->getContent();
+    // Isi setiap tautan ke hotel lain: di menu hotel layar lebar dan di menu akun versi ponsel.
+    $links = function (string $host) use ($page): array {
+        preg_match_all('#<a href="http://'.preg_quote($host, '#').'" class="menu-item">(.*?)</a>#s', $page, $matches);
+
+        return $matches[1];
+    };
+
+    expect($links('dua.dominicgroups.test'))->toHaveCount(2)
+        ->each(fn ($link) => $link->toContain('<img src="/storage/')->toContain('/logo-dua')->toContain('alt=""')->toContain('Hotel Dua'))
+        ->and($links('tiga.dominicgroups.test'))->toHaveCount(2)
+        ->each(fn ($link) => $link->not->toContain('<img')->toContain('<svg')->toContain('Hotel Tiga'));
 });
 
 it('menulis nomor telepon kantor dan ponsel yang sama satu kali saja', function (): void {

@@ -219,6 +219,7 @@ Kepala situs lengket setinggi 5rem; `scroll-padding-top: 6rem` menjaga tautan ja
 | Komponen | Isi |
 | --- | --- |
 | `icon` | Satu set ikon garis (stroke 1,75), termasuk ikon media sosial. Pakai `name` dan `stroke`. |
+| `hotel-logo` | Logo hotel (ukuran `thumb`) di kotak putih bergaris 64×40px untuk daftar hotel di menu hotel dan menu akun versi ponsel, jadi nama hotel tetap sejajar walau logo persegi atau melebar. Hotel tanpa logo memakai ikon gedung. Logo dimuat saat menu dibuka (`loading="lazy"`). |
 | `page-header` | Breadcrumb dan judul halaman (h1 `.section-title`). |
 | `breadcrumbs` | Jejak halaman dengan data terstruktur JSON-LD. |
 | `section` | Bagian halaman berjudul, latar putih atau lembut. |

@@ -18,7 +18,11 @@
     $menu = [['label' => __('site.nav.home'), 'icon' => 'home', 'url' => route('home'), 'active' => request()->routeIs('home')]];
 
     $hotelLinks = $otherHotels->filter(fn ($other) => $other->url() !== null)
-        ->map(fn ($other) => ['label' => $other->name, 'url' => $other->url()])->values()->all();
+        ->map(fn ($other) => [
+            'label' => $other->name,
+            'url' => $other->url(),
+            'logo' => $other->imageUrl(\App\Domain\Hotel\Hotel::LOGO, 'thumb'),
+        ])->values()->all();
 
     if ($siteHotel) {
         $menu[] = ['label' => __('site.nav.rooms'), 'icon' => 'bed', 'url' => route('rooms.index'), 'active' => request()->routeIs('rooms.*')];
@@ -135,7 +139,7 @@
                             @foreach ($hotelLinks as $link)
                                 <li>
                                     <a href="{{ $link['url'] }}" class="menu-item">
-                                        <span class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-mist"><x-site.icon name="building" class="size-4.5" /></span>
+                                        <x-site.hotel-logo :src="$link['logo']" />
                                         {{ $link['label'] }}
                                     </a>
                                 </li>
@@ -225,7 +229,7 @@
                                 <p class="px-4 pt-2 pb-1 text-xs font-semibold text-muted">{{ __('site.nav.hotels') }}</p>
                                 @foreach ($hotelLinks as $link)
                                     <a href="{{ $link['url'] }}" class="menu-item">
-                                        <x-site.icon name="building" class="size-4.5" />
+                                        <x-site.hotel-logo :src="$link['logo']" />
                                         {{ $link['label'] }}
                                     </a>
                                 @endforeach

@@ -636,8 +636,10 @@ PR per repo per inkremen. Gerbang: `composer check` di Laravel; `flutter analyze
 | Pengujian | Dokumen black-box seluruh inkremen; UAT di staging (§6) |
 | Selesai bila | UAT mencapai ambang yang ditetapkan di BAB III; aplikasi dan API berjalan di produksi |
 
-**Status hapus akun Inkremen 5 (8 Desember 2026).** Laravel di branch `mobile-api-delete-account`, Flutter di branch
-`api-baru-hapus-akun-2026-12-08`; belum di-merge.
+**Status hapus akun Inkremen 5 (9 Desember 2026).** Di-merge lewat
+[mibnusofyan/dominic_reservasi#70](https://github.com/mibnusofyan/dominic_reservasi/pull/70) (Laravel, branch
+`mobile-api-delete-account`) dan [mibnusofyan/dominic_mobile#15](https://github.com/mibnusofyan/dominic_mobile/pull/15)
+(Flutter, branch `api-baru-hapus-akun-2026-12-08`):
 - **Keputusan pengguna untuk M-11:**
   - Profil dianonimkan; booking, pembayaran, dan invoice disimpan.
   - Penghapusan ditolak selama ada booking aktif.
@@ -706,6 +708,25 @@ PR per repo per inkremen. Gerbang: `composer check` di Laravel; `flutter analyze
   - uji di staging dan di HP;
   - pendaftaran alamat halaman web di Play Console.
 
+**Status dokumen black-box Inkremen 5 (9 Desember 2026).** Dokumen black-box Inkremen 0–4 selesai.
+- [UJI-BLACKBOX.md](UJI-BLACKBOX.md) memuat 283 kasus Inkremen 0–4 dalam format §6, disusun dengan *equivalence
+  partitioning* dan *boundary value analysis*. Tiap kasus merujuk tes atau berkas bukti.
+  - 269 kasus diuji ulang otomatis pada 8 Desember 2026:
+    - Pest `tests/Feature/Api/Mobile` pada commit `6e89647`, sebelum hapus akun di-merge, di basis data uji terpisah:
+      329 tes lulus.
+    - `flutter test` pada `dominic_app` commit `964f1a7`: 446 tes lulus, 8 uji live dilewati.
+  - 14 kasus diuji manual di staging pada 1–2 Desember 2026, dengan bukti di `dominic_app/docs/baseline/`.
+  - Hasil: 283 lulus, 0 gagal.
+  - Yang belum diuji tercatat di §8 dokumen itu: uji di HP, login Google di HP (M-14), dan beranda situs hotel di
+    staging.
+- Kasus hapus akun belum masuk dokumen itu. Tesnya dirinci di bagian Black-box status hapus akun di atas.
+- **Belum selesai di Inkremen 5, selain hapus akun:**
+  - skenario API di `scripts/load-test.mjs`;
+  - UAT di staging;
+  - persiapan rilis: ID paket, kunci rilis, client OAuth Android, kebijakan privasi, dan Data Safety;
+  - uji di HP;
+  - API di produksi setelah cutover.
+
 **Ketergantungan:**
 - Inkremen 1 dan 2 bisa dikerjakan bersamaan setelah Inkremen 0; Inkremen 3 butuh keduanya.
 - Rilis produksi menunggu cutover sistem baru (RENCANA-REWRITE Fase 8), karena aplikasi menulis ke database baru.
@@ -759,17 +780,30 @@ PR per repo per inkremen. Gerbang: `composer check` di Laravel; `flutter analyze
 
 ## 9. Langkah berikutnya
 
-Sudah selesai per 2 Desember 2026: M-01 sampai M-14 disetujui pembimbing, repo Flutter dirapikan, dan Inkremen 0
-sampai 4 di-merge dan diuji di staging, termasuk pembayaran Doku sandbox lewat notifikasi dan lewat polling, serta
-ulasan dari aplikasi yang dimoderasi di panel admin.
+Sudah selesai per 9 Desember 2026:
+- M-01 sampai M-14 disetujui pembimbing, dan repo Flutter dirapikan.
+- Rumusan RM1 dan RM2 di proposal disesuaikan dengan M-01 dan M-02.
+- Inkremen 0 sampai 4 di-merge dan diuji di staging, termasuk:
+  - pembayaran Doku sandbox lewat notifikasi dan lewat polling;
+  - ulasan dari aplikasi yang dimoderasi di panel admin.
+- Dari Inkremen 5 (§5): hapus akun (M-11) di-merge, dan dokumen black-box Inkremen 0–4
+  ([UJI-BLACKBOX.md](UJI-BLACKBOX.md)) selesai.
 
-1. Sesuaikan rumusan RM1 dan RM2 di proposal dengan M-01 dan M-02.
-2. Mulai Inkremen 5 (§5): hapus akun (M-11), UAT, dan persiapan rilis.
-3. Buat host hotel staging (`RUNBOOK-STAGING.md` §7), supaya tautan situs hotel di aplikasi bisa dibuka dan ulasan yang
+1. Deploy hapus akun ke staging dan uji di sana, termasuk halaman web `/mobile/delete-account`. Setelah itu:
+   - tambahkan kasus black-box hapus akun ke `UJI-BLACKBOX.md`;
+   - daftarkan alamat halaman itu di Play Console.
+2. Sampaikan ke pembimbing baris §4.1.3 #8. Baris itu ditambahkan atas persetujuan pengguna setelah daftar tertutup M-02
+   disetujui.
+3. Lanjutkan Inkremen 5 (§5):
+   - skenario API di `scripts/load-test.mjs`;
+   - persiapan rilis: ID paket dan kunci rilis (M-14), kebijakan privasi, dan Data Safety;
+   - uji di HP;
+   - UAT di staging (§6).
+4. Buat host hotel staging (`RUNBOOK-STAGING.md` §7), supaya tautan situs hotel di aplikasi bisa dibuka dan ulasan yang
    tampil bisa dilihat di beranda hotel staging.
-4. Minta hotel membuat client OAuth Web dan Android di project Google Cloud-nya (M-14), supaya login Google bisa diuji di
+5. Minta hotel membuat client OAuth Web dan Android di project Google Cloud-nya (M-14), supaya login Google bisa diuji di
    HP.
-5. Minta hotel meninjau jawaban FAQ Pusat Bantuan aplikasi; sebagian berasal dari aplikasi demo.
+6. Minta hotel meninjau jawaban FAQ Pusat Bantuan aplikasi; sebagian berasal dari aplikasi demo.
 
 Uji akun di staging membaca kode dari log server, karena staging tidak mengirim email (`RUNBOOK-STAGING.md` §9). Uji
 pembayaran lewat polling mengalihkan sementara Notify URL kanal yang dipakai di Back Office Doku ke alamat staging yang

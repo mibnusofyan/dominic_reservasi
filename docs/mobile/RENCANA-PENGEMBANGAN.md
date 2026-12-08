@@ -202,6 +202,7 @@ Validasi mengikuti form situs: pola telepon `Member::PHONE_PATTERN`, minimal 11 
 | 5 | `DokuGateway`, `FakePaymentGateway` | `callback_url` booking `mobile` menuju `/mobile/return/{code}`. Pembayaran tiruan booking `mobile` lewat alamat bertanda tangan tanpa sesi (hanya lokal dan tes) | Tes Doku yang ada tetap lulus |
 | 6 | `routes/console.php` | Jadwal `sanctum:prune-expired` dan pembersihan kode kedaluwarsa serta kunci idempoten | — |
 | 7 | `App\Providers\AppServiceProvider` | Pembatas permintaan `mobile-*` (`RateLimiter::for`, §4.1.2) dan penolakan token yang 14 hari tidak dipakai (`Sanctum::authenticateAccessTokensUsing`, M-08) | Pembatas situs tidak berubah; Sanctum hanya dipakai guard `mobile` |
+| 8 | `resources/views/admin/bookings/show.blade.php` | Formulir Batalkan booking tidak menawarkan email pemberitahuan bila akun member tamu sudah dihapus (M-11), dan menampilkan catatan sebagai gantinya. Ditambahkan atas persetujuan pengguna pada 9 Desember 2026 | Booking member lain tetap menawarkan email; tes di `CancelBookingTest` |
 
 Tabel baru: `personal_access_tokens` (Sanctum), `member_auth_codes`, `api_idempotency_keys`. Tabel inti (`members`,
 `bookings`, `payments`, `rooms`, dan lainnya) tidak diubah.
@@ -656,15 +657,18 @@ PR per repo per inkremen. Gerbang: `composer check` di Laravel; `flutter analyze
     Console.
   - Kode galat `ACCOUNT_HAS_ACTIVE_BOOKINGS` (409) membawa `booking_codes`, dalam dua bahasa. Booking dianggap aktif
     bila menunggu bayar sebelum batas bayar, atau lunas dengan check-out hari ini atau nanti.
-  - Tidak ada perubahan pada kode situs dan tidak ada tabel baru; daftar §4.1.3 tetap.
+  - Ada satu perubahan kode situs, dicatat sebagai §4.1.3 #8 atas persetujuan pengguna pada 9 Desember 2026. Di panel
+    admin, formulir Batalkan booking tidak lagi menawarkan email pemberitahuan untuk akun member yang sudah dihapus,
+    karena alamat emailnya sudah kosong. Tidak ada tabel baru.
   - `KONTRAK-API.md` menjadi v1.5-draf §7; perbedaan dengan kontrak lama pindah ke §8. Ada 3 contoh kontrak baru
-    (`account-deleted` dan dua galat) dan 68 tes baru:
+    (`account-deleted` dan dua galat) dan 69 tes baru:
     - 40 di `AccountDeletionTest`;
     - 24 di `AccountDeletionPageTest`;
     - 1 di `AccountGoogleTest`;
+    - 1 di `CancelBookingTest` (panel admin);
     - 3 contoh kontrak.
 
-    Seluruh 1189 tes lulus; Pint dan Larastan bersih.
+    Seluruh 1190 tes lulus; Pint dan Larastan bersih.
 - **Flutter:**
   - Menu Hapus Akun di Profile membuka dialog berisi:
     - penjelasan data yang dihapus dan yang disimpan;
@@ -696,12 +700,11 @@ PR per repo per inkremen. Gerbang: `composer check` di Laravel; `flutter analyze
     sebagai akun yang dihapus.
   - `POST /me/deletion-code` dan halaman web hapus akun ditambahkan.
   - Server juga menerima kode dari akun yang punya password, tetapi aplikasi hanya meminta password untuk akun itu.
+  - Daftar §4.1.3 bertambah satu baris (#8), karena formulir Batalkan booking di panel admin memakai email akun, yang
+    kosong setelah akun dihapus.
 - **Belum:**
   - uji di staging dan di HP;
-  - pendaftaran alamat halaman web di Play Console;
-  - satu perbaikan di panel admin. Pada booking member yang sudah dihapus, formulir Batalkan booking menulis email
-    pemberitahuan dengan kurung kosong "()", dan email pembatalannya tidak terkirim karena dikirim ke email akun. Ini
-    kode situs di luar §4.1.3, jadi belum diubah.
+  - pendaftaran alamat halaman web di Play Console.
 
 **Ketergantungan:**
 - Inkremen 1 dan 2 bisa dikerjakan bersamaan setelah Inkremen 0; Inkremen 3 butuh keduanya.

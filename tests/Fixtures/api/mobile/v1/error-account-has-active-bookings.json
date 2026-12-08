@@ -1,0 +1,9 @@
+{
+    "error": {
+        "code": "ACCOUNT_HAS_ACTIVE_BOOKINGS",
+        "message": "Akun belum bisa dihapus karena masih ada booking yang menunggu pembayaran atau belum selesai menginap.",
+        "booking_codes": [
+            "DM-7K3QXM"
+        ]
+    }
+}

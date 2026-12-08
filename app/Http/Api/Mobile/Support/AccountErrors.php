@@ -25,6 +25,16 @@ final class AccountErrors
     }
 
     /**
+     * 409 ACCOUNT_HAS_ACTIVE_BOOKINGS dengan kode booking yang menahan penghapusan akun (§7.4).
+     *
+     * @param  list<string>  $bookingCodes
+     */
+    public static function activeBookings(array $bookingCodes): ApiError
+    {
+        return new ApiError(ErrorCode::AccountHasActiveBookings, details: ['booking_codes' => $bookingCodes]);
+    }
+
+    /**
      * 429 RATE_LIMITED dengan Retry-After bila kode baru untuk tujuan dan email ini belum boleh diminta. Diperiksa sebelum
      * apa pun dikirim, dan berlaku sama untuk email terdaftar maupun tidak.
      */

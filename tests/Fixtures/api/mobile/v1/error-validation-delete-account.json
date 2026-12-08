@@ -1,0 +1,11 @@
+{
+    "error": {
+        "code": "VALIDATION_FAILED",
+        "message": "Data belum lengkap atau tidak valid.",
+        "fields": {
+            "password": [
+                "Password salah."
+            ]
+        }
+    }
+}

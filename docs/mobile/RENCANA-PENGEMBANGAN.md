@@ -152,16 +152,19 @@ Seluruh rekomendasi di bawah disetujui dosen pembimbing (dicatat 30 November 202
 ```
 app/Http/Api/Mobile/
   Controllers/   Health, Config, Hotel, Room, Availability, Catalog (paket, promo, event), Auth, Register,
-                 Password, Profile, EmailVerification, Country, Booking, PaymentReturn, Review
+                 Password, Profile, EmailVerification, Country, Booking, PaymentReturn, Review, AccountDeletion,
+                 AccountDeletionPage (halaman web hapus akun)
   Requests/      satu FormRequest per endpoint yang menerima input (akun di Requests/Account/)
   Resources/     Hotel, Room, Content (paket, promo, acara, ulasan, extrabed), Member (Member, AuthSession,
                  PendingCode, Loyalty), Quote, Booking, BookingDetail
   Middleware/    EnsureMobileApiEnabled, RequireApiAccessKey, SetApiLocale, PreventCaching, Idempotent
   Support/       ApiResponse, ApiError, ErrorCode, ApiExceptions (renderer), SiteUrl, HotelScope, DeviceTokens,
                  AccountErrors
-app/Domain/Member/                      MemberAuthCodes, MemberAuthCode, AuthCodePurpose (kode daftar, reset, dan
-                                        verifikasi email); GoogleIdToken (verifikasi ID token)
+app/Domain/Member/                      MemberAuthCodes, MemberAuthCode, AuthCodePurpose (kode daftar, reset,
+                                        verifikasi email, dan hapus akun); GoogleIdToken (verifikasi ID token);
+                                        MemberDeletion (hapus akun, M-11)
 app/Notifications/MemberEmailCode.php   email kode dua bahasa lewat antrean
+app/Notifications/MemberAccountDeleted.php  pemberitahuan ke email lama setelah akun dihapus
 config/mobile.php
 routes/mobile.php                       prefix api/mobile/v1, nama route mobile.*
 database/migrations/                    personal_access_tokens, member_auth_codes, api_idempotency_keys
@@ -264,7 +267,9 @@ Dari modul lama (`Dominic web app/app/Mobile`) yang layak diadaptasi: `ErrorCode
 | `GET /me/bookings/{code}/invoice` | token | 3 | PDF, hanya booking lunas |
 | `GET /mobile/return/{code}` | — | 3 | Halaman HTML di luar prefix; tidak membaca data |
 | `POST /me/bookings/{code}/review` | token | 4 | M-12 |
-| `DELETE /me` | token | 5 | M-11 |
+| `POST /me/deletion-code` | token | 5 | Kode email untuk akun tanpa password (M-11) |
+| `DELETE /me` | token | 5 | Password atau kode; profil dianonimkan, booking disimpan; 409 bila ada booking aktif (M-11) |
+| `GET`, `POST /mobile/delete-account`, `POST /mobile/delete-account/confirm` | — | 5 | Halaman HTML hapus akun tanpa aplikasi, alamat untuk Play Console (M-11) |
 
 Rincian field setiap objek ditulis di `docs/mobile/KONTRAK-API.md` pada awal inkremen yang memakainya, lalu dikunci
 dengan contoh JSON.
@@ -629,6 +634,74 @@ PR per repo per inkremen. Gerbang: `composer check` di Laravel; `flutter analyze
 | Flutter | ID paket dan kunci rilis (M-14), client OAuth Android, kebijakan privasi, formulir Data Safety, uji di HP |
 | Pengujian | Dokumen black-box seluruh inkremen; UAT di staging (§6) |
 | Selesai bila | UAT mencapai ambang yang ditetapkan di BAB III; aplikasi dan API berjalan di produksi |
+
+**Status hapus akun Inkremen 5 (8 Desember 2026).** Laravel di branch `mobile-api-delete-account`, Flutter di branch
+`api-baru-hapus-akun-2026-12-08`; belum di-merge.
+- **Keputusan pengguna untuk M-11:**
+  - Profil dianonimkan; booking, pembayaran, dan invoice disimpan.
+  - Penghapusan ditolak selama ada booking aktif.
+  - Konfirmasi dengan password, atau dengan kode email untuk akun tanpa password; halaman web memakai kode email.
+  - Email yang dihapus bisa mendaftar lagi sebagai akun baru tanpa riwayat.
+- **Laravel:**
+  - `DELETE /me` (`AccountDeletionController`) dikonfirmasi dengan password (termasuk MD5 sistem lama) atau kode email.
+    `MemberDeletion` lalu bekerja dalam satu transaksi yang mengunci baris member:
+    - menghapus token, tautan Google, kode email, tautan atur password, dan kunci idempoten;
+    - mengosongkan data pribadi member, lalu menghapusnya lunak.
+  - Booking, pembayaran, dan invoice tetap ada, termasuk salinan data tamunya. Panel admin menulis "(akun sudah
+    dihapus)", ulasan tampil dengan nama "Tamu", dan pemberitahuan dikirim ke email lama.
+  - `POST /me/deletion-code` (tujuan kode baru `AuthCodePurpose::DeleteAccount`) melayani akun yang hanya masuk lewat
+    Google.
+  - Halaman web `/mobile/delete-account` (`AccountDeletionPageController`) bisa dipakai tanpa aplikasi dan tanpa sesi.
+    Langkahnya: email, lalu kode dan persetujuan, lalu akun dihapus seperti `DELETE /me`. Alamat ini didaftarkan di Play
+    Console.
+  - Kode galat `ACCOUNT_HAS_ACTIVE_BOOKINGS` (409) membawa `booking_codes`, dalam dua bahasa. Booking dianggap aktif
+    bila menunggu bayar sebelum batas bayar, atau lunas dengan check-out hari ini atau nanti.
+  - Tidak ada perubahan pada kode situs dan tidak ada tabel baru; daftar §4.1.3 tetap.
+  - `KONTRAK-API.md` menjadi v1.5-draf §7; perbedaan dengan kontrak lama pindah ke §8. Ada 3 contoh kontrak baru
+    (`account-deleted` dan dua galat) dan 68 tes baru:
+    - 40 di `AccountDeletionTest`;
+    - 24 di `AccountDeletionPageTest`;
+    - 1 di `AccountGoogleTest`;
+    - 3 contoh kontrak.
+
+    Seluruh 1189 tes lulus; Pint dan Larastan bersih.
+- **Flutter:**
+  - Menu Hapus Akun di Profile membuka dialog berisi:
+    - penjelasan data yang dihapus dan yang disimpan;
+    - isian password, atau kode email untuk akun tanpa password;
+    - centang persetujuan.
+
+    Bila masih ada booking aktif, dialog menampilkan kode bookingnya dan akun tidak dihapus.
+  - Setelah berhasil, aplikasi keluar dari Google, mengakhiri sesi tanpa `POST /auth/logout`, lalu membuka Login dengan
+    pesan.
+  - `DELETE` dikirim sebagai `POST` dengan `X-HTTP-Method-Override`, seperti `PATCH` dan `PUT`.
+  - 457 tes lulus (11 baru). Laporan: `dominic_app/docs/FLUTTER_API_INKREMEN_5_HAPUS_AKUN.md`.
+- **Black-box** (tes di `tests/Feature/Api/Mobile/AccountDeletionTest.php` dan `AccountDeletionPageTest.php`):
+  - Booking aktif:
+    - Batas bayar 1 detik lagi menahan penghapusan (409); batas bayar tepat sekarang tidak.
+    - Booking lunas dengan check-out hari ini menahan; check-out kemarin tidak.
+    - Booking kedaluwarsa, gagal, atau dibatalkan tidak menahan.
+  - Password salah dijawab 422 `fields.password` tanpa menghapus apa pun. Permintaan ke-6 dalam semenit dijawab 429.
+  - Kode email:
+    - Kode 5 angka, 7 angka, atau berhuruf ditolak.
+    - Kode berlaku sampai detik ke-1.799 dan tidak berlaku pada detik ke-1.800.
+    - Kode baru ditolak pada detik ke-59 (429) dan dikirim pada detik ke-60.
+    - Salah ke-5 membuat kode tidak berlaku.
+  - Halaman web: email 150 karakter diterima dan 151 ditolak. Email yang tidak terdaftar dijawab sama, tanpa mengirim
+    email.
+- **Selesai bila (bagian hapus akun):** tes dan uji asap lokal terpenuhi. Setelah akun dihapus, login gagal dan booking
+  lamanya tetap ada di panel admin. Uji di staging menyusul setelah merge dan deploy.
+- **Penyesuaian dari rencana:**
+  - Profil dianonimkan, tidak hanya dihapus lunak, karena Google Play tidak menganggap akun yang hanya dinonaktifkan
+    sebagai akun yang dihapus.
+  - `POST /me/deletion-code` dan halaman web hapus akun ditambahkan.
+  - Server juga menerima kode dari akun yang punya password, tetapi aplikasi hanya meminta password untuk akun itu.
+- **Belum:**
+  - uji di staging dan di HP;
+  - pendaftaran alamat halaman web di Play Console;
+  - satu perbaikan di panel admin. Pada booking member yang sudah dihapus, formulir Batalkan booking menulis email
+    pemberitahuan dengan kurung kosong "()", dan email pembatalannya tidak terkirim karena dikirim ke email akun. Ini
+    kode situs di luar §4.1.3, jadi belum diubah.
 
 **Ketergantungan:**
 - Inkremen 1 dan 2 bisa dikerjakan bersamaan setelah Inkremen 0; Inkremen 3 butuh keduanya.

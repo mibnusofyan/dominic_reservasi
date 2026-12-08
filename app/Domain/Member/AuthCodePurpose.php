@@ -15,4 +15,6 @@ enum AuthCodePurpose: string
     case ResetPassword = 'reset_password';
     /** Memverifikasi email member yang sudah masuk, misalnya yang mendaftar di situs. */
     case VerifyEmail = 'verify_email';
+    /** Menghapus akun: di aplikasi untuk akun tanpa password, dan di halaman web hapus akun (keputusan M-11). */
+    case DeleteAccount = 'delete_account';
 }

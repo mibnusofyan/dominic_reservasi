@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Api\Mobile\Controllers\AccountDeletionController;
 use App\Http\Api\Mobile\Controllers\AuthController;
 use App\Http\Api\Mobile\Controllers\AvailabilityController;
 use App\Http\Api\Mobile\Controllers\BookingController;
@@ -90,5 +91,9 @@ Route::middleware(PreventCaching::class)->group(function () use ($code): void {
 
         // Inkremen 4: ulasan dari riwayat booking (KONTRAK-API.md §6, keputusan M-12), dimoderasi staf seperti ulasan situs.
         Route::post('me/bookings/{code}/review', [ReviewController::class, 'store'])->where('code', $code)->name('me.bookings.review');
+
+        // Inkremen 5: hapus akun (KONTRAK-API.md §7, keputusan M-11), dengan password atau kode email.
+        Route::post('me/deletion-code', [AccountDeletionController::class, 'sendCode'])->middleware('throttle:mobile-code')->name('me.deletion-code');
+        Route::delete('me', [AccountDeletionController::class, 'destroy'])->middleware('throttle:mobile-auth')->name('me.destroy');
     });
 });

@@ -227,6 +227,25 @@ it('sama dengan contoh kontrak ulasan', function (string $name, Closure $request
     ]), 422],
 ]);
 
+// Inkremen 5: hapus akun (KONTRAK-API.md §7). POST /me/deletion-code menjawab seperti pending-code. Aplikasi mengirim
+// DELETE sebagai POST dengan X-HTTP-Method-Override; jawabannya sama.
+it('sama dengan contoh kontrak hapus akun', function (string $name, Closure $request, int $status): void {
+    Notification::fake();
+    MobileAccount::countries();
+
+    assertMobileContract($request()->assertStatus($status), $name);
+})->with([
+    'account-deleted' => ['account-deleted', fn (): TestResponse => test()->withToken(MobileAccount::token(MobileAccount::member()))
+        ->deleteJson(MobileBooking::API.'me', ['password' => MobileAccount::PASSWORD]), 200],
+    'error-account-has-active-bookings' => ['error-account-has-active-bookings', function (): TestResponse {
+        contractBooking();
+
+        return test()->deleteJson(MobileBooking::API.'me', ['password' => MobileAccount::PASSWORD]);
+    }, 409],
+    'error-validation-delete-account' => ['error-validation-delete-account', fn (): TestResponse => test()->withToken(MobileAccount::token(MobileAccount::member()))
+        ->deleteJson(MobileBooking::API.'me', ['password' => 'password-salah']), 422],
+]);
+
 /**
  * Booking contoh (contractBooking) yang dibayar lima menit setelah dipesan, dengan waktu dimajukan ke 7 Desember 2026
  * 10.00, sehari setelah check-out: booking selesai yang bisa diulas.

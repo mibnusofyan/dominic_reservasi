@@ -2,12 +2,14 @@
 
 declare(strict_types=1);
 
+use App\Domain\Member\AuthCodePurpose;
 use App\Domain\Member\GoogleSignIn;
 use App\Domain\Member\Member;
 use App\Domain\Member\MemberSocialAccount;
 use Carbon\CarbonImmutable;
 use Firebase\JWT\JWT;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Testing\TestResponse;
 use Tests\Support\MobileAccount;
 
@@ -156,6 +158,29 @@ it('menolak akun Google yang tertaut ke member yang sudah dihapus', function ():
     googleLogin(googleIdToken())
         ->assertForbidden()
         ->assertJsonPath('error.code', 'ACCOUNT_UNAVAILABLE');
+});
+
+it('membuat member baru tanpa riwayat bila akun Google itu dihapus pemiliknya lewat DELETE /me (M-11)', function (): void {
+    Notification::fake();
+    $member = MobileAccount::member(['email' => 'budi@gmail.test', 'password' => null]);
+    MemberSocialAccount::query()->create(['member_id' => $member->id, 'provider' => GoogleSignIn::PROVIDER, 'provider_user_id' => '109876543210']);
+    $token = MobileAccount::token($member);
+    $this->withToken($token)->postJson('/api/mobile/v1/me/deletion-code')->assertStatus(202);
+    $this->withToken($token)
+        ->postJson('/api/mobile/v1/me', ['code' => MobileAccount::sentCode($member, AuthCodePurpose::DeleteAccount)], ['X-HTTP-Method-Override' => 'DELETE'])
+        ->assertOk();
+
+    app('auth')->forgetGuards();
+    $this->withoutToken();
+    googleLogin(googleIdToken())
+        ->assertCreated()
+        ->assertJsonPath('meta.new_member', true)
+        ->assertJsonPath('data.member.email', 'budi@gmail.test')
+        ->assertJsonPath('data.member.first_name', 'Budi');
+
+    $fresh = Member::query()->sole();
+    expect($fresh->id)->not->toBe($member->id)
+        ->and($fresh->socialAccounts()->sole()->provider_user_id)->toBe('109876543210');
 });
 
 it('menolak ID token yang tidak sah', function (Closure $token): void {

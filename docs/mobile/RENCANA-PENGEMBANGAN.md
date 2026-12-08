@@ -782,28 +782,28 @@ PR per repo per inkremen. Gerbang: `composer check` di Laravel; `flutter analyze
 
 Sudah selesai per 9 Desember 2026:
 - M-01 sampai M-14 disetujui pembimbing, dan repo Flutter dirapikan.
+- Rumusan RM1 dan RM2 di proposal disesuaikan dengan M-01 dan M-02.
 - Inkremen 0 sampai 4 di-merge dan diuji di staging, termasuk:
   - pembayaran Doku sandbox lewat notifikasi dan lewat polling;
   - ulasan dari aplikasi yang dimoderasi di panel admin.
 - Dari Inkremen 5 (§5): hapus akun (M-11) di-merge, dan dokumen black-box Inkremen 0–4
   ([UJI-BLACKBOX.md](UJI-BLACKBOX.md)) selesai.
 
-1. Sesuaikan rumusan RM1 dan RM2 di proposal dengan M-01 dan M-02.
-2. Deploy hapus akun ke staging dan uji di sana, termasuk halaman web `/mobile/delete-account`. Setelah itu:
+1. Deploy hapus akun ke staging dan uji di sana, termasuk halaman web `/mobile/delete-account`. Setelah itu:
    - tambahkan kasus black-box hapus akun ke `UJI-BLACKBOX.md`;
    - daftarkan alamat halaman itu di Play Console.
-3. Sampaikan ke pembimbing baris §4.1.3 #8. Baris itu ditambahkan atas persetujuan pengguna setelah daftar tertutup M-02
+2. Sampaikan ke pembimbing baris §4.1.3 #8. Baris itu ditambahkan atas persetujuan pengguna setelah daftar tertutup M-02
    disetujui.
-4. Lanjutkan Inkremen 5 (§5):
+3. Lanjutkan Inkremen 5 (§5):
    - skenario API di `scripts/load-test.mjs`;
    - persiapan rilis: ID paket dan kunci rilis (M-14), kebijakan privasi, dan Data Safety;
    - uji di HP;
    - UAT di staging (§6).
-5. Buat host hotel staging (`RUNBOOK-STAGING.md` §7), supaya tautan situs hotel di aplikasi bisa dibuka dan ulasan yang
+4. Buat host hotel staging (`RUNBOOK-STAGING.md` §7), supaya tautan situs hotel di aplikasi bisa dibuka dan ulasan yang
    tampil bisa dilihat di beranda hotel staging.
-6. Minta hotel membuat client OAuth Web dan Android di project Google Cloud-nya (M-14), supaya login Google bisa diuji di
+5. Minta hotel membuat client OAuth Web dan Android di project Google Cloud-nya (M-14), supaya login Google bisa diuji di
    HP.
-7. Minta hotel meninjau jawaban FAQ Pusat Bantuan aplikasi; sebagian berasal dari aplikasi demo.
+6. Minta hotel meninjau jawaban FAQ Pusat Bantuan aplikasi; sebagian berasal dari aplikasi demo.
 
 Uji akun di staging membaca kode dari log server, karena staging tidak mengirim email (`RUNBOOK-STAGING.md` §9). Uji
 pembayaran lewat polling mengalihkan sementara Notify URL kanal yang dipakai di Back Office Doku ke alamat staging yang

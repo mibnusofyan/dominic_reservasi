@@ -636,8 +636,10 @@ PR per repo per inkremen. Gerbang: `composer check` di Laravel; `flutter analyze
 | Pengujian | Dokumen black-box seluruh inkremen; UAT di staging (§6) |
 | Selesai bila | UAT mencapai ambang yang ditetapkan di BAB III; aplikasi dan API berjalan di produksi |
 
-**Status hapus akun Inkremen 5 (8 Desember 2026).** Laravel di branch `mobile-api-delete-account`, Flutter di branch
-`api-baru-hapus-akun-2026-12-08`; belum di-merge.
+**Status hapus akun Inkremen 5 (9 Desember 2026).** Di-merge lewat
+[mibnusofyan/dominic_reservasi#70](https://github.com/mibnusofyan/dominic_reservasi/pull/70) (Laravel, branch
+`mobile-api-delete-account`) dan [mibnusofyan/dominic_mobile#15](https://github.com/mibnusofyan/dominic_mobile/pull/15)
+(Flutter, branch `api-baru-hapus-akun-2026-12-08`):
 - **Keputusan pengguna untuk M-11:**
   - Profil dianonimkan; booking, pembayaran, dan invoice disimpan.
   - Penghapusan ditolak selama ada booking aktif.

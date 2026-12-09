@@ -728,18 +728,27 @@ PR per repo per inkremen. Gerbang: `composer check` di Laravel; `flutter analyze
   - uji di HP;
   - pendaftaran alamat halaman web di Play Console.
 
-**Status dokumen black-box Inkremen 5 (9 Desember 2026).** Dokumen black-box Inkremen 0–4 selesai.
-- [UJI-BLACKBOX.md](UJI-BLACKBOX.md) memuat 283 kasus Inkremen 0–4 dalam format §6, disusun dengan *equivalence
-  partitioning* dan *boundary value analysis*. Tiap kasus merujuk tes atau berkas bukti.
-  - 269 kasus diuji ulang otomatis pada 8 Desember 2026:
+**Status dokumen black-box Inkremen 5 (9 Desember 2026).** Dokumen black-box Inkremen 0–4 dan hapus akun selesai.
+- [UJI-BLACKBOX.md](UJI-BLACKBOX.md) memuat 356 kasus dalam format §6, disusun dengan *equivalence partitioning* dan
+  *boundary value analysis*: 283 kasus Inkremen 0–4 dan 73 kasus hapus akun (§8 dokumen itu). Tiap kasus merujuk tes
+  atau berkas bukti.
+  - Inkremen 0–4: 269 kasus diuji ulang otomatis pada 8 Desember 2026.
     - Pest `tests/Feature/Api/Mobile` pada commit `6e89647`, sebelum hapus akun di-merge, di basis data uji terpisah:
       329 tes lulus.
     - `flutter test` pada `dominic_app` commit `964f1a7`: 446 tes lulus, 8 uji live dilewati.
-  - 14 kasus diuji manual di staging pada 1–2 Desember 2026, dengan bukti di `dominic_app/docs/baseline/`.
-  - Hasil: 283 lulus, 0 gagal.
-  - Yang belum diuji tercatat di §8 dokumen itu: uji di HP, login Google di HP (M-14), dan beranda situs hotel di
-    staging.
-- Kasus hapus akun belum masuk dokumen itu. Tesnya dirinci di bagian Black-box status hapus akun di atas.
+  - Hapus akun: 65 kasus diuji ulang otomatis pada 9 Desember 2026.
+    - Pest untuk lima berkas yang dirujuk, pada commit `d6e6838`, di basis data uji terpisah: 136 tes lulus, termasuk
+      69 tes hapus akun.
+    - `flutter test` pada `dominic_app` commit `895a501`: 457 tes lulus, 8 uji live dilewati.
+  - 22 kasus diuji manual di staging, dengan bukti di `dominic_app/docs/baseline/`: 14 kasus Inkremen 0–4 pada 1–2
+    Desember 2026 dan 8 kasus hapus akun pada 9 Desember 2026.
+  - Hasil: 356 lulus, 0 gagal.
+  - Yang belum diuji tercatat di §9 dokumen itu:
+    - uji di HP;
+    - login Google di HP (M-14);
+    - beranda situs hotel di staging;
+    - di staging: kode hapus akun dari aplikasi (juga menunggu M-14), catatan formulir Batalkan, dan ulasan "Tamu".
+      Ketiganya teruji dengan tes.
 - **Belum selesai di Inkremen 5, selain hapus akun:**
   - skenario API di `scripts/load-test.mjs`;
   - UAT di staging;
@@ -807,11 +816,9 @@ Sudah selesai per 9 Desember 2026:
   - pembayaran Doku sandbox lewat notifikasi dan lewat polling;
   - ulasan dari aplikasi yang dimoderasi di panel admin.
 - Dari Inkremen 5 (§5): hapus akun (M-11) di-merge dan lulus uji staging pada 9 Desember 2026, dan dokumen black-box
-  Inkremen 0–4 ([UJI-BLACKBOX.md](UJI-BLACKBOX.md)) selesai.
+  Inkremen 0–4 beserta hapus akun ([UJI-BLACKBOX.md](UJI-BLACKBOX.md)) selesai.
 
-1. Selesaikan sisa hapus akun:
-   - tambahkan kasus black-box hapus akun ke `UJI-BLACKBOX.md`, termasuk 8 kasus staging;
-   - daftarkan alamat `/mobile/delete-account` di Play Console saat aplikasi didaftarkan.
+1. Selesaikan sisa hapus akun: daftarkan alamat `/mobile/delete-account` di Play Console saat aplikasi didaftarkan.
 2. Sampaikan ke pembimbing baris §4.1.3 #8. Baris itu ditambahkan atas persetujuan pengguna setelah daftar tertutup M-02
    disetujui.
 3. Lanjutkan Inkremen 5 (§5):

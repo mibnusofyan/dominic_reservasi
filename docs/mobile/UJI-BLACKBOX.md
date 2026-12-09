@@ -1,21 +1,28 @@
-# Uji Black-box Aplikasi Mobile: Inkremen 0–4
+# Uji Black-box Aplikasi Mobile: Inkremen 0–4 dan Hapus Akun (Inkremen 5)
 
-Dokumen ini berisi kasus uji black-box Inkremen 0 sampai 4 untuk RM3 skripsi "Pengembangan Aplikasi Mobile Reservasi
-Hotel Terintegrasi dengan Sistem Web Menggunakan Model Inkremental". Formatnya mengikuti
-[RENCANA-PENGEMBANGAN.md](RENCANA-PENGEMBANGAN.md) §6: ID, skenario, masukan, hasil yang diharapkan, hasil, dan status,
-ditambah kolom rujukan ke tes atau bukti. Kasus disusun dengan *equivalence partitioning* dan *boundary value analysis*
-dari baris "Black-box" dan "Selesai bila" tiap inkremen di §5.
+Dokumen ini berisi kasus uji black-box Inkremen 0 sampai 4, ditambah hapus akun (M-11) dari Inkremen 5, untuk RM3
+skripsi "Pengembangan Aplikasi Mobile Reservasi Hotel Terintegrasi dengan Sistem Web Menggunakan Model Inkremental".
+Formatnya mengikuti [RENCANA-PENGEMBANGAN.md](RENCANA-PENGEMBANGAN.md) §6: ID, skenario, masukan, hasil yang diharapkan,
+hasil, dan status, ditambah kolom rujukan ke tes atau bukti. Kasus disusun dengan *equivalence partitioning* dan
+*boundary value analysis* dari baris "Black-box" dan "Selesai bila" tiap inkremen di §5, dan untuk hapus akun dari bagian
+Black-box status hapus akun di §5.
 
 ## 1. Dasar pengujian
 
 | Bagian | Isi |
 | --- | --- |
-| Backend | `dominic-reservasi` commit `6e89647` (main per 8 Desember 2026): PHP 8.5.12, Laravel 13.45.0, Sanctum 4.5.0, Pest 5.3.5 |
-| Aplikasi | `dominic_app` commit `964f1a7` (main), Flutter 3.35.6. Tes dijalankan pada salinan bersih commit itu (`git archive`) |
-| Run Pest | 8 Desember 2026, 19.23–19.30 WIB: `DB_DATABASE=dominic_reservasi_test_blackbox php vendor/bin/pest tests/Feature/Api/Mobile --log-junit pest-mobile.xml`. Basis data uji dibuat khusus untuk run ini, terpisah dari basis data situs dan basis data uji lain |
-| Hasil Pest | 329 tes dari 14 berkas lulus, 1.711 asersi; 0 gagal, 0 dilewati; sekitar 7 menit |
-| Run Flutter | 8 Desember 2026: `flutter test --no-pub --file-reporter json:flutter-test.json` untuk seluruh `test/` |
-| Hasil Flutter | 446 tes lulus, 0 gagal, 8 dilewati, sekitar 3 menit. Yang dilewati adalah uji live `test/live_*_smoke_test.dart`, yang butuh server berjalan dan `--dart-define`; hasil terakhirnya ada di §8 |
+| Backend, Inkremen 0–4 | `dominic-reservasi` commit `6e89647` (main per 8 Desember 2026): PHP 8.5.12, Laravel 13.45.0, Sanctum 4.5.0, Pest 5.3.5 |
+| Aplikasi, Inkremen 0–4 | `dominic_app` commit `964f1a7` (main), Flutter 3.35.6. Tes dijalankan pada salinan bersih commit itu (`git archive`) |
+| Run Pest, Inkremen 0–4 | 8 Desember 2026, 19.23–19.30 WIB: `DB_DATABASE=dominic_reservasi_test_blackbox php vendor/bin/pest tests/Feature/Api/Mobile --log-junit pest-mobile.xml`. Basis data uji dibuat khusus untuk run ini, terpisah dari basis data situs dan basis data uji lain |
+| Hasil Pest, Inkremen 0–4 | 329 tes dari 14 berkas lulus, 1.711 asersi; 0 gagal, 0 dilewati; sekitar 7 menit |
+| Run Flutter, Inkremen 0–4 | 8 Desember 2026: `flutter test --no-pub --file-reporter json:flutter-test.json` untuk seluruh `test/` |
+| Hasil Flutter, Inkremen 0–4 | 446 tes lulus, 0 gagal, 8 dilewati, sekitar 3 menit. Yang dilewati adalah uji live `test/live_*_smoke_test.dart`, yang butuh server berjalan dan `--dart-define`; hasil terakhirnya ada di §9 |
+| Backend, hapus akun | `dominic-reservasi` commit `d6e6838` (main per 9 Desember 2026, setelah hapus akun dan catatan uji stagingnya di-merge), dengan versi PHP dan paket yang sama |
+| Aplikasi, hapus akun | `dominic_app` commit `895a501` (main), Flutter 3.35.6, juga pada salinan bersih (`git archive`) |
+| Run Pest, hapus akun | 9 Desember 2026, 11.36–11.38 WIB, serial: `DB_DATABASE=dominic_reservasi_test_blackbox_hapus php vendor/bin/pest` untuk lima berkas yang dirujuk §8 (`AccountDeletionTest.php`, `AccountDeletionPageTest.php`, `AccountGoogleTest.php`, `ContractTest.php`, dan `tests/Feature/Admin/CancelBookingTest.php`), dengan `--log-junit pest-hapus-akun.xml`. Basis data ujinya juga dibuat khusus untuk run ini. Aset Vite dibangun dulu dengan `npm ci` dan `npm run build`, seperti di CI, karena tes yang membuka halaman admin memuatnya; run pertama tanpa aset gagal di 4 tes itu karena manifest Vite tidak ditemukan |
+| Hasil Pest, hapus akun | 136 tes dari 5 berkas lulus, 655 asersi; 0 gagal, 0 dilewati; sekitar 1,5 menit. 69 di antaranya tes hapus akun; sisanya tes lain di berkas yang sama |
+| Run Flutter, hapus akun | 9 Desember 2026, 11.29–11.35 WIB: perintah yang sama untuk seluruh `test/` |
+| Hasil Flutter, hapus akun | 457 tes lulus, 0 gagal, 8 dilewati (uji live yang sama), sekitar 3,5 menit |
 
 Bukti uji di staging dan di server lokal ada di repo `dominic_app`, folder `docs/baseline/`. Dokumen ini tidak memuat data
 tamu, kunci akses, email, atau password. Bukti dirujuk lewat nama berkasnya.
@@ -28,25 +35,30 @@ tamu, kunci akses, email, atau password. Bukti dirujuk lewat nama berkasnya.
   8 malam, 59 dan 60 detik, atau 2.000 dan 2.001 karakter. Nilai batas yang diuji tercantum di tabel partisi tiap
   inkremen.
 - **Sumber kasus.**
-  - baris "Black-box" §5 untuk Inkremen 1–4, dan syarat "Selesai bila" untuk Inkremen 0;
-  - tes Pest di `tests/Feature/Api/Mobile/` dan tes aplikasi di `dominic_app/test/`;
+  - baris "Black-box" §5 untuk Inkremen 1–4, syarat "Selesai bila" untuk Inkremen 0, dan bagian Black-box status hapus
+    akun untuk Inkremen 5;
+  - tes Pest di `tests/Feature/Api/Mobile/` (untuk hapus akun ditambah satu tes panel admin) dan tes aplikasi di
+    `dominic_app/test/`;
+  - untuk hapus akun, tabel kasus di §5 laporan Flutter `docs/FLUTTER_API_INKREMEN_5_HAPUS_AKUN.md`;
   - bukti uji di staging.
 - **Kolom.**
   - *Masukan*: permintaan dan nilai yang dikirim, atau tindakan di layar aplikasi.
   - *Hasil yang diharapkan*: kode HTTP, kode galat kontrak, atau perilaku layar.
-  - *Hasil*: diisi dari run 8 Desember 2026. "Sesuai (Pest)", "Sesuai (Flutter)", atau "Sesuai (Pest, Flutter)" berarti
-    semua tes yang dirujuk lulus. Kasus yang hanya diuji manual di staging ditulis "manual di staging" beserta tanggalnya;
-    hasilnya diambil dari berkas bukti, bukan dari run 8 Desember. Bila uji manual menemukan masalah, selnya memuat
-    temuan dan perbaikannya; "Sesuai setelah perbaikan" berarti langkah yang sama diulang setelah perbaikan dan lulus.
+  - *Hasil*: diisi dari run 8 Desember 2026 untuk Inkremen 0–4 dan run 9 Desember 2026 untuk hapus akun (§1). "Sesuai
+    (Pest)", "Sesuai (Flutter)", atau "Sesuai (Pest, Flutter)" berarti semua tes yang dirujuk lulus. Kasus yang hanya
+    diuji manual di staging ditulis "manual di staging" beserta tanggalnya; hasilnya diambil dari berkas bukti, bukan dari
+    run otomatis. Bila uji manual menemukan masalah, selnya memuat temuan dan perbaikannya; "Sesuai setelah perbaikan"
+    berarti langkah yang sama diulang setelah perbaikan dan lulus.
   - *Status*: Lulus bila hasil sama dengan yang diharapkan, Gagal bila tidak.
 - **Rujukan.** Satu rujukan per baris di dalam sel:
-  - tes Pest: `` `NamaBerkas.php` › nama tes › `dataset` ``. Berkasnya di `tests/Feature/Api/Mobile/`. Nama tes ditulis
-    seperti argumen `it()`, didahului nama blok `describe()` bila ada. Tanpa dataset berarti semua dataset tes itu.
+  - tes Pest: `` `NamaBerkas.php` › nama tes › `dataset` ``. Berkasnya di `tests/Feature/Api/Mobile/`, kecuali yang
+    ditulis dengan path lengkap (`tests/Feature/Admin/CancelBookingTest.php`). Nama tes ditulis seperti argumen `it()`,
+    didahului nama blok `describe()` bila ada. Tanpa dataset berarti semua dataset tes itu.
   - tes Flutter: `` `test/nama_test.dart` › nama tes ``, di repo `dominic_app`. Nama tes ditulis lengkap seperti di laporan
     `flutter test`, dengan nama grupnya.
   - bukti: `` `docs/baseline/…` ``, di repo `dominic_app`.
-- **Tes yang tidak dijadikan kasus.** Lima tes Pest memeriksa bagian dalam sistem, bukan masukan dan keluaran API. Kelimanya
-  tetap lulus pada run di atas:
+- **Tes yang tidak dijadikan kasus.** Lima tes Pest Inkremen 0–4 memeriksa bagian dalam sistem, bukan masukan dan keluaran
+  API. Semua tes hapus akun dijadikan kasus. Kelima tes itu tetap lulus pada run 8 Desember 2026:
   - `FoundationTest.php` › tidak mencatat galat API yang memang diharapkan (isi log);
   - `FoundationTest.php` › memetakan galat HTTP lain ke kode kontrak (memanggil renderer galat langsung);
   - `AccountLoginTest.php` › menghapus token yang sudah sehari kedaluwarsa setiap malam (jadwal pembersihan);
@@ -468,22 +480,151 @@ sama.
 | BB4-32 | Menulis ulasan dari aplikasi ke staging | aplikasi Windows; booking uji lunas yang sudah check-out, dibuat untuk uji ini; 4 bintang dan komentar | ulasan terkirim dan muncul di panel admin sebagai Menunggu moderasi | Sesuai, manual di staging (2 Desember 2026) | Lulus | `docs/baseline/2026-12-02-api-ulasan-staging/staging-app.txt`<br>`docs/baseline/2026-12-02-api-ulasan-staging/staging-admin.txt`<br>`docs/baseline/2026-12-02-api-ulasan-staging/staging-booking.txt` |
 | BB4-33 | Ulasan setelah moderasi di staging | staf menampilkan dan membalas ulasan itu di panel admin | `GET /hotels/1/reviews` memuat ulasan dengan balasan dan `replied_at`; rating hotel 4,0 dari 1 ulasan; detail booking di aplikasi menampilkan balasan | Sesuai, manual di staging (2 Desember 2026) | Lulus | `docs/baseline/2026-12-02-api-ulasan-staging/staging-checks.txt`<br>`docs/baseline/2026-12-02-api-ulasan-staging/staging-app.txt`<br>`docs/baseline/2026-12-02-api-ulasan-staging/staging-admin.txt` |
 
-## 8. Belum diuji
+## 8. Inkremen 5 — Hapus akun (M-11)
+
+Inkremen 5 berisi UAT dan rilis (RENCANA §5). Fitur barunya hanya hapus akun (M-11):
+- `DELETE /me` dan `POST /me/deletion-code` (KONTRAK-API.md §7);
+- halaman web `/mobile/delete-account`, alamat yang didaftarkan di Play Console;
+- dialog Hapus Akun di halaman Profile aplikasi;
+- satu perubahan formulir Batalkan booking di panel admin (RENCANA §4.1.3 #8).
+
+Bagian ini hanya mencakup hapus akun. UAT belum dikerjakan; uji di HP dan bagian hapus akun yang belum diuji di staging
+tercatat di §9.
+
+Bagian Black-box status hapus akun §5: batas bayar 1 detik lagi dan tepat sekarang; check-out hari ini dan kemarin; booking
+kedaluwarsa, gagal, dan dibatalkan; password salah; permintaan ke-6 dalam semenit; kode 5 angka, 7 angka, dan berhuruf;
+kode pada detik ke-1.799 dan ke-1.800; kode baru pada detik ke-59 dan ke-60; kode salah ke-5; email 150 dan 151 karakter
+di halaman web; email yang tidak terdaftar.
+
+Kasus disusun dari tabel HA-API, HA-WEB, HA-APP, dan HA-STG di §5 laporan Flutter
+`docs/FLUTTER_API_INKREMEN_5_HAPUS_AKUN.md` (repo `dominic_app`):
+- Skenario yang diuji di API dan di aplikasi digabung menjadi satu kasus.
+- Nilai batas dipecah per nilai, seperti di bagian lain.
+- HA-STG-01 sampai 08 menjadi BB5-66 sampai BB5-73, dengan urutan yang sama.
+
+Waktu tes Pest dibekukan pada 30 November 2026 09.00 WIB, jadi "hari ini" di kasus berarti 30 November 2026.
+
+### 8.1 Partisi masukan
+
+| Variabel masukan | Kelas valid | Kelas tidak valid | Nilai batas yang diuji |
+| --- | --- | --- | --- |
+| Token | Bearer yang sah | tanpa token | — |
+| Password (akun berpassword) | benar, termasuk MD5 sistem lama | salah; tidak diisi: tanpa isian, `""`, atau `code` berisi spasi saja | — |
+| Cara konfirmasi | akun berpassword: password atau kode; akun tanpa password: kode | akun tanpa password: tanpa isian atau hanya password | — |
+| Kode email (6 angka) | kode hapus akun terakhir, sebelum 30 menit, sebelum 5 kali salah | 5 atau 7 angka; ada huruf; tidak pernah diminta; salah; salah yang ke-5; 30 menit atau lebih; kode verifikasi email | 5 dan 7 angka; percobaan salah ke-4 dan ke-5; 30 menit − 1 detik, 30 menit |
+| Jeda minta kode lagi (API dan halaman web) | 60 detik atau lebih | kurang dari 60 detik | 59, 60 detik |
+| Percobaan hapus per menit (satu member, satu IP) | sampai 5 | 6 atau lebih | 5, 6 |
+| Booking member | menunggu bayar yang batas bayarnya sudah lewat; kedaluwarsa, gagal, dibatalkan; lunas dengan check-out kemarin atau sebelumnya; booking aktif milik member lain | menunggu bayar sebelum batas bayar; lunas dengan check-out hari ini atau nanti, termasuk yang sedang menginap | batas bayar 1 detik lagi dan tepat sekarang; check-out hari ini dan kemarin |
+| Email akun saat minta kode | terisi | kosong | — |
+| Email di halaman web | alamat email sampai 150 karakter; huruf besar dan spasi di tepi dinormalkan | kosong; bukan alamat email; 151 karakter atau lebih | 150, 151 karakter |
+| Pemilik email di halaman web | member yang tidak dihapus | tidak terdaftar; akun yang sudah dihapus; keduanya dijawab sama tanpa mengirim email | — |
+| Persetujuan (halaman web dan aplikasi) | dicentang | tidak dicentang | — |
+| Saklar `MOBILE_API_ENABLED` | aktif | mati: halaman web 404 | — |
+| Isian kode di aplikasi | 6 angka | kurang dari 6 angka; huruf dibuang saat diketik | `12a45` (menjadi 4 angka), `123456` |
+| Sesi aplikasi | masuk | belum masuk: menu Hapus Akun tidak tampil | — |
+
+### 8.2 Kasus uji
+
+| ID | Skenario | Masukan | Hasil yang diharapkan | Hasil | Status | Rujukan |
+| --- | --- | --- | --- | --- | --- | --- |
+| BB5-01 | Hapus akun tanpa token | `DELETE /me` (sebagai `POST` dengan `X-HTTP-Method-Override: DELETE`) dan `POST /me/deletion-code`, tanpa `Authorization` | keduanya 401 dengan `Cache-Control: no-store, private`; `DELETE /me` dijawab `UNAUTHENTICATED` | Sesuai (Pest) | Lulus | `AccountDeletionTest.php` › membutuhkan token, dan jawabannya tidak boleh disimpan cache |
+| BB5-02 | Hapus dengan password benar | `DELETE /me` dengan password benar, tanpa booking aktif; di aplikasi, password dan centang persetujuan | 200 `{"data": null, "meta": {}}` dengan `no-store`. Member dihapus lunak, data pribadinya kosong, dan pilihan pemasaran mati. Token kedua perangkat, tautan Google, kode email, tautan atur password, dan kunci idempoten terhapus. Booking, salinan data tamu, dan pembayaran tetap. Pemberitahuan dikirim ke alamat email lama dalam bahasa permintaan. Aplikasi keluar dari Google tanpa `POST /auth/logout`, membuka Login dengan "Akun Anda sudah dihapus.", dan melupakan token | Sesuai (Pest, Flutter) | Lulus | `AccountDeletionTest.php` › menghapus akun dengan password: data pribadi dihapus, booking dan pembayarannya tetap<br>`ContractTest.php` › sama dengan contoh kontrak hapus akun › `account-deleted`<br>`test/account_flow_test.dart` › Delete Account the password deletes it and ends the session without logout |
+| BB5-03 | Password salah | password salah; di aplikasi, lalu password yang benar | 422 `VALIDATION_FAILED`, `fields.password` "Password salah."; akun dan tokennya tetap, tanpa email. Aplikasi menampilkan "Password salah." di dialog dan tetap masuk; password yang benar lalu menghapus akun | Sesuai (Pest, Flutter) | Lulus | `AccountDeletionTest.php` › menolak password yang salah tanpa menghapus apa pun<br>`ContractTest.php` › sama dengan contoh kontrak hapus akun › `error-validation-delete-account`<br>`test/account_flow_test.dart` › Delete Account a wrong password shows the server message and can be fixed |
+| BB5-04 | Password tidak diisi | akun berpassword: tanpa isian; `password` `""`; `code` berisi spasi saja | 422 `VALIDATION_FAILED`, `fields.password`; akun tetap | Sesuai (Pest) | Lulus | `AccountDeletionTest.php` › akun berpassword harus mengirim password atau kode |
+| BB5-05 | Password MD5 sistem lama | member impor dengan hash MD5, password benar | 200; akun dihapus | Sesuai (Pest) | Lulus | `AccountDeletionTest.php` › menerima password MD5 dari sistem lama |
+| BB5-06 | Menunggu bayar, batas bayar 1 detik lagi | booking `pending` dengan `expires_at` 09.00.01, satu detik setelah waktu permintaan | 409 `ACCOUNT_HAS_ACTIVE_BOOKINGS`, "Akun belum bisa dihapus karena masih ada booking yang menunggu pembayaran atau belum selesai menginap.", dengan `booking_codes` berisi kode booking itu; akun dan tokennya tetap, tanpa email | Sesuai (Pest) | Lulus | `AccountDeletionTest.php` › menolak hapus akun selama ada booking aktif › `menunggu bayar, batas bayar 1 detik lagi`<br>`ContractTest.php` › sama dengan contoh kontrak hapus akun › `error-account-has-active-bookings` |
+| BB5-07 | Menunggu bayar, batas bayar tepat sekarang | `expires_at` 09.00.00, sama dengan waktu permintaan | 200; akun dihapus, booking tetap | Sesuai (Pest) | Lulus | `AccountDeletionTest.php` › menghapus akun bila bookingnya sudah tidak aktif › `menunggu bayar, batas bayar tepat sekarang` |
+| BB5-08 | Lunas, check-out hari ini | booking lunas, menginap 29–30 November | 409 `ACCOUNT_HAS_ACTIVE_BOOKINGS` | Sesuai (Pest) | Lulus | `AccountDeletionTest.php` › menolak hapus akun selama ada booking aktif › `lunas, check-out hari ini` |
+| BB5-09 | Lunas, check-out kemarin | booking lunas, menginap 28–29 November | 200 | Sesuai (Pest) | Lulus | `AccountDeletionTest.php` › menghapus akun bila bookingnya sudah tidak aktif › `lunas, check-out kemarin` |
+| BB5-10 | Lunas, sedang atau akan menginap | booking lunas dengan check-in hari ini; dengan check-in 20 Desember | 409 | Sesuai (Pest) | Lulus | `AccountDeletionTest.php` › menolak hapus akun selama ada booking aktif › `lunas, sedang menginap`, `lunas, menginap bulan depan` |
+| BB5-11 | Booking yang sudah tidak berjalan | booking kedaluwarsa, gagal, atau dibatalkan | 200; booking tetap | Sesuai (Pest) | Lulus | `AccountDeletionTest.php` › menghapus akun bila bookingnya sudah tidak aktif › `kedaluwarsa`, `gagal`, `dibatalkan` |
+| BB5-12 | Beberapa booking aktif | booking menunggu bayar (check-in 10 Desember), booking lunas (check-in 20 Desember), booking lunas lampau, dan password salah | 409 dengan `booking_codes` urut tanggal check-in, tanpa booking lampau; booking diperiksa sebelum password. Aplikasi menampilkan pesan dan kedua kode di dialog; sesi dan token tetap, tanpa keluar dari Google; Batal menutup dialog | Sesuai (Pest, Flutter) | Lulus | `AccountDeletionTest.php` › menyebut semua booking aktif urut tanggal check-in, sebelum memeriksa password<br>`test/account_flow_test.dart` › Delete Account a booking still running keeps the account and lists it<br>`test/api_account_contract_test.dart` › API account repositories a booking still running keeps the account, with its codes |
+| BB5-13 | Booking aktif milik member lain | member lain punya booking lunas yang belum check-out | 200 | Sesuai (Pest) | Lulus | `AccountDeletionTest.php` › booking aktif member lain tidak menahan penghapusan |
+| BB5-14 | Galat hapus akun dalam bahasa Inggris | `Accept-Language: en`; password salah; lalu ada booking aktif | "The password is incorrect."; 409 "Your account cannot be deleted yet because a booking is still awaiting payment or its stay has not ended." | Sesuai (Pest) | Lulus | `AccountDeletionTest.php` › menjawab dalam bahasa Inggris bila diminta |
+| BB5-15 | Batas percobaan hapus | 5 password salah dalam semenit, lalu password benar; semenit kemudian password benar lagi | ke-1 sampai ke-5: 422; ke-6: 429 `RATE_LIMITED` dan akun tetap; semenit kemudian 200 | Sesuai (Pest) | Lulus | `AccountDeletionTest.php` › membatasi 5 percobaan per menit |
+| BB5-16 | Akses setelah akun dihapus | token lama dari dua perangkat; masuk API dengan email dan password lama; masuk di situs hotel | kedua token 401; masuk 401 `INVALID_CREDENTIALS`; situs menolak dengan "Email atau password salah." | Sesuai (Pest) | Lulus | `AccountDeletionTest.php` › setelah akun dihapus, token lama ditolak dan email serta password lama tidak bisa dipakai masuk<br>`AccountDeletionTest.php` › setelah akun dihapus, member tidak bisa masuk ke situs hotel |
+| BB5-17 | Mendaftar lagi dengan email akun yang dihapus | daftar lalu verifikasi kode dengan email itu | 202 lalu 201; member baru dengan id lain, tanpa booking; booking akun lama tetap di akun lama | Sesuai (Pest) | Lulus | `AccountDeletionTest.php` › email akun yang dihapus bisa mendaftar lagi sebagai akun baru tanpa riwayat |
+| BB5-18 | Masuk Google lagi setelah akun Google dihapus | akun tanpa password dihapus dengan kode, lalu `POST /auth/google` dengan ID token akun Google yang sama | 201, `meta.new_member` true; member baru dengan id lain, tertaut ke akun Google itu | Sesuai (Pest) | Lulus | `AccountGoogleTest.php` › membuat member baru tanpa riwayat bila akun Google itu dihapus pemiliknya lewat DELETE /me (M-11) |
+| BB5-19 | Ulasan dari akun yang dihapus | ulasan yang tampil dengan nama depan dan inisial penulis, lalu akunnya dihapus | `GET /hotels/{id}/reviews` menampilkan ulasan itu dengan nama "Tamu", komentarnya tetap | Sesuai (Pest) | Lulus | `AccountDeletionTest.php` › ulasan dari akun yang dihapus tetap tampil dengan nama Tamu |
+| BB5-20 | Booking akun yang dihapus di panel admin | booking lunas lampau milik member yang lalu menghapus akunnya; staf booking membuka daftar dan detail booking | daftar memuat kode, nama tamu, Lunas, dan total; detail menampilkan salinan nama dan email tamu, dengan Akun member "(akun sudah dihapus)" | Sesuai (Pest) | Lulus | `AccountDeletionTest.php` › booking akun yang dihapus tetap ada di panel admin, dengan keterangan akun sudah dihapus |
+| BB5-21 | Formulir Batalkan booking untuk akun yang dihapus (RENCANA §4.1.3 #8) | booking lunas yang check-out-nya lewat 5 hari, lalu akun membernya dihapus; staf membatalkan booking itu | formulir tanpa kotak email, dengan catatan "Email pemberitahuan tidak dikirim karena akun member tamu ini sudah dihapus."; booking dibatalkan dengan pesan "Booking dibatalkan tanpa email ke tamu.", riwayat mencatat tanpa email, dan tidak ada email terkirim | Sesuai (Pest) | Lulus | `tests/Feature/Admin/CancelBookingTest.php` › tidak menawarkan email pemberitahuan bila akun member tamu sudah dihapus |
+| BB5-22 | Hapus akun Google tanpa password dengan kode | `POST /me/deletion-code`, lalu `DELETE /me` dengan kode dari email; di aplikasi, Kirim Kode, kode 6 angka, dan centang | 202 PendingCode dengan `no-store`: `expires_at` 30 menit dan `resend_available_at` 60 detik lagi; email kode hapus akun dalam bahasa permintaan; lalu 200, dan akun, tautan Google, serta kodenya terhapus. Aplikasi menampilkan isian kode setelah Kirim Kode, lalu menghapus akun dan membuka Login | Sesuai (Pest, Flutter) | Lulus | `AccountDeletionTest.php` › menghapus akun Google tanpa password dengan kode dari email<br>`test/account_flow_test.dart` › Delete Account a Google-only account confirms with the emailed code<br>`test/api_account_contract_test.dart` › API account repositories deleting the account sends DELETE /me as POST with the password or code |
+| BB5-23 | Akun berpassword memakai kode | kode benar dan password salah | 200; password tidak diperiksa | Sesuai (Pest) | Lulus | `AccountDeletionTest.php` › akun berpassword juga boleh memakai kode dari email; passwordnya tidak diperiksa |
+| BB5-24 | Akun tanpa password tanpa kode | tanpa isian; hanya password | 422 `VALIDATION_FAILED`, `fields.code` | Sesuai (Pest) | Lulus | `AccountDeletionTest.php` › akun tanpa password harus mengirim kode |
+| BB5-25 | Kode 5 angka | `12345` | 422, `fields.code` "Kode terdiri dari 6 angka." | Sesuai (Pest) | Lulus | `AccountDeletionTest.php` › memeriksa format kode › `5 digit` |
+| BB5-26 | Kode 7 angka | `1234567` | 422, `fields.code` "Kode terdiri dari 6 angka." | Sesuai (Pest) | Lulus | `AccountDeletionTest.php` › memeriksa format kode › `7 digit` |
+| BB5-27 | Kode berhuruf | `12a456`; di aplikasi, `12a45` | 422, `fields.code` "Kode terdiri dari 6 angka."; aplikasi hanya menerima angka, jadi `12a45` menjadi 4 angka dan tombol Hapus Akun tetap nonaktif | Sesuai (Pest, Flutter) | Lulus | `AccountDeletionTest.php` › memeriksa format kode › `ada huruf`<br>`test/account_flow_test.dart` › Delete Account a Google-only account confirms with the emailed code |
+| BB5-28 | Kode yang tidak pernah diminta | kode 6 angka tanpa `POST /me/deletion-code` sebelumnya | 422 `CODE_EXPIRED` | Sesuai (Pest) | Lulus | `AccountDeletionTest.php` › menolak kode yang tidak pernah diminta |
+| BB5-29 | Kode salah ke-1 sampai ke-4 | empat kode salah berturut-turut | 422 `CODE_INVALID`, "Kode salah." | Sesuai (Pest) | Lulus | `AccountDeletionTest.php` › kode salah ke-1 sampai ke-4 dijawab CODE_INVALID, yang ke-5 membuat kode tidak berlaku |
+| BB5-30 | Kode salah ke-5 | kode salah kelima; semenit kemudian kode yang benar | 422 `CODE_EXPIRED`; kode yang benar pun `CODE_EXPIRED`; akun tetap | Sesuai (Pest) | Lulus | `AccountDeletionTest.php` › kode salah ke-1 sampai ke-4 dijawab CODE_INVALID, yang ke-5 membuat kode tidak berlaku |
+| BB5-31 | Kode 30 menit − 1 detik | kode benar, 1.799 detik setelah dikirim | 200 | Sesuai (Pest) | Lulus | `AccountDeletionTest.php` › kode berlaku 30 menit › `29 menit 59 detik` |
+| BB5-32 | Kode tepat 30 menit | kode benar, 1.800 detik setelah dikirim | 422 `CODE_EXPIRED` | Sesuai (Pest) | Lulus | `AccountDeletionTest.php` › kode berlaku 30 menit › `tepat 30 menit` |
+| BB5-33 | Minta kode lagi pada detik ke-59 | `POST /me/deletion-code` 59 detik setelah kode pertama; di aplikasi, Kirim Ulang Kode | 429 `RATE_LIMITED` dengan `Retry-After: 1`; aplikasi menampilkan pesan jeda dari server, dan isian kode tetap | Sesuai (Pest, Flutter) | Lulus | `AccountDeletionTest.php` › kode baru bisa diminta 60 detik setelah kode sebelumnya<br>`test/account_flow_test.dart` › Delete Account a Google-only account confirms with the emailed code |
+| BB5-34 | Minta kode lagi pada detik ke-60 | `POST /me/deletion-code` 60 detik setelah kode pertama, lalu `DELETE /me` dengan kode terbaru | 202 dan kode kedua dikirim; kode terbaru menghapus akun | Sesuai (Pest) | Lulus | `AccountDeletionTest.php` › kode baru bisa diminta 60 detik setelah kode sebelumnya |
+| BB5-35 | Kode untuk tujuan lain | kode verifikasi email | 422 `CODE_EXPIRED`; akun tetap | Sesuai (Pest) | Lulus | `AccountDeletionTest.php` › tidak menerima kode untuk tujuan lain |
+| BB5-36 | Minta kode saat ada booking aktif | `POST /me/deletion-code`, member punya booking lunas yang belum check-out | 409 `ACCOUNT_HAS_ACTIVE_BOOKINGS` dengan `booking_codes`; tidak ada kode yang dibuat dan tidak ada email | Sesuai (Pest) | Lulus | `AccountDeletionTest.php` › tidak mengirim kode selama ada booking aktif |
+| BB5-37 | Minta kode untuk akun tanpa email | `POST /me/deletion-code` | 422, `fields.email` "Akun ini belum punya email. Tambahkan email lewat profil di situs."; tidak ada email | Sesuai (Pest) | Lulus | `AccountDeletionTest.php` › akun tanpa email tidak bisa meminta kode |
+| BB5-38 | Menu Hapus Akun tanpa sesi | buka Profile tanpa masuk | tidak ada menu Hapus Akun | Sesuai (Flutter) | Lulus | `test/account_flow_test.dart` › Delete Account signed out, Profile offers no deletion |
+| BB5-39 | Isian dialog belum lengkap | buka Hapus Akun; tanpa isian; password tanpa centang | dialog menjelaskan data yang dihapus dan yang disimpan; tombol Hapus Akun nonaktif sampai password terisi dan persetujuan dicentang | Sesuai (Flutter) | Lulus | `test/account_flow_test.dart` › Delete Account the password deletes it and ends the session without logout |
+| BB5-40 | Tombol Hapus Akun ditekan dua kali | tekan lagi saat permintaan berjalan | hanya satu permintaan dikirim; tombol menampilkan "Menghapus…"; Batal nonaktif | Sesuai (Flutter) | Lulus | `test/account_flow_test.dart` › Delete Account a second tap while deleting sends nothing |
+| BB5-41 | DELETE lewat POST | `DELETE /me` langsung, dan `POST /me` dengan `X-HTTP-Method-Override: DELETE`; di aplikasi dengan `ApiClient` sungguhan, server menjawab 409 lalu 200 | keduanya 200 `data: null`. Aplikasi mengirim kedua permintaan sebagai `POST /api/mobile/v1/me` dengan header itu, token Bearer, dan password. Setelah 409 kode booking tampil dan sesi tetap; setelah 200 Login terbuka dengan "Akun Anda sudah dihapus." dan token dilupakan | Sesuai (Pest, Flutter) | Lulus | `ContractTest.php` › sama dengan contoh kontrak hapus akun › `account-deleted`<br>`AccountDeletionTest.php` › menghapus akun dengan password: data pribadi dihapus, booking dan pembayarannya tetap<br>`test/account_flow_test.dart` › Session through the real ApiClient Delete Account travels as POST, shows a 409, then deletes<br>`test/api_account_contract_test.dart` › API account repositories deleting the account sends DELETE /me as POST with the password or code |
+| BB5-42 | Hapus akun tanpa jaringan | `deleteAccount` saat koneksi putus | gagal sebagai kegagalan jaringan (`NetworkFailure`) yang bisa ditangkap, tanpa galat lain | Sesuai (Flutter) | Lulus | `test/api_account_contract_test.dart` › API account repositories offline, deleteAccount fails as a void future catchError can ignore |
+| BB5-43 | Contoh kontrak hapus akun di aplikasi | tiga contoh kontrak hapus akun; 409 tanpa `booking_codes` | ketiganya ada dan berbentuk data atau galat; 409 menjadi kegagalan booking aktif beserta kode bookingnya, juga tanpa `booking_codes`; 422 menjadi galat isian `password` "Password salah." | Sesuai (Flutter) | Lulus | `test/api_contract_test.dart` › Every contract example is present and is a data or error body<br>`test/api_account_contract_test.dart` › ApiClient sessions maps every account error code |
+| BB5-44 | Dialog Hapus Akun dalam bahasa Inggris | pilih bahasa Inggris; server menjawab 409 tanpa pesan | judul, penjelasan, label, dan tombol berbahasa Inggris; pesan cadangan booking aktif berbahasa Inggris | Sesuai (Flutter) | Lulus | `test/english_translation_test.dart` › Screens follow the chosen language Delete Account is English in English<br>`test/english_translation_test.dart` › Every Indonesian text of the domain layer has its English the failures' fallback messages |
+| BB5-45 | Halaman web saat API dimatikan | `MOBILE_API_ENABLED=false`; `GET /mobile/delete-account`, `POST /mobile/delete-account`, dan `POST /mobile/delete-account/confirm` | 404 di ketiga alamat; tidak ada email | Sesuai (Pest) | Lulus | `AccountDeletionPageTest.php` › tidak ada selama API mobile dimatikan |
+| BB5-46 | Halaman awal | `GET /mobile/delete-account` | 200 dengan `Cache-Control: no-store, private` dan `noindex`; judul "Hapus akun — {nama aplikasi}"; bagian Cara menghapus akun, Data yang dihapus, Data yang tetap disimpan, dan Sebelum menghapus berurutan; tautan ke bagian 7 kebijakan privasi; isian email | Sesuai (Pest) | Lulus | `AccountDeletionPageTest.php` › menjelaskan cara dan akibat menghapus akun, dengan form email |
+| BB5-47 | Email member | email member dengan huruf besar dan spasi di tepi | 200, langkah kode dengan email dalam huruf kecil; kode hapus akun dikirim dalam bahasa Indonesia | Sesuai (Pest) | Lulus | `AccountDeletionPageTest.php` › mengirim kode ke email member lalu menampilkan langkah kode |
+| BB5-48 | Email tidak terdaftar atau akun sudah dihapus | email yang tidak terdaftar; email akun yang sudah dihapus | langkah kode yang sama dengan email member; tidak ada email terkirim | Sesuai (Pest) | Lulus | `AccountDeletionPageTest.php` › menjawab sama untuk email yang tidak dipakai member, tanpa mengirim email |
+| BB5-49 | Email kosong atau tidak valid | `""`; `bukan-email` | 422 di langkah email: "Email wajib diisi."; "Email harus berupa alamat email yang benar."; tidak ada email | Sesuai (Pest) | Lulus | `AccountDeletionPageTest.php` › memeriksa email › `kosong`, `bukan email` |
+| BB5-50 | Email 150 karakter | alamat email 150 karakter | 200, langkah kode | Sesuai (Pest) | Lulus | `AccountDeletionPageTest.php` › memeriksa email › `150 karakter` |
+| BB5-51 | Email 151 karakter | alamat email 151 karakter | 422, "Email paling banyak 150 karakter." | Sesuai (Pest) | Lulus | `AccountDeletionPageTest.php` › memeriksa email › `151 karakter` |
+| BB5-52 | Minta kode lagi pada detik ke-59 di halaman web | email yang sama, 59 detik setelah kode pertama | langkah kode dengan "Kode baru bisa diminta lagi dalam 1 detik.", tanpa email baru | Sesuai (Pest) | Lulus | `AccountDeletionPageTest.php` › selama jeda 60 detik, langsung ke langkah kode tanpa mengirim kode baru |
+| BB5-53 | Minta kode lagi pada detik ke-60 di halaman web | email yang sama, 60 detik setelah kode pertama | kode baru dikirim | Sesuai (Pest) | Lulus | `AccountDeletionPageTest.php` › selama jeda 60 detik, langsung ke langkah kode tanpa mengirim kode baru |
+| BB5-54 | Hapus lewat halaman web dengan kode benar | kode dari email dan persetujuan dicentang | 200 "Akun sudah dihapus" tanpa formulir, dengan `no-store`; profil dianonimkan, token dan kode terhapus, booking tetap; pemberitahuan ke email lama; kode yang sama lalu ditolak dengan "Kode sudah tidak berlaku. Minta kode baru." | Sesuai (Pest) | Lulus | `AccountDeletionPageTest.php` › menghapus akun setelah kode dan persetujuan benar, seperti DELETE /me |
+| BB5-55 | Persetujuan tidak dicentang | kode benar tanpa `confirm` | 422 di langkah kode, "Centang persetujuan untuk menghapus akun."; akun tetap dan percobaan kode tidak terpakai | Sesuai (Pest) | Lulus | `AccountDeletionPageTest.php` › meminta kode 6 angka dan centang persetujuan tanpa memakai percobaan kode › `tanpa centang` |
+| BB5-56 | Kode kosong atau bukan 6 angka di halaman web | kode kosong; `12345`; `1234567`; `12a456` | 422 di langkah kode: "Kode wajib diisi.", lalu "Kode terdiri dari 6 angka." untuk tiga lainnya; akun tetap dan percobaan kode tidak terpakai | Sesuai (Pest) | Lulus | `AccountDeletionPageTest.php` › meminta kode 6 angka dan centang persetujuan tanpa memakai percobaan kode › `kode kosong`, `kode 5 angka`, `kode 7 angka`, `kode dengan huruf` |
+| BB5-57 | Email tidak valid di langkah kode | `email` berisi `bukan-email` saat mengirim kode | 422, kembali ke langkah email dengan "Email harus berupa alamat email yang benar." | Sesuai (Pest) | Lulus | `AccountDeletionPageTest.php` › kembali ke langkah email bila email di langkah kode tidak sah |
+| BB5-58 | Kode salah ke-1 sampai ke-4 di halaman web | empat kode salah berturut-turut | 422, "Kode salah." | Sesuai (Pest) | Lulus | `AccountDeletionPageTest.php` › menolak kode yang salah, dan setelah 5 kali salah kodenya tidak berlaku |
+| BB5-59 | Kode salah ke-5 di halaman web | kode salah kelima; semenit kemudian kode yang benar | keduanya 422 "Kode sudah tidak berlaku. Minta kode baru."; akun tetap | Sesuai (Pest) | Lulus | `AccountDeletionPageTest.php` › menolak kode yang salah, dan setelah 5 kali salah kodenya tidak berlaku |
+| BB5-60 | Kode 30 menit − 1 detik di halaman web | kode benar, 1.799 detik setelah dikirim | 200 | Sesuai (Pest) | Lulus | `AccountDeletionPageTest.php` › kode berlaku 30 menit › `29 menit 59 detik` |
+| BB5-61 | Kode tepat 30 menit di halaman web | kode benar, 1.800 detik setelah dikirim | 422 | Sesuai (Pest) | Lulus | `AccountDeletionPageTest.php` › kode berlaku 30 menit › `tepat 30 menit` |
+| BB5-62 | Kode untuk email yang tidak menerima kode | email yang tidak terdaftar dan kode 6 angka | 422 "Kode salah.", sama dengan kode yang salah | Sesuai (Pest) | Lulus | `AccountDeletionPageTest.php` › menjawab kode untuk email yang tidak dipakai member seperti kode yang salah |
+| BB5-63 | Kode untuk tujuan lain di halaman web | kode verifikasi email dari aplikasi | 422 "Kode sudah tidak berlaku. Minta kode baru."; akun tetap | Sesuai (Pest) | Lulus | `AccountDeletionPageTest.php` › tidak menerima kode dari aplikasi untuk tujuan lain |
+| BB5-64 | Booking aktif di halaman web | email member yang punya dua booking lunas yang belum check-out, lalu kode benar | langkah email tetap mengirim kode; 409 "Akun belum bisa dihapus" dengan kode kedua booking urut check-in, tanpa formulir; akun dan emailnya tetap, tanpa pemberitahuan | Sesuai (Pest) | Lulus | `AccountDeletionPageTest.php` › menolak penghapusan selama masih ada booking aktif, setelah kode terbukti |
+| BB5-65 | Halaman web dalam bahasa Inggris | `Accept-Language: en-US,en;q=0.9` | halaman `lang="en"` dengan teks Inggris dan tautan kebijakan privasi bahasa Inggris; email kode dan pemberitahuan berbahasa Inggris; "Your account has been deleted" | Sesuai (Pest) | Lulus | `AccountDeletionPageTest.php` › memakai bahasa Inggris bila browser memintanya |
+| BB5-66 | Rute hapus akun di staging, tanpa akun | `GET /mobile/delete-account` tanpa kata sandi situs; `POST /me` dengan `X-HTTP-Method-Override: DELETE` dan `POST /me/deletion-code`, tanpa token | halaman 200 "Hapus akun — Dominic Groups"; kedua endpoint 401 `UNAUTHENTICATED` | Sesuai, manual di staging (9 Desember 2026) | Lulus | `docs/baseline/2026-12-09-api-hapus-akun-staging/staging-checks.txt` |
+| BB5-67 | Hapus dari aplikasi saat booking menunggu bayar | aplikasi Windows; booking `DM-QE69VF` dari aplikasi dengan batas bayar 10.08 WIB; password dan centang | pesan "Akun belum bisa dihapus…" dengan `DM-QE69VF`; tetap masuk; di panel admin booking tetap tertaut ke akun | Sesuai, manual di staging (9 Desember 2026) | Lulus | `docs/baseline/2026-12-09-api-hapus-akun-staging/staging-app.txt`<br>`docs/baseline/2026-12-09-api-hapus-akun-staging/staging-admin.txt` |
+| BB5-68 | Hapus lewat halaman web saat booking menunggu bayar | email member yang sama, kode dari log server, centang | "Akun belum bisa dihapus" dengan `DM-QE69VF`; akun tetap | Sesuai, manual di staging (9 Desember 2026) | Lulus | `docs/baseline/2026-12-09-api-hapus-akun-staging/staging-app.txt` |
+| BB5-69 | Booking kedaluwarsa tidak menahan | penjadwal mengubah `DM-QE69VF` menjadi Kedaluwarsa pukul 10.09 WIB; hapus dari aplikasi dengan password dan centang | aplikasi kembali ke Login dengan "Akun Anda sudah dihapus." | Sesuai, manual di staging (9 Desember 2026) | Lulus | `docs/baseline/2026-12-09-api-hapus-akun-staging/staging-app.txt`<br>`docs/baseline/2026-12-09-api-hapus-akun-staging/staging-admin.txt` |
+| BB5-70 | Masuk dengan akun yang sudah dihapus | email dan password lama di aplikasi | ditolak | Sesuai, manual di staging (9 Desember 2026) | Lulus | `docs/baseline/2026-12-09-api-hapus-akun-staging/staging-app.txt` |
+| BB5-71 | Panel admin setelah akun dihapus | detail `DM-QE69VF` | booking dan salinan data tamunya tetap; Akun member "(akun sudah dihapus)"; pelaku di riwayat status "Akun yang sudah dihapus" | Sesuai, manual di staging (9 Desember 2026) | Lulus | `docs/baseline/2026-12-09-api-hapus-akun-staging/staging-admin.txt` |
+| BB5-72 | Mendaftar lagi dengan email yang sama | daftar dengan email akun yang sudah dihapus | berhasil sebagai akun baru; riwayat booking di aplikasi kosong | Sesuai, manual di staging (9 Desember 2026) | Lulus | `docs/baseline/2026-12-09-api-hapus-akun-staging/staging-app.txt` |
+| BB5-73 | Hapus akun baru lewat halaman web | email akun baru, kode dari log server, centang | "Akun sudah dihapus"; aplikasi yang masih masuk dengan akun itu meminta login lagi; daftar Semua member tidak memuat member yang terdaftar 9 Desember | Sesuai, manual di staging (9 Desember 2026) | Lulus | `docs/baseline/2026-12-09-api-hapus-akun-staging/staging-app.txt`<br>`docs/baseline/2026-12-09-api-hapus-akun-staging/staging-admin.txt` |
+
+## 9. Belum diuji
 
 Bagian berikut belum diuji dan tidak dihitung di ringkasan.
 
-- **Uji di HP Android** (Inkremen 1–4): tampilan di HP, halaman Doku di Custom Tabs, deep link `dominic://bookings/{kode}`
-  dari halaman kembali, dan polling saat aplikasi di latar. Di Windows skema `dominic://` tidak didaftarkan, jadi status
-  bayar di desktop dipastikan lewat polling (BB3-89, BB3-90). Uji di HP termasuk pekerjaan Inkremen 5.
+- **Uji di HP Android** (Inkremen 1–4 dan hapus akun): tampilan di HP, halaman Doku di Custom Tabs, deep link
+  `dominic://bookings/{kode}` dari halaman kembali, polling saat aplikasi di latar, dan dialog Hapus Akun. Di Windows
+  skema `dominic://` tidak didaftarkan, jadi status bayar di desktop dipastikan lewat polling (BB3-89, BB3-90). Uji di HP
+  termasuk pekerjaan Inkremen 5.
 - **Login Google di HP** (Inkremen 2): menunggu client OAuth Android dan Web dari hotel (M-14). Di staging baru diuji
   penolakan token palsu (BB2-91).
+- **Kode hapus akun dari aplikasi di staging** (hapus akun): akun tanpa password hanya lahir dari login Google, yang
+  menunggu M-14, jadi alur Kirim Kode di dialog Hapus Akun belum dicoba di staging. Alur itu diuji lewat tes Pest dan
+  Flutter (BB5-22 sampai BB5-37). Kode hapus akun sendiri sudah dipakai di staging lewat halaman web (BB5-68, BB5-73).
+- **Catatan formulir Batalkan dan ulasan "Tamu" di staging** (hapus akun): tidak dicoba di staging karena pengguna memilih
+  member uji baru, supaya member staging lama beserta booking dan ulasannya tetap utuh. Keduanya diuji lewat tes Pest
+  (BB5-19, BB5-21). Catatan formulir Batalkan juga diperiksa di panel admin lokal pada 9 Desember 2026
+  (`docs/baseline/2026-12-08-api-hapus-akun/uji-asap-lokal.txt`).
 - **Beranda situs hotel di staging** (Inkremen 4): host hotel staging belum terdaftar di DNS. Penggantinya
   `GET /hotels/{id}/reviews` di staging (BB4-33), beranda situs di server lokal
   (`docs/baseline/2026-12-02-api-ulasan/site-check.txt`), dan tes Pest (BB4-25).
 - **Data staging Inkremen 1**: staging belum punya acara, promo, dan tarif extrabed untuk tanggal uji, dan sebelum
   Inkremen 4 belum punya ulasan yang tampil. Bagian itu hanya diuji lewat contoh kontrak dan tes Pest (BB1-31 sampai
   BB1-40).
-- **Uji live Flutter**: delapan tes yang dilewati pada run 8 Desember butuh server yang berjalan. Hasil terakhirnya:
+- **Uji live Flutter**: delapan tes yang dilewati pada run 8 dan 9 Desember butuh server yang berjalan. Hasil terakhirnya:
 
   | Tes | Server lokal | Staging |
   | --- | --- | --- |
@@ -495,9 +636,13 @@ Bagian berikut belum diuji dan tidak dihitung di ringkasan.
   Uji layar `integration_test/live_*_test.dart` di Windows tidak termasuk `flutter test`; buktinya ada di
   `windows-live.txt` tiap folder bukti di atas.
 
-## 9. Ringkasan
+  Hapus akun tidak punya uji live maupun uji layar `integration_test`. Penggantinya uji asap API, panel admin, dan
+  halaman web ke server lokal (`docs/baseline/2026-12-08-api-hapus-akun/uji-asap-lokal.txt`), lalu uji manual aplikasi
+  Windows di staging (BB5-66 sampai BB5-73).
 
-Run 8 Desember 2026 dan bukti staging 1–2 Desember 2026:
+## 10. Ringkasan
+
+Run 8 Desember 2026 (Inkremen 0–4), run 9 Desember 2026 (hapus akun), dan bukti staging 1–2 dan 9 Desember 2026:
 
 | Inkremen | Jumlah kasus | Diuji ulang otomatis | Manual di staging | Lulus | Gagal |
 | --- | --- | --- | --- | --- | --- |
@@ -506,10 +651,21 @@ Run 8 Desember 2026 dan bukti staging 1–2 Desember 2026:
 | 2 — Akun dan profil | 93 | 90 | 3 | 93 | 0 |
 | 3 — Pemesanan dan pembayaran | 92 | 86 | 6 | 92 | 0 |
 | 4 — Ulasan dan keanggotaan | 33 | 30 | 3 | 33 | 0 |
-| **Jumlah** | **283** | **269** | **14** | **283** | **0** |
+| 5 — Hapus akun (M-11) | 73 | 65 | 8 | 73 | 0 |
+| **Jumlah** | **356** | **334** | **22** | **356** | **0** |
 
-Tidak ada kasus yang gagal. Kasus otomatis merujuk 177 dari 182 tes Pest (semua datasetnya) dan 142 tes Flutter; lima tes
-Pest sisanya disebut di §2. Uji manual di staging menemukan tiga masalah, semuanya di Inkremen 2 dan sudah diperbaiki:
+Tidak ada kasus yang gagal.
+- Kasus otomatis Inkremen 0–4 merujuk 177 dari 182 tes Pest (semua datasetnya) dan 142 tes Flutter; lima tes Pest
+  sisanya disebut di §2.
+- Kasus otomatis hapus akun merujuk semua 45 tes Pest hapus akun, atau 69 run bila datasetnya dihitung:
+  - 27 di `AccountDeletionTest.php`;
+  - 15 di `AccountDeletionPageTest.php`;
+  - masing-masing satu di `AccountGoogleTest.php`, `ContractTest.php`, dan `tests/Feature/Admin/CancelBookingTest.php`.
+
+  Kasus itu juga merujuk 14 tes Flutter: 11 tes baru dan 3 tes lama yang kini juga mencakup hapus akun.
+- Uji manual hapus akun di staging tidak menemukan masalah.
+
+Uji manual Inkremen 0–4 di staging menemukan tiga masalah, semuanya di Inkremen 2 dan sudah diperbaiki:
 
 - 401 tanpa token belum `no-store` (BB2-91). Kini diuji di BB2-13.
 - Dialog konfirmasi Daftar gagal tampil di jendela lebar (BB2-92).

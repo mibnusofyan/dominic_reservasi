@@ -695,8 +695,28 @@ PR per repo per inkremen. Gerbang: `composer check` di Laravel; `flutter analyze
     - Salah ke-5 membuat kode tidak berlaku.
   - Halaman web: email 150 karakter diterima dan 151 ditolak. Email yang tidak terdaftar dijawab sama, tanpa mengirim
     email.
-- **Selesai bila (bagian hapus akun):** tes dan uji asap lokal terpenuhi. Setelah akun dihapus, login gagal dan booking
-  lamanya tetap ada di panel admin. Uji di staging menyusul setelah merge dan deploy.
+- **Selesai bila (bagian hapus akun):** terpenuhi di staging pada 9 Desember 2026. Setelah akun dihapus, login gagal
+  dan booking lamanya tetap ada di panel admin. Ini lulus di tes, di uji asap lokal, dan di staging.
+- **Staging (9 Desember 2026),** setelah deploy merge PR #70 (`2ec5c99`), dengan aplikasi Windows dari `main`
+  dominic_mobile `0481fe3` dan `env/staging.json`:
+  - Pemeriksaan tanpa akun lulus. Halaman `/mobile/delete-account` dijawab 200 tanpa kata sandi situs. `DELETE /me`
+    (sebagai `POST` dengan `X-HTTP-Method-Override`) dan `POST /me/deletion-code` tanpa token dijawab 401
+    `UNAUTHENTICATED`.
+  - Pengguna mendaftarkan member uji baru lewat situs. Booking `DM-QE69VF` dari aplikasi dibiarkan menunggu bayar.
+    Selama itu, penghapusan dari aplikasi dan dari halaman web sama-sama ditolak dengan kode booking itu, dan akun tetap
+    ada.
+  - Penjadwal lalu mengubah booking itu menjadi Kedaluwarsa. Sesudahnya, penghapusan dari aplikasi dengan password
+    berhasil: aplikasi membuka Login dengan pesan, dan login lagi ditolak. Panel admin tetap menyimpan booking beserta
+    salinan data tamunya, dengan Akun member "(akun sudah dihapus)".
+  - Email yang sama berhasil mendaftar lagi sebagai akun baru, tanpa riwayat booking. Akun baru itu lalu dihapus lewat
+    halaman web dengan kode dari log server, dan aplikasi yang masih masuk dengan akun itu meminta login lagi.
+  - Tidak diuji di staging:
+    - kode email untuk akun tanpa password, yang menunggu client OAuth hotel (M-14);
+    - catatan formulir Batalkan (§4.1.3 #8) dan ulasan "Tamu", karena pengguna memilih member uji baru.
+
+    Ketiganya teruji dengan tes.
+  - Bukti ada di `dominic_app/docs/baseline/2026-12-09-api-hapus-akun-staging/`, tanpa data member. Kasus HA-STG ada di
+    §5.4 laporan Flutter.
 - **Penyesuaian dari rencana:**
   - Profil dianonimkan, tidak hanya dihapus lunak, karena Google Play tidak menganggap akun yang hanya dinonaktifkan
     sebagai akun yang dihapus.
@@ -705,7 +725,7 @@ PR per repo per inkremen. Gerbang: `composer check` di Laravel; `flutter analyze
   - Daftar §4.1.3 bertambah satu baris (#8), karena formulir Batalkan booking di panel admin memakai email akun, yang
     kosong setelah akun dihapus.
 - **Belum:**
-  - uji di staging dan di HP;
+  - uji di HP;
   - pendaftaran alamat halaman web di Play Console.
 
 **Status dokumen black-box Inkremen 5 (9 Desember 2026).** Dokumen black-box Inkremen 0–4 selesai.
@@ -786,12 +806,12 @@ Sudah selesai per 9 Desember 2026:
 - Inkremen 0 sampai 4 di-merge dan diuji di staging, termasuk:
   - pembayaran Doku sandbox lewat notifikasi dan lewat polling;
   - ulasan dari aplikasi yang dimoderasi di panel admin.
-- Dari Inkremen 5 (§5): hapus akun (M-11) di-merge, dan dokumen black-box Inkremen 0–4
-  ([UJI-BLACKBOX.md](UJI-BLACKBOX.md)) selesai.
+- Dari Inkremen 5 (§5): hapus akun (M-11) di-merge dan lulus uji staging pada 9 Desember 2026, dan dokumen black-box
+  Inkremen 0–4 ([UJI-BLACKBOX.md](UJI-BLACKBOX.md)) selesai.
 
-1. Deploy hapus akun ke staging dan uji di sana, termasuk halaman web `/mobile/delete-account`. Setelah itu:
-   - tambahkan kasus black-box hapus akun ke `UJI-BLACKBOX.md`;
-   - daftarkan alamat halaman itu di Play Console.
+1. Selesaikan sisa hapus akun:
+   - tambahkan kasus black-box hapus akun ke `UJI-BLACKBOX.md`, termasuk 8 kasus staging;
+   - daftarkan alamat `/mobile/delete-account` di Play Console saat aplikasi didaftarkan.
 2. Sampaikan ke pembimbing baris §4.1.3 #8. Baris itu ditambahkan atas persetujuan pengguna setelah daftar tertutup M-02
    disetujui.
 3. Lanjutkan Inkremen 5 (§5):

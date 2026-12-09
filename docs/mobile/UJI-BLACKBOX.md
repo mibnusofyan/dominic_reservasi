@@ -1,7 +1,7 @@
 # Uji Black-box Aplikasi Mobile: Inkremen 0–4 dan Hapus Akun (Inkremen 5)
 
 Dokumen ini berisi kasus uji black-box Inkremen 0 sampai 4, ditambah hapus akun (M-11) dari Inkremen 5, untuk RM3
-skripsi "Pengembangan Aplikasi Mobile Reservasi Hotel Terintegrasi dengan Sistem Web Menggunakan Model Inkremental".
+skripsi "Pengembangan Aplikasi Mobile Reservasi Hotel Terintegrasi dengan Sistem Web Menggunakan Metode Waterfall".
 Formatnya mengikuti [RENCANA-PENGEMBANGAN.md](RENCANA-PENGEMBANGAN.md) §6: ID, skenario, masukan, hasil yang diharapkan,
 hasil, dan status, ditambah kolom rujukan ke tes atau bukti. Kasus disusun dengan *equivalence partitioning* dan
 *boundary value analysis* dari baris "Black-box" dan "Selesai bila" tiap inkremen di §5, dan untuk hapus akun dari bagian

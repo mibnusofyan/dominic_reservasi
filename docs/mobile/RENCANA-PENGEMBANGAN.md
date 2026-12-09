@@ -38,9 +38,11 @@
   5. Metode bayar dipilih di halaman Doku (rekomendasi M-04), jadi daftar metode di aplikasi dihapus.
 - **Keputusan:** 14 butir di §3, semuanya disetujui dosen pembimbing sesuai rekomendasi. M-01 dan M-02 mengubah
   rumusan masalah proposal (RM1 dan RM2, §1.3).
-- **Tahapan:** enam inkremen (§5), sesuai model inkremental proposal: 0 fondasi, 1 katalog, 2 akun, 3 booking dan
-  pembayaran, 4 ulasan dan keanggotaan, 5 UAT dan rilis. Setiap inkremen ditutup dengan uji black-box dan menghasilkan
-  aplikasi yang bisa dipakai.
+- **Tahapan:** metode *waterfall* proposal (§5). Komunikasi, perencanaan, dan pemodelan tertuang di §1–§4. Konstruksi
+  dikerjakan dalam paket kerja bernama inkremen: 0 fondasi, 1 katalog, 2 akun, 3 booking dan pembayaran, 4 ulasan dan
+  keanggotaan, lalu bagian awal Inkremen 5 (hapus akun dan persiapan rilis). Setiap paket ditutup dengan tes otomatis
+  dan kasus uji black-box, dan black-box testing seluruh fitur di staging menutup tahap konstruksi. Sisa Inkremen 5
+  adalah tahap penyerahan: APK diserahkan ke hotel, UAT, dan rilis.
 
 ---
 
@@ -82,8 +84,9 @@
 
 ### 1.3 Kaitan dengan proposal penelitian
 
-Judul: *Pengembangan Aplikasi Mobile Reservasi Hotel Terintegrasi dengan Sistem Web Menggunakan Model Inkremental (Studi
-Kasus: Hotel Dominic Purwokerto)*.
+Judul: *Pengembangan Aplikasi Mobile Reservasi Hotel Terintegrasi dengan Sistem Web Menggunakan Metode Waterfall (Studi
+Kasus: Hotel Dominic Purwokerto)*. Metode berganti dari model inkremental ke *waterfall* atas saran dosen pembimbing
+pada 2 Desember 2026.
 
 | Rumusan masalah | Pengaruh perubahan backend |
 | --- | --- |
@@ -91,7 +94,13 @@ Kasus: Hotel Dominic Purwokerto)*.
 | RM2: integrasi agar harga, ketersediaan, akun, dan data pemesanan konsisten **tanpa mengubah kode dan skema basis data lama** | Konsistensi justru lebih kuat karena aturannya dipakai bersama. Namun API baru memerlukan beberapa perubahan kecil pada kode sistem baru dan menambah tabel (M-02, §4.1.3) |
 | RM3: black-box testing dan UAT | Tidak berubah. Setiap inkremen menghasilkan kasus uji black-box; UAT di staging pada Inkremen 5 (§6) |
 
-Bila BAB III sudah menetapkan pembagian inkremen, penomoran §5 disesuaikan dengan BAB III.
+Per 8 Desember 2026 proposal sudah memakai rumusan baru. RM1 berakhir "... serta pengelolaan akun, kode promo, dan
+diskon tamu berulang anggota?" (M-01). RM2 menjadi "... melalui API yang memakai inti domain yang sama dengan situs web,
+agar harga, ketersediaan kamar, akun anggota, dan data pemesanan tetap konsisten tanpa menduplikasi aturan bisnis dan
+tanpa mengubah tabel inti?" (M-02).
+
+BAB III memakai lima tahap *waterfall* Pressman: komunikasi, perencanaan, pemodelan, konstruksi, dan penyerahan.
+Pemetaannya ke dokumen ini ada di §5; penomoran inkremen tidak diubah.
 
 ---
 
@@ -323,11 +332,26 @@ ditandai di detail booking agar aplikasi meminta tamu menghubungi hotel.
 
 ---
 
-## 5. Tahapan pengerjaan (model inkremental)
+## 5. Tahapan pengerjaan (metode waterfall)
 
-Setiap inkremen melewati analisis kebutuhan, rancangan (rincian field di `KONTRAK-API.md`), implementasi Laravel,
-implementasi Flutter, uji black-box, dan laporan inkremen seperti laporan `docs/FLUTTER_API_*.md` yang sudah ada. Satu
-PR per repo per inkremen. Gerbang: `composer check` di Laravel; `flutter analyze --no-pub --fatal-infos`,
+Proposal memakai metode *waterfall* dengan lima tahap Pressman (BAB III §3.3.3–§3.3.7). Pemetaannya ke dokumen ini:
+
+| Tahap (BAB III) | Di dokumen ini |
+| --- | --- |
+| Komunikasi | Kebutuhan dari analisis situs, panel admin, dan kode sistem baru (§1–§2); keputusan M-01 sampai M-14 (§3) |
+| Perencanaan | Paket kerja dan ketergantungannya (§5), lingkungan (§7), dan risiko (§8) |
+| Pemodelan | Arsitektur, daftar endpoint, dan perubahan layar (§4); rincian field di `KONTRAK-API.md` |
+| Konstruksi | Inkremen 0–4 dan bagian awal Inkremen 5 (hapus akun, persiapan rilis): pengodean Laravel dan Flutter dengan tes otomatis, ditutup black-box testing seluruh fitur di staging |
+| Penyerahan | Sisa Inkremen 5: APK diserahkan ke hotel, UAT di staging (§6), lalu rilis |
+
+Nama Inkremen 0–5 dipertahankan karena sudah dipakai di branch, PR, dan laporan `FLUTTER_API_INKREMEN_*.md`. Di sini
+inkremen berarti paket kerja di dalam tahap konstruksi dan penyerahan, bukan rilis bertahap model inkremental. Kebutuhan
+dan rancangan ditetapkan di §1–§4 sebelum konstruksi, dan keputusan §3 disetujui pembimbing. Perubahan kebutuhan yang
+muncul saat konstruksi dikembalikan ke tahap pemodelan, ditinjau lagi, lalu konstruksi dilanjutkan.
+
+Setiap paket konstruksi melewati rincian rancangan (field di `KONTRAK-API.md`), implementasi Laravel, implementasi
+Flutter, tes otomatis dan kasus uji black-box, lalu laporan seperti `docs/FLUTTER_API_*.md` yang sudah ada. Satu PR per
+repo per paket. Gerbang: `composer check` di Laravel; `flutter analyze --no-pub --fatal-infos`,
 `dart run tool/check_domain_boundaries.dart`, dan `flutter test` di Flutter.
 
 ### Inkremen 0 — Fondasi
@@ -633,8 +657,8 @@ PR per repo per inkremen. Gerbang: `composer check` di Laravel; `flutter analyze
 | --- | --- |
 | Laravel | `DELETE /me` (M-11); skenario API di `scripts/load-test.mjs`; aktifkan `MOBILE_API_ENABLED` di produksi setelah cutover |
 | Flutter | ID paket dan kunci rilis (M-14), client OAuth Android, kebijakan privasi, formulir Data Safety, uji di HP |
-| Pengujian | Dokumen black-box seluruh inkremen; UAT di staging (§6) |
-| Selesai bila | UAT mencapai ambang yang ditetapkan di BAB III; aplikasi dan API berjalan di produksi |
+| Pengujian | Black-box testing seluruh fitur di staging dengan kasus uji semua inkremen (penutup tahap konstruksi); setelah APK diserahkan ke hotel, UAT di staging (tahap penyerahan, §6) |
+| Selesai bila | UAT mencapai ambang yang ditetapkan di BAB III (saat ini minimal 60%); aplikasi dan API berjalan di produksi |
 
 **Status hapus akun Inkremen 5 (9 Desember 2026).** Di-merge lewat
 [mibnusofyan/dominic_reservasi#70](https://github.com/mibnusofyan/dominic_reservasi/pull/70) (Laravel, branch
@@ -793,7 +817,8 @@ PR per repo per inkremen. Gerbang: `composer check` di Laravel; `flutter analyze
 
 | Risiko | Mitigasi |
 | --- | --- |
-| Rumusan masalah tidak lagi sesuai sistem baru (poin dan voucher, "tanpa mengubah kode") | M-01 dan M-02 disetujui pembimbing; rumusan RM1 dan RM2 di proposal disesuaikan dengan keduanya |
+| Rumusan masalah tidak lagi sesuai sistem baru (poin dan voucher, "tanpa mengubah kode") | M-01 dan M-02 disetujui pembimbing; rumusan RM1 dan RM2 di proposal sudah disesuaikan dengan keduanya (8 Desember 2026) |
+| Kebutuhan berubah setelah konstruksi dimulai (kelemahan metode *waterfall*) | Kebutuhan dan rancangan ditetapkan sebelum konstruksi; perubahan dikembalikan ke tahap pemodelan, ditinjau lagi, lalu konstruksi dilanjutkan (§5) |
 | Cutover sistem baru tertunda | API dan UAT di staging tidak bergantung pada cutover; hanya rilis yang menunggu |
 | Kredensial Doku sandbox belum ada (seperti K-04 lama) | Sudah terpasang di staging bersama Notification URL-nya (30 November 2026, `RUNBOOK-STAGING.md` §6.4); pengembangan lokal tetap memakai pembayaran tiruan |
 | Email kode terlambat karena antrean | Pekerja antrean dipantau; kirim ulang dengan jeda 60 detik |
@@ -811,7 +836,8 @@ PR per repo per inkremen. Gerbang: `composer check` di Laravel; `flutter analyze
 
 Sudah selesai per 9 Desember 2026:
 - M-01 sampai M-14 disetujui pembimbing, dan repo Flutter dirapikan.
-- Rumusan RM1 dan RM2 di proposal disesuaikan dengan M-01 dan M-02.
+- Proposal disesuaikan per 8 Desember 2026: RM1 dan RM2 mengikuti M-01 dan M-02, metode menjadi *waterfall*, dan BAB III
+  ditulis (§1.3).
 - Inkremen 0 sampai 4 di-merge dan diuji di staging, termasuk:
   - pembayaran Doku sandbox lewat notifikasi dan lewat polling;
   - ulasan dari aplikasi yang dimoderasi di panel admin.
@@ -821,16 +847,16 @@ Sudah selesai per 9 Desember 2026:
 1. Selesaikan sisa hapus akun: daftarkan alamat `/mobile/delete-account` di Play Console saat aplikasi didaftarkan.
 2. Sampaikan ke pembimbing baris §4.1.3 #8. Baris itu ditambahkan atas persetujuan pengguna setelah daftar tertutup M-02
    disetujui.
-3. Lanjutkan Inkremen 5 (§5):
+3. Selesaikan tahap konstruksi (Inkremen 5, §5):
    - skenario API di `scripts/load-test.mjs`;
    - persiapan rilis: ID paket dan kunci rilis (M-14), kebijakan privasi, dan Data Safety;
-   - uji di HP;
-   - UAT di staging (§6).
-4. Buat host hotel staging (`RUNBOOK-STAGING.md` §7), supaya tautan situs hotel di aplikasi bisa dibuka dan ulasan yang
+   - black-box testing seluruh fitur di staging dengan kasus `UJI-BLACKBOX.md`, termasuk uji di HP.
+4. Masuk tahap penyerahan: serahkan APK ke hotel, lalu UAT di staging (§6). Rilis produksi menunggu cutover.
+5. Buat host hotel staging (`RUNBOOK-STAGING.md` §7), supaya tautan situs hotel di aplikasi bisa dibuka dan ulasan yang
    tampil bisa dilihat di beranda hotel staging.
-5. Minta hotel membuat client OAuth Web dan Android di project Google Cloud-nya (M-14), supaya login Google bisa diuji di
+6. Minta hotel membuat client OAuth Web dan Android di project Google Cloud-nya (M-14), supaya login Google bisa diuji di
    HP.
-6. Minta hotel meninjau jawaban FAQ Pusat Bantuan aplikasi; sebagian berasal dari aplikasi demo.
+7. Minta hotel meninjau jawaban FAQ Pusat Bantuan aplikasi; sebagian berasal dari aplikasi demo.
 
 Uji akun di staging membaca kode dari log server, karena staging tidak mengirim email (`RUNBOOK-STAGING.md` §9). Uji
 pembayaran lewat polling mengalihkan sementara Notify URL kanal yang dipakai di Back Office Doku ke alamat staging yang

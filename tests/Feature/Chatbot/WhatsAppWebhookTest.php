@@ -5,7 +5,9 @@ declare(strict_types=1);
 use App\Domain\Hotel\Hotel;
 use App\Domain\WhatsApp\GeminiAssistant;
 use App\Domain\WhatsApp\SendWhatsAppReply;
+use App\Domain\WhatsApp\WhatsAppConversation;
 use App\Domain\WhatsApp\WhatsAppMessage;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -84,12 +86,15 @@ it('menyusun balasan sebelum mengirim sehingga galat saat menyusun diulang tanpa
 
     // Meta belum dihubungi, jadi pesan tetap "pending" dan job menunggu percobaan berikutnya.
     waWorkOnce();
-    $this->assertDatabaseHas('whatsapp_messages', ['inbound_id' => 'wamid.plan', 'state' => 'pending', 'failure_code' => null, 'demo_reply' => null])
+    $this->assertDatabaseHas('whatsapp_messages', ['inbound_id' => 'wamid.plan', 'state' => 'pending', 'failure_code' => null, 'reply_text' => null])
         ->assertDatabaseCount('jobs', 1);
+    // Teks tamu tetap tersimpan terenkripsi sampai balasan berhasil disusun.
+    expect(WhatsAppMessage::query()->sole()->inbound_text)->toBe(GeminiAssistant::SMOKE);
 
     waWorkOnce();
     expect(Http::recorded(fn (Request $r) => str_contains($r->url(), 'graph.facebook.com')))->toHaveCount(1)
-        ->and(WhatsAppMessage::query()->sole())->state->toBe('accepted')->outbound_id->toBe('out.plan')->demo_reply->toContain('18.00');
+        ->and(WhatsAppMessage::query()->sole())->state->toBe('accepted')->outbound_id->toBe('out.plan')
+        ->reply_text->toContain('18.00')->reply_action->toBe('gemini_faq')->inbound_text->toBeNull();
     $this->assertDatabaseCount('jobs', 0);
 });
 
@@ -118,7 +123,7 @@ it('memproses seluruh batch dan menjaga satu job dan satu balasan untuk setiap I
     waPost($entries)->assertOk();
     $this->assertDatabaseCount('whatsapp_messages', 2)->assertDatabaseCount('jobs', 2);
     expect(DB::table('whatsapp_messages')->value('recipient'))->not->toContain('628000000000');
-    expect(DB::table('jobs')->value('payload'))->not->toContain('628000000000', 'Halo dari penguji');
+    expect(DB::table('jobs')->value('payload'))->not->toContain('628000000000')->not->toContain('Halo dari penguji');
     Http::fake(['https://graph.facebook.com/v25.0/123456/messages' => fn (Request $r) => Http::response(['messages' => [['id' => 'out.'.$r['context']['message_id']]]])]);
     waWorkOnce();
     waWorkOnce();
@@ -126,7 +131,7 @@ it('memproses seluruh batch dan menjaga satu job dan satu balasan untuk setiap I
     Http::assertSentCount(2);
     foreach (['wamid.A' => '6280000000001', 'wamid.a' => '6280000000002'] as $id => $to) {
         Http::assertSent(fn (Request $r) => $r->method() === 'POST' && $r->hasHeader('Authorization', 'Bearer test-access')
-            && $r['context']['message_id'] === $id && $r['to'] === $to && $r['text']['body'] === SendWhatsAppReply::TEXT);
+            && $r['context']['message_id'] === $id && $r['to'] === $to && str_contains($r['text']['body'], '3. Cek harga dan ketersediaan'));
         $this->assertDatabaseHas('whatsapp_messages', ['inbound_id' => $id, 'state' => 'accepted', 'outbound_id' => 'out.'.$id]);
     }
     $this->assertDatabaseCount('jobs', 0)->assertDatabaseCount('bookings', 0);
@@ -177,7 +182,7 @@ it('memeriksa ulang kanal, hotel dan jendela layanan di worker', function (strin
     };
     waWorkOnce();
     Http::assertNothingSent();
-    $this->assertDatabaseHas('whatsapp_messages', ['state' => 'skipped', 'failure_code' => $reason]);
+    $this->assertDatabaseHas('whatsapp_messages', ['state' => 'skipped', 'failure_code' => $reason, 'inbound_text' => null, 'reply_text' => null]);
 })->with([['expired', 'window_closed'], ['disabled', 'disabled'], ['changed', 'channel_inactive'], ['inactive', 'channel_inactive']]);
 
 it('menerima status dini atau terlambat bersama pesan baru tanpa balasan tambahan', function (): void {
@@ -207,7 +212,7 @@ it('menahan kiriman yang mungkin diterima saat timeout meskipun ada event ulang'
     expect($message->state)->toBe('uncertain');
     waPost($entries)->assertOk();
     $this->assertDatabaseCount('jobs', 0);
-    (new SendWhatsAppReply($message->id))->handle();
+    app()->call([new SendWhatsAppReply($message->id), 'handle']);
     expect($message->refresh()->state)->toBe('uncertain');
 });
 
@@ -220,4 +225,90 @@ it('mengulang penolakan 429 dengan jeda dan menandai hasil setelah dicoba lagi',
     waWorkOnce();
     $this->assertDatabaseCount('jobs', 0)->assertDatabaseHas('whatsapp_messages', ['state' => 'accepted', 'outbound_id' => 'wamid.recovered']);
     Http::assertSentCount(2);
+});
+
+/** Mengirim satu teks dari pengirim tertentu lalu menjalankan worker sekali. */
+function waSay(string $id, string $body, string $sender = '6280000000001'): void
+{
+    $message = waText($id, $sender);
+    $message['text']['body'] = $body;
+    waPost([['changes' => [waChange([$message])]]])->assertOk();
+    waWorkOnce();
+}
+
+/** Isi balasan yang dikirim ke Graph API untuk satu pesan masuk. */
+function waReplyTo(string $id): string
+{
+    $request = Http::recorded(fn (Request $r): bool => str_contains($r->url(), 'graph.facebook.com') && $r['context']['message_id'] === $id)->first()[0] ?? null;
+
+    return $request instanceof Request ? (string) $request['text']['body'] : '';
+}
+
+it('menyimpan isian lintas pesan untuk setiap pengirim tanpa berbagi konteks', function (): void {
+    $this->travelTo(CarbonImmutable::parse('2026-12-12 09:00', 'Asia/Jakarta'));
+    Http::fake(['graph.facebook.com/*' => fn (Request $r) => Http::response(['messages' => [['id' => 'out.'.$r['context']['message_id']]]])]);
+    waSay('wamid.a1', '3');
+    waSay('wamid.b1', '12 Desember', '6280000000002');
+    waSay('wamid.a2', '12-14 Desember');
+
+    expect(waReplyTo('wamid.a1'))->toContain('Tanggal berapa Anda ingin check-in?')
+        ->and(waReplyTo('wamid.b1'))->toContain('Tercatat: check-in Sabtu, 12 Desember 2026.', 'Sampai tanggal berapa')
+        ->and(waReplyTo('wamid.a2'))->toContain('check-out Senin, 14 Desember 2026', 'Berapa kamar');
+    $first = WhatsAppConversation::query()->where('sender_hash', WhatsAppConversation::senderHash('6280000000001'))->sole();
+    $second = WhatsAppConversation::query()->where('sender_hash', WhatsAppConversation::senderHash('6280000000002'))->sole();
+    expect($first)->stage->toBe('collect')->slots->toMatchArray(['check_in' => '2026-12-12', 'check_out' => '2026-12-14', 'ask' => 'rooms'])
+        ->and($second->slots)->toMatchArray(['check_in' => '2026-12-12', 'ask' => 'check_out'])->not->toHaveKey('check_out')
+        ->and(WhatsAppMessage::query()->pluck('reply_action')->all())->toBe(['collect', 'collect', 'collect'])
+        ->and(WhatsAppMessage::query()->whereNotNull('inbound_text')->count())->toBe(0);
+    // Tabel percakapan hanya memuat HMAC pengirim, bukan nomornya.
+    expect(json_encode(DB::table('whatsapp_conversations')->get(), JSON_THROW_ON_ERROR))->not->toContain('6280000000001')->not->toContain('6280000000002');
+});
+
+it('menyimpan teks tamu terenkripsi hanya sampai balasan disusun', function (): void {
+    waPost([['changes' => [waChange([waText('wamid.private')])]]])->assertOk();
+    expect(DB::table('whatsapp_messages')->value('inbound_text'))->toBeString()->not->toContain('Halo dari penguji')
+        ->and(WhatsAppMessage::query()->sole()->inbound_text)->toBe('Halo dari penguji sintetis');
+
+    Http::fake(['graph.facebook.com/*' => Http::response(['messages' => [['id' => 'out.private']]])]);
+    waWorkOnce();
+    expect(DB::table('whatsapp_messages')->value('inbound_text'))->toBeNull()
+        ->and(WhatsAppMessage::query()->sole())->reply_action->toBe('menu')->reply_text->toContain('4. Hubungi admin');
+});
+
+it('memulai percakapan dari menu lagi sesudah 24 jam tanpa pesan', function (): void {
+    Http::fake(['graph.facebook.com/*' => fn (Request $r) => Http::response(['messages' => [['id' => 'out.'.$r['context']['message_id']]]])]);
+    waSay('wamid.day1', '3');
+    waSay('wamid.day1b', 'besok');
+    $this->travel(25)->hours();
+    waSay('wamid.day2', '2 malam');
+
+    // Tanpa pengaturan ulang, "2 malam" akan melengkapi tanggal check-out dari isian kemarin.
+    expect(waReplyTo('wamid.day2'))->toContain('Tercatat: 2 malam.', 'Tanggal berapa Anda ingin check-in?')
+        ->and(WhatsAppConversation::query()->sole()->slots)->toBe(['nights' => 2, 'ask' => 'check_in']);
+});
+
+it('tidak menautkan admin ke nomor bot sendiri', function (): void {
+    Hotel::query()->whereKey(1)->update(['mobile_phone' => '+1 555 010 0199', 'phone' => '(0281) 6574888', 'staff_whatsapp_number' => '0811 2222 3333']);
+    $change = waChange([array_replace(waText('wamid.circle'), ['text' => ['body' => 'admin']])]);
+    $change['value']['metadata']['display_phone_number'] = '+1 555-010-0199';
+    Http::fake(['graph.facebook.com/*' => Http::response(['messages' => [['id' => 'out.circle']]])]);
+    waPost([['changes' => [$change]]])->assertOk();
+    waWorkOnce();
+
+    expect(WhatsAppConversation::query()->sole()->business_phone)->toBe('15550100199')
+        ->and(waReplyTo('wamid.circle'))->not->toContain('wa.me')->not->toContain('0811 2222 3333')->toContain('telepon (0281) 6574888')
+        ->and(WhatsAppMessage::query()->sole()->reply_action)->toBe('admin');
+});
+
+it('menampilkan aksi balasan di whatsapp:status tanpa nomor atau teks tamu', function (): void {
+    Http::fake(['graph.facebook.com/*' => Http::response(['messages' => [['id' => 'out.status']]])]);
+    waSay('wamid.status', 'Halo Dominic');
+
+    $this->artisan('whatsapp:status')
+        ->expectsOutputToContain('Aksi')
+        ->expectsOutputToContain(substr(hash('sha256', 'wamid.status'), 0, 12))
+        ->expectsOutputToContain('menu')
+        ->doesntExpectOutputToContain('6280000000001')
+        ->doesntExpectOutputToContain('Halo Dominic')
+        ->assertSuccessful();
 });

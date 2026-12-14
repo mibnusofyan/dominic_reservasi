@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
-use App\Domain\WhatsApp\GeminiAssistant;
 use App\Domain\WhatsApp\WhatsAppMessage;
+use App\Support\PhoneNumber;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Config;
@@ -60,9 +60,13 @@ final class WhatsAppWebhookController
                 }
                 $messages = $value['messages'] ?? [];
                 if (is_array($messages) && $messages !== [] && WhatsAppMessage::hotelActive()) {
+                    // Nomor tampilan bot dipakai untuk mencegah tautan admin yang mengarah kembali ke bot.
+                    $display = data_get($value, 'metadata.display_phone_number');
+                    $display = is_string($display) ? PhoneNumber::international($display) : null;
+                    $businessPhone = $display !== null && strlen($display) <= 20 ? $display : null;
                     foreach ($messages as $message) {
                         if (is_array($message)) {
-                            $this->enqueueText($phoneId, $message);
+                            $this->enqueueText($phoneId, $message, $businessPhone);
                         }
                     }
                 }
@@ -73,7 +77,7 @@ final class WhatsAppWebhookController
     }
 
     /** @param array<string, mixed> $message */
-    private function enqueueText(string $phoneId, array $message): void
+    private function enqueueText(string $phoneId, array $message, ?string $businessPhone): void
     {
         $id = $message['id'] ?? null;
         $sender = $message['from'] ?? null;
@@ -91,10 +95,7 @@ final class WhatsAppWebhookController
             return;
         }
 
-        $sample = Config::boolean('whatsapp.gemini_demo')
-            ? app(GeminiAssistant::class)->reviewed($message['text']['body']) ?? ''
-            : null;
         // Waktu yang lebih maju dicatat sebagai waktu terima server, supaya jendela 24 jam tidak melewati batas Meta.
-        WhatsAppMessage::enqueue($phoneId, $id, $sender, min($timestamp, $now), $sample);
+        WhatsAppMessage::enqueue($phoneId, $id, $sender, min($timestamp, $now), $message['text']['body'], $businessPhone);
     }
 }

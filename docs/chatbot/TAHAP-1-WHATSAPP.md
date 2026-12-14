@@ -1,6 +1,6 @@
 # Tahap 1 — Uji WhatsApp dua arah untuk Dominic Hotel
 
-**Kriteria lulus.** Penguji mengirim satu pesan teks ke nomor uji bot dan menerima tepat satu balasan di chat yang sama. Balasan Tahap 1 adalah “Halo! Pesan uji Anda sudah diterima oleh Dominic Hotel Purwokerto.” Ini menguji sambungan Meta dan Laravel. Percakapan dengan Gemini dijadwalkan pada Tahap 2M.
+**Kriteria lulus.** Penguji mengirim satu pesan teks ke nomor uji bot dan menerima tepat satu balasan di chat yang sama. Sejak Tahap 3, balasan disusun oleh mesin percakapan, dan sapaan seperti **Halo Dominic** dibalas dengan menu empat pilihan. Uji ini memeriksa sambungan Meta dan Laravel. Isi dialog dapat diuji tanpa Meta melalui simulator. [Dialog Tahap 3](TAHAP-3-DIALOG.md)
 
 ## 1. Siapkan aplikasi dan ponsel uji di Meta
 
@@ -22,11 +22,14 @@ Dari root proyek, isi `.env` lokal. Nilai rahasia cukup berada di komputer demo.
 | `WHATSAPP_VERIFY_TOKEN` | Nilai acak yang sama di Laravel dan formulir callback Meta. Pada komputer proyek ini nilainya telah disiapkan di `.env`. Untuk instalasi baru, buat nilai acak khusus integrasi. |
 | `WHATSAPP_ENABLED` | Set ke `true` untuk sesi uji sesudah konfigurasi lengkap. Nilai awal `false`. |
 
-Pada database lokal proyek ini migrasi WhatsApp sudah terpasang. Untuk salinan lain yang sudah memiliki skema Laravel proyek, jalankan migrasi di bawah. `whatsapp:status` memeriksa konfigurasi tanpa menampilkan isi token dan memastikan hotel ID 1 dengan kode DM aktif.
+Untuk database yang sudah memiliki skema Laravel proyek, jalankan keempat migrasi WhatsApp di bawah sesuai urutan. Migrasi yang sudah terpasang dilewati. `whatsapp:status` memeriksa konfigurasi tanpa menampilkan isi token, memastikan hotel ID 1 dengan kode DM aktif, dan menolak database yang belum memiliki tabel percakapan.
 
 ```sh
 php artisan config:clear
 php artisan migrate --path=database/migrations/2026_12_02_000001_create_whatsapp_messages_table.php
+php artisan migrate --path=database/migrations/2026_12_14_000001_add_demo_reply_to_whatsapp_messages.php
+php artisan migrate --path=database/migrations/2026_12_15_000001_create_whatsapp_conversations_table.php
+php artisan migrate --path=database/migrations/2026_12_15_000002_link_whatsapp_messages_to_conversations.php
 php artisan whatsapp:status
 ```
 
@@ -50,7 +53,7 @@ Salin URL HTTPS yang ditampilkan tunnel dan tambahkan `/webhooks/whatsapp`. List
 
 1. Di pengaturan webhook WhatsApp pada aplikasi Meta, isi **Callback URL** dengan URL lengkap tadi dan **Verify token** dengan nilai dari `.env`. Pilih **Verify and save**, lalu aktifkan field **messages**. Pastikan aplikasi terhubung ke akun WhatsApp Business yang memiliki nomor uji. [Verifikasi endpoint](https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/create-webhook-endpoint) · [Langganan aplikasi pada WABA](https://developers.facebook.com/docs/graph-api/reference/whats-app-business-account/subscribed_apps/)
 2. Dari WhatsApp pada ponsel penguji, buka nomor uji **From**, lalu kirim satu teks, misalnya **Halo Dominic**. Catat waktu WIB dan hitung balasan yang muncul di chat itu.
-3. Jalankan `php artisan whatsapp:status`. Lihat satu baris dengan waktu dan hash ID masuk/keluar. `accepted` berarti Meta menerima permintaan API. `delivered` atau `read` merupakan status yang dilaporkan Meta. Penguji mengonfirmasi jumlah balasan yang terlihat di ponsel. [Pengiriman balasan teks](https://www.postman.com/meta/whatsapp-business-platform/request/73yi2uj/send-reply-to-text-message)
+3. Jalankan `php artisan whatsapp:status`. Lihat satu baris dengan waktu, hash ID masuk/keluar, dan aksi balasan, misalnya `menu`. `accepted` berarti Meta menerima permintaan API. `delivered` atau `read` merupakan status yang dilaporkan Meta. Penguji mengonfirmasi jumlah balasan yang terlihat di ponsel. [Pengiriman balasan teks](https://www.postman.com/meta/whatsapp-business-platform/request/73yi2uj/send-reply-to-text-message)
 4. Catat hasil sesi pada tabel berikut. Setelah selesai, hentikan tunnel, set `WHATSAPP_ENABLED=false`, muat ulang konfigurasi, dan hentikan worker demo. Proses worker yang dijalankan kembali akan membaca konfigurasi baru.
 
 | Waktu WIB | Hash ID masuk | Hash ID keluar | Status Meta | Jumlah balasan terlihat di chat | Hasil |
@@ -76,7 +79,7 @@ Pemeriksaan baca-saja `health_status` untuk nomor uji menunjukkan aplikasi dan n
 
 ## Bukti pengujian lokal
 
-Seluruh 13 tes khusus WhatsApp lulus dengan 79 pemeriksaan. Tes memproses webhook bertanda tangan, menulis pekerjaan ke antrean database, menjalankan worker dan memeriksa isi permintaan keluar dengan Graph API tiruan. Teks tamu tidak disimpan. Identitas tujuan balasan dienkripsi. Satu baris pesan mengaitkan ID masuk dengan ID balasan. Pada Tahap 1 setiap balasan memakai jendela 24 jam yang dihitung dari pesan pemicunya.
+Seluruh 13 tes khusus WhatsApp lulus dengan 79 pemeriksaan. Tes memproses webhook bertanda tangan, menulis pekerjaan ke antrean database, menjalankan worker dan memeriksa isi permintaan keluar dengan Graph API tiruan. Teks tamu disimpan terenkripsi hanya sampai balasan disusun. Identitas tujuan balasan dienkripsi. Satu baris pesan mengaitkan ID masuk dengan ID balasan. Pada Tahap 1 setiap balasan memakai jendela 24 jam yang dihitung dari pesan pemicunya.
 
 ```sh
 php vendor/bin/pest tests/Feature/Chatbot/WhatsAppWebhookTest.php
@@ -89,3 +92,5 @@ Pada 2 Desember 2026, callback juga diuji dari luar listener melalui URL HTTPS Q
 Pada pemeriksaan proyek, Pint dan PHPStan lulus. Eksekusi awal Pest meluluskan 1.033 dari 1.057 tes. Sebanyak 24 tes impor lama memerlukan skema kedua `dominic_legacy_test` pada MariaDB sementara. Setelah skema disiapkan, semua 24 tes tersebut lulus pada eksekusi ulang dengan 140 pemeriksaan.
 
 **Pemeriksaan ulang 15 Desember 2026.** Berkas tes webhook kini berisi 16 tes dengan 98 pemeriksaan, dan seluruh 36 tes di `tests/Feature/Chatbot` lulus dengan 196 pemeriksaan. Dua tes baru memeriksa pesan yang waktunya sedikit lebih maju dari jam server dan galat saat menyusun balasan, yang harus diulang tanpa status `uncertain`. `phpunit.xml` mengunci variabel `WHATSAPP_*` dan `GEMINI_API_KEY`, sehingga isi `.env` lokal tidak memengaruhi hasil tes. Pint dan PHPStan lulus tanpa galat. Seluruh suite Pest meluluskan 1.226 tes dengan 8.189 pemeriksaan.
+
+**Pemeriksaan Tahap 3, 15 Desember 2026.** Berkas tes webhook kini berisi 21 tes. Tes baru memeriksa isian yang terpisah untuk dua pengirim, teks tamu terenkripsi yang dikosongkan setelah balasan disusun, awal ulang setelah 24 jam, tautan admin yang sama dengan nomor bot, dan kolom aksi pada `whatsapp:status`. Pemeriksaan bahwa payload antrean tidak memuat nomor maupun teks tamu kini memeriksa keduanya satu per satu. Seluruh 89 tes chatbot lulus dengan 524 pemeriksaan, dan seluruh suite Pest meluluskan 1.279 tes dengan 8.517 pemeriksaan. [Bukti Tahap 3](TAHAP-3-DIALOG.md#6-bukti-pengujian-lokal)

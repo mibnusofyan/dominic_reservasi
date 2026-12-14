@@ -9,33 +9,42 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 
 /**
- * Satu pesan teks tamu dan satu balasan yang direncanakan untuk Tahap 1.
+ * Satu pesan teks tamu dan satu balasan yang direncanakan untuknya.
+ *
+ * Teks tamu hanya disimpan terenkripsi di `inbound_text` sampai balasan selesai disusun, lalu dihapus. Antrean hanya
+ * membawa ID baris ini.
  *
  * @property int $id
  * @property int $hotel_id
+ * @property int|null $conversation_id
  * @property string $phone_number_id
  * @property string $inbound_id
  * @property string|null $outbound_id
  * @property string $recipient
  * @property int $guest_timestamp
+ * @property string|null $inbound_text
  * @property string $state
  * @property string|null $failure_code
- * @property string|null $demo_reply Jawaban mode demo Gemini, disimpan sebelum dikirim.
+ * @property string|null $reply_text Balasan yang disusun sebelum dikirim, dipakai ulang bila job diulang.
+ * @property string|null $reply_action Tindakan mesin percakapan, misalnya admin bila tautan admin ditawarkan.
  */
 final class WhatsAppMessage extends Model
 {
+    /** Panjang teks tamu yang disimpan untuk mesin percakapan. */
+    public const int MAX_TEXT = 1000;
+
     protected $table = 'whatsapp_messages';
 
     protected $guarded = ['id'];
 
-    protected $hidden = ['recipient'];
+    protected $hidden = ['recipient', 'inbound_text'];
 
     protected $attributes = ['state' => 'pending'];
 
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['recipient' => 'encrypted', 'guest_timestamp' => 'integer'];
+        return ['recipient' => 'encrypted', 'inbound_text' => 'encrypted', 'guest_timestamp' => 'integer'];
     }
 
     public static function hotelActive(): bool
@@ -43,16 +52,21 @@ final class WhatsAppMessage extends Model
         return DominicInventory::activeHotel()->exists();
     }
 
-    public static function enqueue(string $phoneId, string $messageId, string $sender, int $timestamp, ?string $sample = null): void
+    /** Mencatat pesan baru dan job balasannya dalam satu transaksi; ID pesan yang sama tidak diantrekan dua kali. */
+    public static function enqueue(string $phoneId, string $messageId, string $sender, int $timestamp, string $text, ?string $businessPhone = null): void
     {
-        DB::transaction(static function () use ($phoneId, $messageId, $sender, $timestamp, $sample): void {
+        DB::transaction(static function () use ($phoneId, $messageId, $sender, $timestamp, $text, $businessPhone): void {
+            $conversation = WhatsAppConversation::track($phoneId, $sender, $businessPhone);
             $message = self::query()->firstOrCreate(
                 ['phone_number_id' => $phoneId, 'inbound_id' => $messageId],
-                ['hotel_id' => 1, 'recipient' => $sender, 'guest_timestamp' => $timestamp],
+                [
+                    'hotel_id' => 1, 'conversation_id' => $conversation->id, 'recipient' => $sender, 'guest_timestamp' => $timestamp,
+                    'inbound_text' => mb_substr($text, 0, self::MAX_TEXT),
+                ],
             );
 
             if ($message->wasRecentlyCreated) {
-                Queue::connection('whatsapp')->pushOn('whatsapp', new SendWhatsAppReply($message->id, $sample));
+                Queue::connection('whatsapp')->pushOn('whatsapp', new SendWhatsAppReply($message->id));
             }
         }, 3);
     }

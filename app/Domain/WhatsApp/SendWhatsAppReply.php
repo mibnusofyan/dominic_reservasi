@@ -19,11 +19,9 @@ final class SendWhatsAppReply implements ShouldQueue
 
     public int $timeout = 30;
 
-    public const string TEXT = 'Halo! Pesan uji Anda sudah diterima oleh Dominic Hotel Purwokerto.';
+    public function __construct(public readonly int $messageId) {}
 
-    public function __construct(public readonly int $messageId, public ?string $sample = null) {}
-
-    public function handle(): void
+    public function handle(ChatEngine $engine): void
     {
         $message = WhatsAppMessage::query()->find($this->messageId);
         if ($message === null) {
@@ -51,13 +49,13 @@ final class SendWhatsAppReply implements ShouldQueue
         };
         $pending = WhatsAppMessage::query()->whereKey($message->id)->where('state', 'pending');
         if ($reason !== null) {
-            $pending->update(['state' => 'skipped', 'failure_code' => $reason]);
+            $pending->update(['state' => 'skipped', 'failure_code' => $reason, 'inbound_text' => null]);
 
             return;
         }
         // Balasan disusun selagi pesan masih "pending": galat saat menyusun membuat job diulang tanpa menandai pengiriman
         // "uncertain", karena Meta belum dihubungi.
-        $body = $this->plannedReply($message);
+        $body = $this->plannedReply($message, $engine);
         if ($pending->update(['state' => 'sending']) !== 1) {
             return;
         }
@@ -103,29 +101,45 @@ final class SendWhatsAppReply implements ShouldQueue
     }
 
     /**
-     * Teks balasan untuk pesan ini. Mode demo Gemini hanya berlaku untuk pertanyaan sintetis yang sudah ditinjau.
-     * Jawabannya disimpan sebelum dikirim, supaya pengulangan job, misalnya sesudah HTTP 429, tidak memanggil Gemini lagi.
+     * Balasan untuk pesan ini, disusun satu kali. Mesin percakapan berjalan dengan baris percakapan terkunci, sehingga
+     * pesan dari tamu yang sama diproses bergantian. Balasan dan keadaan percakapan tersimpan dalam satu transaksi,
+     * dan teks tamu dihapus pada saat yang sama. Pengulangan job, misalnya sesudah HTTP 429, memakai balasan yang
+     * tersimpan tanpa menjalankan mesin atau Gemini lagi.
      */
-    private function plannedReply(WhatsAppMessage $message): string
+    private function plannedReply(WhatsAppMessage $message, ChatEngine $engine): string
     {
-        if ($this->sample === null || ! Config::boolean('whatsapp.gemini_demo')) {
-            return self::TEXT;
-        }
-        if ($message->demo_reply !== null) {
-            return $message->demo_reply;
+        if ($message->reply_text !== null) {
+            return $message->reply_text;
         }
 
-        $body = app(GeminiAssistant::class)->reply($this->sample)['text'];
-        WhatsAppMessage::query()->whereKey($message->id)->where('state', 'pending')->whereNull('demo_reply')->update(['demo_reply' => $body]);
+        return DB::transaction(function () use ($message, $engine): string {
+            $conversation = $message->conversation_id === null
+                ? null : WhatsAppConversation::query()->lockForUpdate()->find($message->conversation_id);
+            $message->refresh();
+            if ($message->reply_text !== null) {
+                return $message->reply_text;
+            }
+            $turn = $engine->reply(
+                $conversation?->state($message->guest_timestamp) ?? new ChatState,
+                $message->inbound_text ?? '',
+                $conversation?->business_phone,
+            );
+            $planned = WhatsAppMessage::query()->whereKey($message->id)->where('state', 'pending')
+                ->update(['reply_text' => $turn->text, 'reply_action' => $turn->action, 'inbound_text' => null]);
+            // Keadaan hanya maju bila balasannya tersimpan; pesan yang sudah gagal atau dilewati tidak mengubah isian.
+            if ($planned === 1) {
+                $conversation?->remember($turn->state, $message->guest_timestamp);
+            }
 
-        return $body;
+            return $turn->text;
+        });
     }
 
     public function failed(): void
     {
         $this->finish('uncertain', 'worker_interrupted');
         WhatsAppMessage::query()->whereKey($this->messageId)->where('state', 'pending')
-            ->update(['state' => 'failed', 'failure_code' => 'worker_failed']);
+            ->update(['state' => 'failed', 'failure_code' => 'worker_failed', 'inbound_text' => null]);
     }
 
     private function finish(string $state, ?string $code = null, ?string $outboundId = null): bool

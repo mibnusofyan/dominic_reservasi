@@ -29,7 +29,11 @@ final class GeminiProbe extends Command
         return $reply['status'] === 'ok' ? self::SUCCESS : self::FAILURE;
     }
 
-    /** Pembanding sederhana: prioritas reservasi, kemudian kecocokan kata pada judul FAQ. */
+    /**
+     * Pembanding sederhana: prioritas reservasi, kemudian kecocokan kata pada judul FAQ.
+     *
+     * @return array{action: string, args: array<string, int>}
+     */
     private function baseline(string $question, GeminiTools $tools): array
     {
         $question = mb_strtolower($question);
@@ -39,11 +43,12 @@ final class GeminiProbe extends Command
         if (preg_match('/\b(tersedia|stok|ketersediaan|harga kamar)\b/u', $question)) {
             return ['action' => 'availability', 'args' => []];
         }
-        $words = preg_split('/[^\pL\pN-]+/u', $question, flags: PREG_SPLIT_NO_EMPTY);
+        // preg_split mengembalikan false bila teks bukan UTF-8 yang sah; teks seperti itu tidak cocok dengan topik mana pun.
+        $words = preg_split('/[^\pL\pN-]+/u', $question, flags: PREG_SPLIT_NO_EMPTY) ?: [];
         $best = 0;
         $match = ['action' => 'clarify', 'args' => []];
         foreach ($tools->topics() as $id => $topic) {
-            $keywords = preg_split('/[^\pL\pN-]+/u', mb_strtolower($topic['question']), flags: PREG_SPLIT_NO_EMPTY);
+            $keywords = preg_split('/[^\pL\pN-]+/u', mb_strtolower($topic['question']), flags: PREG_SPLIT_NO_EMPTY) ?: [];
             $score = count(array_intersect(array_unique($words), array_diff($keywords, ['dan', 'di', 'ke', 'atau', 'yang', 'untuk'])));
             if ($score > $best) {
                 $best = $score;

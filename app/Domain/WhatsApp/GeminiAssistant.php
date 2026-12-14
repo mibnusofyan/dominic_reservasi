@@ -37,7 +37,7 @@ final class GeminiAssistant
         return null;
     }
 
-    /** @return array{action:string,args:array,text:string,status:string,requests:int,tokens:int} */
+    /** @return array{action: string, args: array<mixed>, text: string, status: string, requests: int, tokens: int} */
     public function reply(string $input): array
     {
         $default = ['action' => 'fallback', 'args' => [], 'text' => self::FALLBACK, 'requests' => 0, 'tokens' => 0];

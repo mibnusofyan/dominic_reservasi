@@ -20,6 +20,7 @@ use Illuminate\Support\Facades\Queue;
  * @property int $guest_timestamp
  * @property string $state
  * @property string|null $failure_code
+ * @property string|null $demo_reply Jawaban mode demo Gemini, disimpan sebelum dikirim.
  */
 final class WhatsAppMessage extends Model
 {

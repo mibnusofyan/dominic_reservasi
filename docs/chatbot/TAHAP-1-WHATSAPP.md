@@ -70,7 +70,7 @@ Pemeriksaan baca-saja `health_status` untuk nomor uji menunjukkan aplikasi dan n
 | Webhook melaporkan `failed` dengan kode `130497` | Catat kode dan waktu kejadian untuk tiket peninjauan akun. Ulangi uji dari ponsel setelah Meta mengonfirmasi perubahan kelayakan tujuan Indonesia. |
 | Meta menolak callback | Pastikan URL HTTPS masih aktif dan berakhir dengan `/webhooks/whatsapp`, kanal aktif, verify token sama, dan listener berjalan. Saat tunnel baru dibuka, tunggu hingga nama host dapat diakses sebelum menekan **Verify and save**. |
 | Tidak ada baris setelah penguji mengirim teks | Pastikan penguji menulis ke nomor uji yang benar. Periksa langganan `messages`, akun WhatsApp yang terhubung, Phone Number ID, App Secret, dan hotel DM aktif. |
-| `pending` | Pastikan worker memakai koneksi dan antrean `whatsapp` pada database yang sama dengan webhook. |
+| `pending` | Pastikan worker memakai koneksi dan antrean `whatsapp` pada database yang sama dengan webhook. Pesan juga tetap `pending` selama job diulang setelah galat saat menyusun balasan. Setelah tiga percobaan, statusnya menjadi `failed` dengan kode `worker_failed`. |
 | `failed` atau `skipped` | Baca kode pada `whatsapp:status`. Untuk `http_401` atau `http_403`, periksa token dan akses ke nomor uji. Untuk `window_closed`, minta penguji mengirim teks baru. |
 | `uncertain` | Permintaan mungkin sudah diterima Meta. Periksa status selanjutnya dan chat ponsel. Worker menahan pengiriman ulang untuk menghindari balasan ganda. |
 
@@ -87,3 +87,5 @@ Uji HTTP loopback juga menjalankan listener dan worker di proses terpisah pada M
 Pada 2 Desember 2026, callback juga diuji dari luar listener melalui URL HTTPS Quick Tunnel dengan kredensial sintetis. GET mengembalikan challenge yang sama persis, POST bertanda tangan mendapat HTTP 200, dan akses ke `/admin` mendapat HTTP 404. Tunnel sudah ditutup. Buat URL baru untuk pendaftaran callback di dasbor Meta.
 
 Pada pemeriksaan proyek, Pint dan PHPStan lulus. Eksekusi awal Pest meluluskan 1.033 dari 1.057 tes. Sebanyak 24 tes impor lama memerlukan skema kedua `dominic_legacy_test` pada MariaDB sementara. Setelah skema disiapkan, semua 24 tes tersebut lulus pada eksekusi ulang dengan 140 pemeriksaan.
+
+**Pemeriksaan ulang 15 Desember 2026.** Berkas tes webhook kini berisi 16 tes dengan 98 pemeriksaan, dan seluruh 36 tes di `tests/Feature/Chatbot` lulus dengan 196 pemeriksaan. Dua tes baru memeriksa pesan yang waktunya sedikit lebih maju dari jam server dan galat saat menyusun balasan, yang harus diulang tanpa status `uncertain`. `phpunit.xml` mengunci variabel `WHATSAPP_*` dan `GEMINI_API_KEY`, sehingga isi `.env` lokal tidak memengaruhi hasil tes. Pint dan PHPStan lulus tanpa galat. Seluruh suite Pest meluluskan 1.226 tes dengan 8.189 pemeriksaan.

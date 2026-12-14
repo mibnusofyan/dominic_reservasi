@@ -40,6 +40,11 @@ final class GeminiTools
         return $topics;
     }
 
+    /**
+     * Deklarasi fungsi untuk Gemini, dalam format skema Gemini API.
+     *
+     * @return list<array{name: string, description: string, parameters?: array{type: string, properties: array<string, array{type: string}>, required: list<string>}}>
+     */
     public function declarations(): array
     {
         $descriptions = [
@@ -62,6 +67,12 @@ final class GeminiTools
         return $tools;
     }
 
+    /**
+     * Menjalankan satu fungsi usulan Gemini. Nama, isian wajib, isian tambahan, dan tipe setiap isian harus sesuai
+     * deklarasi; selain itu InvalidArgumentException.
+     *
+     * @param  array<mixed>  $args  argumen fungsi dari respons Gemini
+     */
     public function execute(string $name, array $args): string
     {
         $fields = self::FIELDS[$name] ?? null;
@@ -76,9 +87,9 @@ final class GeminiTools
         }
 
         return match ($name) {
-            'faq' => $this->topics()[$args['topic']]['answer'] ?? throw new InvalidArgumentException,
+            'faq' => $this->topics()[self::integer($args, 'topic')]['answer'] ?? throw new InvalidArgumentException,
             'admin' => 'Untuk reservasi atau bantuan langsung, silakan hubungi resepsionis Dominic Hotel.',
-            'clarify' => match ($args['field']) {
+            'clarify' => match (self::text($args, 'field')) {
                 'check_in' => 'Tanggal berapa Anda ingin check-in?',
                 'check_out' => 'Tanggal berapa Anda ingin check-out?',
                 'rooms' => 'Berapa kamar yang Anda perlukan?',
@@ -88,7 +99,24 @@ final class GeminiTools
             },
             'catalog' => $this->catalog(),
             'availability' => $this->availability($args),
+            default => throw new InvalidArgumentException,
         };
+    }
+
+    /** @param  array<mixed>  $args */
+    private static function integer(array $args, string $key): int
+    {
+        $value = $args[$key] ?? null;
+
+        return is_int($value) ? $value : throw new InvalidArgumentException;
+    }
+
+    /** @param  array<mixed>  $args */
+    private static function text(array $args, string $key): string
+    {
+        $value = $args[$key] ?? null;
+
+        return is_string($value) ? $value : throw new InvalidArgumentException;
     }
 
     private function catalog(): string
@@ -106,10 +134,15 @@ final class GeminiTools
         return implode("\n", $lines);
     }
 
+    /** @param  array<mixed>  $args  argumen yang sudah dicocokkan dengan deklarasi availability */
     private function availability(array $args): string
     {
         try {
-            $data = $this->inventory->search($args['check_in'], $args['check_out'], $args['rooms'], $args['guests'], $args['room_id'] ?? null, $args['extra_beds'] ?? 0);
+            $data = $this->inventory->search(
+                self::text($args, 'check_in'), self::text($args, 'check_out'), self::integer($args, 'rooms'), self::integer($args, 'guests'),
+                array_key_exists('room_id', $args) ? self::integer($args, 'room_id') : null,
+                array_key_exists('extra_beds', $args) ? self::integer($args, 'extra_beds') : 0,
+            );
         } catch (ValidationException) {
             throw new InvalidArgumentException;
         }

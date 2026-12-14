@@ -55,17 +55,13 @@ final class SendWhatsAppReply implements ShouldQueue
 
             return;
         }
+        // Balasan disusun selagi pesan masih "pending": galat saat menyusun membuat job diulang tanpa menandai pengiriman
+        // "uncertain", karena Meta belum dihubungi.
+        $body = $this->plannedReply($message);
         if ($pending->update(['state' => 'sending']) !== 1) {
             return;
         }
 
-        $body = self::TEXT;
-        if (isset($this->sample) && Config::boolean('whatsapp.gemini_demo')) {
-            $body = $message->demo_reply ?? app(GeminiAssistant::class)->reply($this->sample)['text'];
-            if ($message->demo_reply === null) {
-                $message->forceFill(['demo_reply' => $body])->save();
-            }
-        }
         try {
             $recipient = $message->recipient;
             $addressField = ctype_digit($recipient) ? 'to' : 'recipient';
@@ -104,6 +100,25 @@ final class SendWhatsAppReply implements ShouldQueue
         } else {
             $this->finish('uncertain', 'http_'.$response->status());
         }
+    }
+
+    /**
+     * Teks balasan untuk pesan ini. Mode demo Gemini hanya berlaku untuk pertanyaan sintetis yang sudah ditinjau.
+     * Jawabannya disimpan sebelum dikirim, supaya pengulangan job, misalnya sesudah HTTP 429, tidak memanggil Gemini lagi.
+     */
+    private function plannedReply(WhatsAppMessage $message): string
+    {
+        if ($this->sample === null || ! Config::boolean('whatsapp.gemini_demo')) {
+            return self::TEXT;
+        }
+        if ($message->demo_reply !== null) {
+            return $message->demo_reply;
+        }
+
+        $body = app(GeminiAssistant::class)->reply($this->sample)['text'];
+        WhatsAppMessage::query()->whereKey($message->id)->where('state', 'pending')->whereNull('demo_reply')->update(['demo_reply' => $body]);
+
+        return $body;
     }
 
     public function failed(): void

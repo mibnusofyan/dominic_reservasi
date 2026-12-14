@@ -12,6 +12,12 @@ use Illuminate\Support\Facades\Config;
 
 final class WhatsAppWebhookController
 {
+    /**
+     * Selisih jam yang diterima antara Meta dan server ini, dalam detik. Waktu pesan dari Meta bisa sedikit lebih maju
+     * dari jam server yang tertinggal; pesan seperti itu tetap diproses, sedangkan waktu yang jauh di depan diabaikan.
+     */
+    private const int CLOCK_SKEW_SECONDS = 300;
+
     public function verify(Request $request): Response
     {
         abort_unless(Config::boolean('whatsapp.enabled'), 404);
@@ -77,16 +83,18 @@ final class WhatsAppWebhookController
                 return;
             }
         }
+        $now = now()->getTimestamp();
         $timestamp = filter_var($message['timestamp'] ?? null, FILTER_VALIDATE_INT);
         if (isset($message['group_id']) || ($message['type'] ?? null) !== 'text' || ! is_string(data_get($message, 'text.body'))
             || ! is_string($id) || ! preg_match('/^[!-~]{1,255}$/D', $id)
-            || $timestamp === false || $timestamp <= 0 || $timestamp > now()->getTimestamp()) {
+            || $timestamp === false || $timestamp <= 0 || $timestamp > $now + self::CLOCK_SKEW_SECONDS) {
             return;
         }
 
         $sample = Config::boolean('whatsapp.gemini_demo')
             ? app(GeminiAssistant::class)->reviewed($message['text']['body']) ?? ''
             : null;
-        WhatsAppMessage::enqueue($phoneId, $id, $sender, $timestamp, $sample);
+        // Waktu yang lebih maju dicatat sebagai waktu terima server, supaya jendela 24 jam tidak melewati batas Meta.
+        WhatsAppMessage::enqueue($phoneId, $id, $sender, min($timestamp, $now), $sample);
     }
 }

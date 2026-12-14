@@ -63,6 +63,36 @@ it('meneruskan skenario sintetis ke Gemini melalui worker dan mengirim fakta FAQ
     $this->assertDatabaseHas('whatsapp_messages', ['inbound_id' => 'wamid.demo', 'state' => 'accepted']);
 });
 
+it('menyusun balasan sebelum mengirim sehingga galat saat menyusun diulang tanpa status uncertain', function (): void {
+    config(['whatsapp.gemini_demo' => true, 'whatsapp.gemini_key' => 'synthetic']);
+    $calls = 0;
+    Http::fake([
+        'generativelanguage.googleapis.com/*' => function () use (&$calls) {
+            if (++$calls === 1) {
+                throw new RuntimeException('Simulasi galat saat menyusun balasan');
+            }
+
+            return Http::response(['candidates' => [[
+                'finishReason' => 'STOP', 'content' => ['parts' => [['functionCall' => ['name' => 'faq', 'args' => ['topic' => 2]]]]],
+            ]]]);
+        },
+        'graph.facebook.com/*' => Http::response(['messages' => [['id' => 'out.plan']]]),
+    ]);
+    $input = waText('wamid.plan');
+    $input['text']['body'] = GeminiAssistant::SMOKE;
+    waPost([['changes' => [waChange([$input])]]])->assertOk();
+
+    // Meta belum dihubungi, jadi pesan tetap "pending" dan job menunggu percobaan berikutnya.
+    waWorkOnce();
+    $this->assertDatabaseHas('whatsapp_messages', ['inbound_id' => 'wamid.plan', 'state' => 'pending', 'failure_code' => null, 'demo_reply' => null])
+        ->assertDatabaseCount('jobs', 1);
+
+    waWorkOnce();
+    expect(Http::recorded(fn (Request $r) => str_contains($r->url(), 'graph.facebook.com')))->toHaveCount(1)
+        ->and(WhatsAppMessage::query()->sole())->state->toBe('accepted')->outbound_id->toBe('out.plan')->demo_reply->toContain('18.00');
+    $this->assertDatabaseCount('jobs', 0);
+});
+
 it('menjawab verifikasi Meta sebagai teks tanpa sesi atau subdomain hotel', function (): void {
     $url = 'http://demo.example.test/webhooks/whatsapp?hub.mode=subscribe&hub.challenge=0009123&hub.verify_token=';
     $this->get($url.'verification-test')->assertOk()->assertContent('0009123')->assertCookieMissing(config('session.cookie'));
@@ -123,6 +153,18 @@ it('mengabaikan pesan nonteks, nomor lain dan hotel Dominic yang tidak aktif', f
     Hotel::query()->whereKey(1)->update(['is_active' => false]);
     waPost([['changes' => [waChange([waText('wamid.inactive')])]]])->assertOk();
     $this->assertDatabaseCount('jobs', 0)->assertDatabaseCount('whatsapp_messages', 0);
+});
+
+it('menerima waktu pesan yang sedikit lebih maju dari jam server dan mengabaikan waktu yang jauh di depan', function (): void {
+    $this->freezeTime();
+    $ahead = waText('wamid.ahead');
+    $ahead['timestamp'] = (string) now()->addSeconds(90)->getTimestamp();
+    $future = waText('wamid.future');
+    $future['timestamp'] = (string) now()->addMinutes(6)->getTimestamp();
+    waPost([['changes' => [waChange([$ahead, $future])]]])->assertOk();
+    // Jendela 24 jam dihitung dari waktu terima server, bukan dari waktu Meta yang lebih maju.
+    expect(WhatsAppMessage::query()->sole())->inbound_id->toBe('wamid.ahead')->guest_timestamp->toBe(now()->getTimestamp());
+    $this->assertDatabaseCount('jobs', 1);
 });
 
 it('memeriksa ulang kanal, hotel dan jendela layanan di worker', function (string $condition, string $reason): void {

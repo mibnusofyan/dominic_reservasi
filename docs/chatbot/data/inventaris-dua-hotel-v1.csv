@@ -1,0 +1,25 @@
+hotel_id,kode_hotel,nama_hotel,jenis,room_id,nama_varian,tipe_ranjang,kapasitas,izin_extra_bed,tanggal,tarif_idr,jatah,kamar_dipegang,extra_bed_dipegang
+1,DM,Dominic Hotel Purwokerto,kamar,101,Deluxe Double,double,2,1,2026-12-12,300000,4,1,1
+1,DM,Dominic Hotel Purwokerto,kamar,101,Deluxe Double,double,2,1,2026-12-13,450000,3,1,1
+1,DM,Dominic Hotel Purwokerto,kamar,101,Deluxe Double,double,2,1,2026-12-14,390000,1,1,0
+1,DM,Dominic Hotel Purwokerto,kamar,102,Superior Twin,twin,2,0,2026-12-12,280000,2,0,0
+1,DM,Dominic Hotel Purwokerto,kamar,102,Superior Twin,twin,2,0,2026-12-13,290000,1,1,0
+1,DM,Dominic Hotel Purwokerto,kamar,102,Superior Twin,twin,2,0,2026-12-14,295000,2,0,0
+1,DM,Dominic Hotel Purwokerto,kamar,103,Studio,double,2,0,2026-12-12,320000,3,0,0
+1,DM,Dominic Hotel Purwokerto,kamar,103,Studio,double,2,0,2026-12-13,,,0,0
+1,DM,Dominic Hotel Purwokerto,kamar,103,Studio,double,2,0,2026-12-14,340000,2,0,0
+1,DM,Dominic Hotel Purwokerto,kamar,104,Kamar Solo,double,1,0,2026-12-12,210000,5,0,0
+1,DM,Dominic Hotel Purwokerto,kamar,104,Kamar Solo,double,1,0,2026-12-13,215000,4,0,0
+1,DM,Dominic Hotel Purwokerto,kamar,104,Kamar Solo,double,1,0,2026-12-14,220000,4,0,0
+1,DM,Dominic Hotel Purwokerto,extra_bed,,,,,,2026-12-12,200000,4,,
+1,DM,Dominic Hotel Purwokerto,extra_bed,,,,,,2026-12-13,250000,3,,
+1,DM,Dominic Hotel Purwokerto,extra_bed,,,,,,2026-12-14,215000,1,,
+2,COR,Cor Hotel Purwokerto,kamar,201,Deluxe Double,double,2,1,2026-12-12,155000,7,2,1
+2,COR,Cor Hotel Purwokerto,kamar,201,Deluxe Double,double,2,1,2026-12-13,175000,5,1,1
+2,COR,Cor Hotel Purwokerto,kamar,201,Deluxe Double,double,2,1,2026-12-14,180000,8,0,0
+2,COR,Cor Hotel Purwokerto,kamar,202,Family,twin,4,0,2026-12-12,410000,3,0,0
+2,COR,Cor Hotel Purwokerto,kamar,202,Family,twin,4,0,2026-12-13,420000,3,0,0
+2,COR,Cor Hotel Purwokerto,kamar,202,Family,twin,4,0,2026-12-14,425000,2,0,0
+2,COR,Cor Hotel Purwokerto,extra_bed,,,,,,2026-12-12,85000,6,,
+2,COR,Cor Hotel Purwokerto,extra_bed,,,,,,2026-12-13,90000,7,,
+2,COR,Cor Hotel Purwokerto,extra_bed,,,,,,2026-12-14,95000,8,,

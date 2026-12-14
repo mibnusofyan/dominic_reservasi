@@ -7,6 +7,7 @@ use App\Http\Api\Mobile\Middleware\RequireApiAccessKey;
 use App\Http\Api\Mobile\Middleware\SetApiLocale;
 use App\Http\Api\Mobile\Support\ApiExceptions;
 use App\Http\Controllers\DokuNotificationController;
+use App\Http\Controllers\WhatsAppWebhookController;
 use App\Http\Middleware\PreventIndexing;
 use App\Http\Middleware\RequireSitePassword;
 use App\Http\Middleware\ResolveHotel;
@@ -18,6 +19,7 @@ use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Support\Facades\Route;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -25,6 +27,9 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
         then: function (): void {
+            Route::get('webhooks/whatsapp', [WhatsAppWebhookController::class, 'verify'])->name('whatsapp.verify');
+            Route::post('webhooks/whatsapp', [WhatsAppWebhookController::class, 'receive'])->name('whatsapp.receive');
+
             Route::middleware('web')
                 ->prefix('admin')
                 ->name('admin.')
@@ -102,6 +107,15 @@ return Application::configure(basePath: dirname(__DIR__))
         );
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // Webhook tetap memberi galat ringkas saat tunnel demo terhubung ke aplikasi lokal dalam mode debug.
+        $exceptions->render(static function (Throwable $error, Request $request) {
+            if ($request->is('webhooks/whatsapp')) {
+                return response('', $error instanceof HttpExceptionInterface ? $error->getStatusCode() : 500);
+            }
+
+            return null;
+        });
+
         // Isian yang tidak dikembalikan ke formulir setelah validasi gagal, supaya tidak tersimpan di sesi (database).
         $exceptions->dontFlash(['secret_key']);
 

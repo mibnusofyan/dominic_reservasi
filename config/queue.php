@@ -37,6 +37,16 @@ return [
             'driver' => 'sync',
         ],
 
+        // Satu koneksi DB dengan pencatatan pesan agar pekerjaan ikut commit atau rollback bersama pesan.
+        'whatsapp' => [
+            'driver' => 'database',
+            'connection' => null,
+            'table' => 'jobs',
+            'queue' => 'whatsapp',
+            'retry_after' => 90,
+            'after_commit' => false,
+        ],
+
         'database' => [
             'driver' => 'database',
             'connection' => env('DB_QUEUE_CONNECTION'),

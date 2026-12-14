@@ -1,0 +1,92 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers;
+
+use App\Domain\WhatsApp\GeminiAssistant;
+use App\Domain\WhatsApp\WhatsAppMessage;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Config;
+
+final class WhatsAppWebhookController
+{
+    public function verify(Request $request): Response
+    {
+        abort_unless(Config::boolean('whatsapp.enabled'), 404);
+        // PHP mengubah titik pada query string Meta (hub.mode, dst.) menjadi garis bawah.
+        $query = $request->query();
+        $token = Config::string('whatsapp.verify_token');
+        $given = $query['hub_verify_token'] ?? null;
+        $challenge = $query['hub_challenge'] ?? null;
+        abort_unless(($query['hub_mode'] ?? null) === 'subscribe' && $token !== '' && is_string($given)
+            && hash_equals($token, $given) && is_string($challenge) && $challenge !== '', 403);
+
+        return response($challenge, 200, ['Content-Type' => 'text/plain', 'Cache-Control' => 'no-store']);
+    }
+
+    public function receive(Request $request): Response
+    {
+        abort_unless(Config::boolean('whatsapp.enabled'), 404);
+        $secret = Config::string('whatsapp.app_secret');
+        $phoneId = Config::string('whatsapp.phone_number_id');
+        abort_if($secret === '' || $phoneId === '', 503);
+        $signature = 'sha256='.hash_hmac('sha256', $request->getContent(), $secret);
+        abort_unless(hash_equals($signature, (string) $request->header('X-Hub-Signature-256')), 403);
+
+        $payload = $request->json()->all();
+        if (($payload['object'] ?? null) !== 'whatsapp_business_account') {
+            return response()->noContent(200);
+        }
+
+        foreach ((array) ($payload['entry'] ?? []) as $entry) {
+            foreach ((array) ($entry['changes'] ?? []) as $change) {
+                $value = $change['value'] ?? null;
+                if (($change['field'] ?? null) !== 'messages' || ! is_array($value)
+                    || data_get($value, 'metadata.phone_number_id') !== $phoneId) {
+                    continue;
+                }
+                foreach ((array) ($value['statuses'] ?? []) as $status) {
+                    if (is_array($status)) {
+                        WhatsAppMessage::recordStatus($phoneId, $status);
+                    }
+                }
+                $messages = $value['messages'] ?? [];
+                if (is_array($messages) && $messages !== [] && WhatsAppMessage::hotelActive()) {
+                    foreach ($messages as $message) {
+                        if (is_array($message)) {
+                            $this->enqueueText($phoneId, $message);
+                        }
+                    }
+                }
+            }
+        }
+
+        return response()->noContent(200);
+    }
+
+    /** @param array<string, mixed> $message */
+    private function enqueueText(string $phoneId, array $message): void
+    {
+        $id = $message['id'] ?? null;
+        $sender = $message['from'] ?? null;
+        if (! is_string($sender) || ! preg_match('/^[0-9]{5,20}$/D', $sender)) {
+            $sender = $message['from_user_id'] ?? null;
+            if (! is_string($sender) || ! preg_match('/^[A-Z]{2}\.[a-zA-Z0-9]{1,128}$/D', $sender)) {
+                return;
+            }
+        }
+        $timestamp = filter_var($message['timestamp'] ?? null, FILTER_VALIDATE_INT);
+        if (isset($message['group_id']) || ($message['type'] ?? null) !== 'text' || ! is_string(data_get($message, 'text.body'))
+            || ! is_string($id) || ! preg_match('/^[!-~]{1,255}$/D', $id)
+            || $timestamp === false || $timestamp <= 0 || $timestamp > now()->getTimestamp()) {
+            return;
+        }
+
+        $sample = Config::boolean('whatsapp.gemini_demo')
+            ? app(GeminiAssistant::class)->reviewed($message['text']['body']) ?? ''
+            : null;
+        WhatsAppMessage::enqueue($phoneId, $id, $sender, $timestamp, $sample);
+    }
+}

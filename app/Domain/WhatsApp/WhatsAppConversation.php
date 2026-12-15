@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\Config;
  * @property string|null $business_phone
  * @property string $stage
  * @property array<string, mixed>|null $slots
+ * @property array<int, mixed>|null $history riwayat singkat untuk Gemini, terenkripsi
  * @property int|null $last_message_at waktu pesan tamu terakhir yang sudah dijawab, dalam detik Unix
  */
 final class WhatsAppConversation extends Model
@@ -28,12 +29,14 @@ final class WhatsAppConversation extends Model
 
     protected $guarded = ['id'];
 
+    protected $hidden = ['history'];
+
     protected $attributes = ['stage' => 'menu'];
 
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['slots' => 'array', 'last_message_at' => 'integer'];
+        return ['slots' => 'array', 'history' => 'encrypted:array', 'last_message_at' => 'integer'];
     }
 
     public static function senderHash(string $sender): string
@@ -62,7 +65,7 @@ final class WhatsAppConversation extends Model
             return new ChatState;
         }
 
-        return ChatState::restore($this->stage, $this->slots);
+        return ChatState::restore($this->stage, $this->slots, $this->history);
     }
 
     /** Menyimpan keadaan sesudah satu giliran. Waktu pesan yang lebih lama tidak memundurkan waktu terakhir. */
@@ -71,6 +74,7 @@ final class WhatsAppConversation extends Model
         $this->update([
             'stage' => $state->stage,
             'slots' => $state->slots === [] ? null : $state->slots,
+            'history' => $state->history === [] ? null : $state->history,
             'last_message_at' => max($this->last_message_at ?? 0, $guestTimestamp),
         ]);
     }

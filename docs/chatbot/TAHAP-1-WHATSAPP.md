@@ -30,6 +30,7 @@ php artisan migrate --path=database/migrations/2026_12_02_000001_create_whatsapp
 php artisan migrate --path=database/migrations/2026_12_14_000001_add_demo_reply_to_whatsapp_messages.php
 php artisan migrate --path=database/migrations/2026_12_15_000001_create_whatsapp_conversations_table.php
 php artisan migrate --path=database/migrations/2026_12_15_000002_link_whatsapp_messages_to_conversations.php
+php artisan migrate --path=database/migrations/2026_12_15_000003_add_gemini_context_and_traces.php
 php artisan whatsapp:status
 ```
 

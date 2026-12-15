@@ -47,7 +47,9 @@ Estimasi **11–15 hari kerja** untuk satu developer, terdiri dari 7–9 hari un
 - [x] Tahap 1 — webhook, antrean dan pengirim Laravel teruji secara lokal.
 - [ ] Tahap 1 — satu pesan dari ponsel mendapat tepat satu balasan melalui nomor uji Meta.
 - [x] Tahap 2 — katalog dan inventaris khusus Dominic teruji lokal pada 14 Desember 2026. Pembayaran Meta ditunda.
-- [ ] Tahap 2M — Gemini terhubung dari Laravel, memakai fungsi baca yang tepat dan teruji dengan pertanyaan independen.
+- [x] Tahap 2M — penyaring data pribadi, konteks beberapa giliran, jejak model dan perintah evaluasi teruji lokal dengan HTTP palsu pada 15 Desember 2026.
+- [ ] Tahap 2M — satu percakapan sintetis berhasil melalui Gemini asli dengan ID model tercatat.
+- [ ] Tahap 2M — penguji menjalankan set independen terhadap versi kandidat yang dikunci, dengan laporan Gemini dan baseline.
 - [x] Tahap 3 — menu, FAQ, isian lintas pesan dan draf admin teruji lokal dengan tes dan simulator pada 15 Desember 2026.
 - [ ] Tahap 3 — admin meninjau redaksi dan menerima satu handoff percobaan dari ponsel.
 - [ ] Tahap 4 — penanganan kegagalan dan kendali pengiriman teruji.
@@ -60,6 +62,8 @@ Pembaca [DominicInventory](../../app/Domain/WhatsApp/DominicInventory.php) menye
 **Kesiapan Tahap 1.** Pada 14 Desember 2026, Laravel menerima pesan dari ponsel dan Meta menerima permintaan balasan. Webhook kemudian melaporkan kegagalan pengiriman dengan kode `130497`. Dukungan Meta menyebut metode pembayaran aktif sebagai persyaratan pada akun uji ini. Aktivasi penagihan merupakan keputusan pengelola hotel. Tahap 1 selesai setelah penguji menerima tepat satu balasan. Tahap 2 dapat berjalan memakai inventaris lokal. [Panduan dan bukti uji](TAHAP-1-WHATSAPP.md)
 
 **Kesiapan Tahap 3.** Pada 15 Desember 2026, worker WhatsApp dan simulator `php artisan chatbot:chat` memakai mesin percakapan yang sama. Tabel `whatsapp_conversations` menyimpan tahap dan isian per pengirim, sehingga tanggal, jumlah kamar dan jumlah tamu terbawa lintas pesan. Pada fixture, alur U02 berakhir dengan subtotal Rp1.500.000 dan tautan admin berisi draf ringkasan. Simulator memungkinkan seluruh alur diuji selagi pengiriman Meta tertahan. Tinjauan redaksi dan handoff percobaan oleh admin menunggu balasan bot dapat terkirim. [Dialog dan serah-terima Tahap 3](TAHAP-3-DIALOG.md)
+
+**Kesiapan Tahap 2M.** Pada 15 Desember 2026, pesan bebas yang tidak dikenali mesin lokal diteruskan ke Gemini setelah lolos penyaring data pribadi. Pesan yang memuat nomor panjang, email, kata kunci identitas atau pembayaran, perkenalan nama, atau alamat pribadi diarahkan ke admin tanpa memanggil Gemini. Gemini menerima tahap dan isian percakapan serta tiga giliran terakhir yang sudah disaring. Setiap panggilan mencatat model, versi prompt dan kontrak fungsi, fungsi terpilih, token dan waktu di tabel `whatsapp_gemini_calls`. Perintah `php artisan chatbot:evaluate` membandingkan Gemini dengan baseline kata kunci pada berkas kasus JSONL. Uji dengan kunci API asli dan evaluasi set independen belum dijalankan. [Integrasi Gemini Tahap 2M](TAHAP-2M-GEMINI.md)
 
 ### 2.1 Model dan alur percakapan
 
@@ -136,6 +140,7 @@ Nama tabel, rute dan variabel berikut merupakan usulan implementasi. Simpan cont
 **Penyimpanan minimum**
 
 - `whatsapp_conversations` menyimpan `hotel_id`, ID nomor bisnis, nomor bot dari webhook, HMAC pengirim, tahap dialog, isian pencarian, pilihan kamar dan waktu pesan tamu terakhir. Pasangan nomor bisnis dan HMAC pengirim bersifat unik. Nomor tujuan balasan tetap terenkripsi pada baris pesan, dan log memakai pengenal tersamar.
+- `whatsapp_conversations.history` menyimpan tiga giliran terakhir sebagai konteks Gemini, terenkripsi, dengan teks berdata pribadi diganti penanda. `whatsapp_gemini_calls` menyimpan jejak per pesan tanpa teks tamu maupun balasan.
 - `whatsapp_messages` menyimpan arah, ID event/pesan Meta, kaitan percakapan, status pemrosesan, waktu dan kode kegagalan. Terapkan kunci unik pada pasangan nomor bisnis dan ID pesan masuk. Kaitkan satu rencana balasan dengan pesan pemicunya agar pemrosesan ulang tidak membuat balasan baru. Teks tamu disimpan terenkripsi hanya sampai balasan disusun. Balasan dan aksinya disimpan pada baris yang sama, sehingga pengulangan pekerjaan memakai isi yang sama.
 - Gunakan antrean database yang sudah tersedia. Simpan event dan pekerjaan pada satu transaksi dan koneksi database yang sama, atau gunakan baris pekerjaan persisten yang bisa dijadwalkan ulang. Worker memproses perubahan per percakapan secara serial. Waktu pesan lama tidak boleh memundurkan batas 24 jam.
 - Untuk kegagalan sementara yang jelas belum diterima Meta, ulangi dengan jeda terbatas. Jika request mungkin sudah diterima dan respons hilang, tandai hasil pengiriman **belum pasti** untuk diperiksa. Hindari pengiriman otomatis kedua atas hasil yang belum pasti. Susun isi balasan sebelum pesan ditandai sedang dikirim, supaya galat saat menyusun diulang sebagai kegagalan yang belum menghubungi Meta.

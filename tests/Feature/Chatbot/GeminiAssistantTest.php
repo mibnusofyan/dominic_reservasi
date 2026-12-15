@@ -39,9 +39,10 @@ it('mengambil subtotal dari Laravel dan merender extra bed terpisah', function (
     expect($reply)->toContain('Rp1.500.000', 'Rp900.000')->not->toContain('660.000');
 });
 
-it('mengalihkan masukan di luar materi demo secara lokal', function (): void {
+it('menahan masukan berdata pribadi secara lokal', function (): void {
+    Http::fake();
     $reply = app(GeminiAssistant::class)->reply('Nomor KTP sintetis 1234567890123456');
-    expect($reply['status'])->toBe('local_only')->and($reply['requests'])->toBe(0);
+    expect($reply['status'])->toBe('private_data')->and($reply['requests'])->toBe(0)->and($reply['trace']['function'])->toBeNull();
     Http::assertNothingSent();
 });
 

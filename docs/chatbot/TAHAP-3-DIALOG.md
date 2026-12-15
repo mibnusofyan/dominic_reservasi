@@ -27,7 +27,7 @@ Pesan berikut dikenali di setiap tahap.
 | “terima kasih” | Bot menutup dengan singkat. |
 | “mau booking”, “pesan sekarang” | Bot mengarahkan ke admin. Jika hasil pencarian memuat beberapa pilihan, bot meminta nomor pilihan terlebih dahulu. |
 
-Pesan yang tidak dikenali mendapat menu. Gemini hanya dipanggil bila mode demo aktif dan teksnya contoh sintetis yang sudah ditinjau. Fungsi yang dipilih Gemini dijalankan oleh mesin yang sama, sehingga angka dan tautan tetap dibentuk Laravel. Batas ini berlaku sampai penyaring data pribadi Tahap 2M selesai.
+Pesan yang tidak dikenali mendapat menu. Bila mode demo aktif, pesan itu diteruskan ke Gemini setelah lolos penyaring data pribadi. Fungsi yang dipilih Gemini dijalankan oleh mesin yang sama, sehingga angka dan tautan tetap dibentuk Laravel. Rinciannya ada di [Tahap 2M](TAHAP-2M-GEMINI.md).
 
 ## 2. Isian lintas pesan
 
@@ -75,6 +75,7 @@ Untuk database yang sudah memiliki tabel `whatsapp_messages`, jalankan migrasi T
 ```sh
 php artisan migrate --path=database/migrations/2026_12_15_000001_create_whatsapp_conversations_table.php
 php artisan migrate --path=database/migrations/2026_12_15_000002_link_whatsapp_messages_to_conversations.php
+php artisan migrate --path=database/migrations/2026_12_15_000003_add_gemini_context_and_traces.php
 ```
 
 ## 5. Mencoba alur tanpa WhatsApp
@@ -156,5 +157,5 @@ php vendor/bin/pest tests/Feature/Chatbot
 
 - Admin meninjau redaksi dan menerima satu handoff percobaan dari ponsel setelah balasan Meta dapat terkirim.
 - Bot belum menanyakan extra bed. Pembaca inventaris sudah dapat menghitung subtotal extra bed secara terpisah.
-- Gemini belum menerima konteks beberapa giliran dan belum memakai penyaring data pribadi. Keduanya dikerjakan pada Tahap 2M.
+- Konteks beberapa giliran dan penyaring data pribadi untuk Gemini selesai pada [Tahap 2M](TAHAP-2M-GEMINI.md).
 - Balasan untuk pesan media, masa simpan percakapan, dan urutan kirim pada beberapa worker dikerjakan pada Tahap 4.

@@ -9,6 +9,7 @@ use App\Domain\WhatsApp\ChatParser;
 use App\Domain\WhatsApp\ChatState;
 use App\Domain\WhatsApp\ChatTurn;
 use App\Domain\WhatsApp\GeminiAssistant;
+use App\Domain\WhatsApp\PrivacyFilter;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -212,14 +213,30 @@ it('menghapus isian dengan perintah batal', function (): void {
     expect($reset->action)->toBe('reset')->and($reset->state->slots)->toBe([])->and($reset->text)->toContain('Isian pencarian sudah dihapus.');
 });
 
-it('menawarkan menu untuk pesan yang tidak dikenali tanpa memanggil Gemini', function (bool $demo): void {
-    config(['whatsapp.gemini_demo' => $demo, 'whatsapp.gemini_key' => 'synthetic']);
+it('menawarkan menu untuk pesan yang tidak dikenali tanpa memanggil Gemini bila mode demo nonaktif', function (): void {
+    config(['whatsapp.gemini_demo' => false, 'whatsapp.gemini_key' => 'synthetic']);
     Http::fake();
     [$turn] = chatTurns(['Apakah boleh membawa kucing ke kamar?']);
 
-    expect($turn->action)->toBe('fallback')->and($turn->text)->toContain('Maaf, saya belum memahami pesan itu.', '4. Hubungi admin');
+    expect($turn->action)->toBe('fallback')->and($turn->trace)->toBeNull()->and($turn->text)->toContain('Maaf, saya belum memahami pesan itu.', '4. Hubungi admin');
     Http::assertNothingSent();
-})->with(['mode demo nonaktif' => false, 'teks belum ditinjau' => true]);
+});
+
+it('mengarahkan pesan berdata pribadi ke admin tanpa memanggil Gemini', function (string $text): void {
+    config(['whatsapp.gemini_demo' => true, 'whatsapp.gemini_key' => 'synthetic']);
+    Http::fake();
+    [$turn] = chatTurns([$text]);
+
+    expect($turn->action)->toBe('private_data')->and($turn->trace)->toMatchArray(['status' => 'private_data', 'requests' => 0])
+        ->and($turn->text)->toContain('data pribadi', 'https://wa.me/6285858778888?text=')
+        ->and($turn->state->history[0])->toBe(['role' => 'tamu', 'text' => PrivacyFilter::PLACEHOLDER]);
+    Http::assertNothingSent();
+})->with([
+    'telepon' => 'Tolong telepon balik ke 0812-3456-7890 ya',
+    'NIK' => 'NIK saya 3302012345678901 untuk check-in nanti',
+    'email' => 'Kirim invoice ke tamu.sintetis@example.com',
+    'nama' => 'Nama saya Budi Sintetis, apakah bisa early check-in?',
+]);
 
 it('menjalankan usulan fungsi Gemini untuk contoh sintetis melalui mesin percakapan', function (array $call, string $action, string $stage, string $text): void {
     config(['whatsapp.gemini_demo' => true, 'whatsapp.gemini_key' => 'synthetic']);

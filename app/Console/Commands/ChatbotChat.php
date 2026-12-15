@@ -89,6 +89,11 @@ final class ChatbotChat extends Command
         $this->line('Bot: '.$turn->text);
         if ($this->output->isVerbose()) {
             $this->line("[aksi {$turn->action}, tahap {$turn->state->stage}]");
+            if ($turn->trace !== null) {
+                $trace = $turn->trace;
+                $this->line("[gemini {$trace['status']} ".($trace['function'] ?? '-')." · {$trace['model']} ".($trace['model_version'] ?? '')
+                    ." · {$trace['prompt']} · {$trace['total_tokens']} token · {$trace['elapsed_ms']} ms]");
+            }
         }
         $this->newLine();
 

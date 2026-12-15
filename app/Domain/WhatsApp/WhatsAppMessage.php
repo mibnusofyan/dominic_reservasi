@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\WhatsApp;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 
@@ -45,6 +46,12 @@ final class WhatsAppMessage extends Model
     protected function casts(): array
     {
         return ['recipient' => 'encrypted', 'inbound_text' => 'encrypted', 'guest_timestamp' => 'integer'];
+    }
+
+    /** @return HasOne<WhatsAppGeminiCall, $this> */
+    public function geminiCall(): HasOne
+    {
+        return $this->hasOne(WhatsAppGeminiCall::class, 'message_id');
     }
 
     public static function hotelActive(): bool

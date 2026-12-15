@@ -27,25 +27,26 @@ final class WhatsAppStatus extends Command
             return self::FAILURE;
         }
         $this->line('Dominic Hotel ID 1: '.(WhatsAppMessage::hotelActive() ? 'aktif' : 'tidak tersedia'));
-        if (! Schema::hasTable('whatsapp_conversations') || ! Schema::hasColumn('whatsapp_messages', 'reply_action')) {
-            $this->warn('Migrasi percakapan Tahap 3 belum dijalankan.');
+        if (! Schema::hasTable('whatsapp_gemini_calls') || ! Schema::hasColumn('whatsapp_messages', 'reply_action')) {
+            $this->warn('Migrasi percakapan Tahap 3 dan jejak Gemini belum dijalankan.');
 
             return self::FAILURE;
         }
-        $rows = WhatsAppMessage::query()->latest('id')->limit(10)
-            ->get(['created_at', 'updated_at', 'inbound_id', 'outbound_id', 'state', 'failure_code', 'reply_action']);
+        $rows = WhatsAppMessage::query()->with('geminiCall')->latest('id')->limit(10)
+            ->get(['id', 'created_at', 'updated_at', 'inbound_id', 'outbound_id', 'state', 'failure_code', 'reply_action']);
         if ($rows->isEmpty()) {
             $this->line('Belum ada pesan uji tercatat.');
 
             return self::SUCCESS;
         }
-        $this->table(['Masuk (WIB)', 'Diperbarui (WIB)', 'ID masuk (hash)', 'ID keluar (hash)', 'Status', 'Kode', 'Aksi'], $rows->map(
+        $this->table(['Masuk (WIB)', 'Diperbarui (WIB)', 'ID masuk (hash)', 'ID keluar (hash)', 'Status', 'Kode', 'Aksi', 'Gemini'], $rows->map(
             static fn (WhatsAppMessage $row): array => [
                 $row->created_at?->timezone('Asia/Jakarta')->format('Y-m-d H:i:s'),
                 $row->updated_at?->timezone('Asia/Jakarta')->format('Y-m-d H:i:s'),
                 substr(hash('sha256', $row->inbound_id), 0, 12),
                 $row->outbound_id === null ? '—' : substr(hash('sha256', $row->outbound_id), 0, 12),
                 $row->state, $row->failure_code, $row->reply_action,
+                $row->geminiCall === null ? '—' : $row->geminiCall->status.' '.($row->geminiCall->function ?? '').' · '.$row->geminiCall->total_tokens.' token · '.$row->geminiCall->elapsed_ms.' ms',
             ],
         )->all());
 

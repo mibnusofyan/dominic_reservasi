@@ -129,6 +129,9 @@ final class SendWhatsAppReply implements ShouldQueue
             // Keadaan hanya maju bila balasannya tersimpan; pesan yang sudah gagal atau dilewati tidak mengubah isian.
             if ($planned === 1) {
                 $conversation?->remember($turn->state, $message->guest_timestamp);
+                if ($turn->trace !== null) {
+                    WhatsAppGeminiCall::record($message->id, $turn->trace);
+                }
             }
 
             return $turn->text;

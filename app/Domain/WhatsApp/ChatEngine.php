@@ -17,10 +17,12 @@ use Illuminate\Validation\ValidationException;
  *
  * Urutan pemahaman: (1) perintah yang berlaku di setiap tahap, yaitu menu, batal, admin dan kata kunci menu;
  * (2) jawaban untuk tahap yang sedang berjalan, misalnya nomor pilihan, "ya" atau jumlah; (3) isian pencarian di
- * pesan mana pun; (4) niat memesan, yang diarahkan ke admin; (5) Gemini mode demo, hanya untuk contoh sintetis
- * yang sudah ditinjau; selain itu menu.
+ * pesan mana pun; (4) niat memesan, yang diarahkan ke admin; (5) Gemini bila mode demo aktif dan teks lolos
+ * penyaring data pribadi; selain itu menu. Setiap giliran ditambahkan ke riwayat konteks Gemini, dengan teks tamu
+ * yang memuat data pribadi diganti penanda.
  *
  * @phpstan-import-type Found from ChatParser
+ * @phpstan-import-type Trace from GeminiAssistant
  */
 final class ChatEngine
 {
@@ -67,10 +69,18 @@ final class ChatEngine
         private readonly GeminiAssistant $assistant,
         private readonly ChatParser $parser,
         private readonly AdminHandoff $admin,
+        private readonly PrivacyFilter $privacy,
     ) {}
 
     /** @param string|null $botPhone nomor WhatsApp bot, untuk mencegah tautan admin yang melingkar */
     public function reply(ChatState $state, string $text, ?string $botPhone = null): ChatTurn
+    {
+        $turn = $this->respond($state, $text, $botPhone);
+
+        return $turn->withState($turn->state->remember($this->privacy->safe(trim($text)), $turn->text));
+    }
+
+    private function respond(ChatState $state, string $text, ?string $botPhone): ChatTurn
     {
         $hotel = DominicInventory::activeHotel()->firstOrFail();
         $input = $this->parser->normalize($text);
@@ -79,6 +89,7 @@ final class ChatEngine
             return $this->menu($state, $hotel);
         }
         if (preg_match(self::RESET, $input) === 1) {
+            // Riwayat ikut dihapus: konteks Gemini dimulai lagi bersama isian.
             return $this->menu(new ChatState, $hotel, 'Isian pencarian sudah dihapus.', 'reset');
         }
         if (preg_match(self::THANKS, $input) === 1) {
@@ -284,7 +295,7 @@ final class ChatEngine
         if ($nights !== null && $nights >= 1 && $checkIn === null && $checkOut === null) {
             $slots['nights'] = $nights;
         }
-        $next = (new ChatState('collect', $slots))->with('collect', ['ask' => null, 'options' => null, 'choice_id' => null, 'choice_name' => null]);
+        $next = (new ChatState('collect', $slots, $state->history))->with('collect', ['ask' => null, 'options' => null, 'choice_id' => null, 'choice_name' => null]);
 
         $stay = $checkIn !== null && $checkOut !== null ? (int) $checkIn->diffInDays($checkOut) : 0;
         if ($stay > Config::integer('booking.max_nights') || ($next->number('rooms') ?? 0) > Config::integer('booking.max_rooms')
@@ -453,33 +464,47 @@ final class ChatEngine
         return $this->handoff($state->with('menu', ['choice_id' => $id, 'choice_name' => $room['name']]), $hotel, $botPhone, "Pilihan Anda: {$room['name']}.");
     }
 
-    private function handoff(ChatState $state, Hotel $hotel, ?string $botPhone, ?string $intro = null): ChatTurn
+    /** @param Trace|null $trace */
+    private function handoff(ChatState $state, Hotel $hotel, ?string $botPhone, ?string $intro = null, string $action = 'admin', ?array $trace = null): ChatTurn
     {
         $next = $state->with('menu', ['ask' => null, 'options' => null]);
 
-        return new ChatTurn($next, $this->admin->message($hotel, $next, $botPhone, $intro), 'admin');
+        return new ChatTurn($next, $this->admin->message($hotel, $next, $botPhone, $intro), $action, $trace);
     }
 
     /**
-     * Pesan yang tidak dikenali. Pada mode demo, contoh sintetis yang sudah ditinjau diteruskan ke Gemini dan usulan
-     * fungsinya dijalankan oleh mesin ini; selain itu tamu mendapat menu.
+     * Pesan yang tidak dikenali. Pada mode demo, teks yang lolos penyaring data pribadi diteruskan ke Gemini bersama
+     * keadaan dan riwayat singkat, lalu fungsi pilihannya dijalankan oleh mesin ini. Teks yang memuat data pribadi
+     * diarahkan ke admin tanpa memanggil Gemini; selain itu tamu mendapat menu.
      */
     private function understand(ChatState $state, string $text, string $input, Hotel $hotel, ?string $botPhone): ChatTurn
     {
-        if (! Config::boolean('whatsapp.gemini_demo') || $this->assistant->reviewed($text) === null) {
-            return preg_match(self::GREETING_START, $input) === 1
-                ? $this->menu($state, $hotel)
-                : $this->menu($state, $hotel, 'Maaf, saya belum memahami pesan itu.', 'fallback');
+        if (! Config::boolean('whatsapp.gemini_demo')) {
+            return $this->unknown($state, $input, $hotel);
         }
-        $result = $this->assistant->reply($text);
-        if ($result['status'] !== 'ok') {
-            return $this->menu($state, $hotel, 'Maaf, saya belum bisa menjawab pertanyaan itu sekarang.', 'gemini_'.$result['status']);
+        $result = $this->assistant->reply($text, $state);
+        $trace = $result['trace'];
+        switch ($result['status']) {
+            case 'ok':
+                break;
+            case 'private_data':
+                return $this->handoff($state, $hotel, $botPhone, 'Pesan Anda tampaknya memuat data pribadi, seperti nomor, email atau nama lengkap. '
+                    .'Demi keamanan, pesan itu tidak diteruskan ke asisten otomatis. Sampaikan data tersebut langsung kepada admin bila diperlukan.', 'private_data', $trace);
+            case 'empty':
+            case 'too_long':
+                $turn = $this->unknown($state, $input, $hotel);
+
+                return new ChatTurn($turn->state, $turn->text, $turn->action, $trace);
+            default:
+                $turn = $this->menu($state, $hotel, 'Maaf, saya belum bisa menjawab pertanyaan itu sekarang.', 'gemini_'.$result['status']);
+
+                return new ChatTurn($turn->state, $turn->text, $turn->action, $trace);
         }
         $args = $result['args'];
 
         switch ($result['action']) {
             case 'admin':
-                return $this->handoff($state, $hotel, $botPhone);
+                return $this->handoff($state, $hotel, $botPhone, trace: $trace);
             case 'availability':
                 $found = ChatParser::NOTHING;
                 foreach (['check_in', 'check_out'] as $role) {
@@ -489,16 +514,25 @@ final class ChatEngine
                 }
                 $found['rooms'] = is_int($args['rooms'] ?? null) ? $args['rooms'] : null;
                 $found['guests'] = is_int($args['guests'] ?? null) ? $args['guests'] : null;
+                $turn = $this->collect($state, $found, $hotel, $botPhone, action: 'gemini_availability');
 
-                return $this->collect($state, $found, $hotel, $botPhone, action: 'gemini_availability');
+                return new ChatTurn($turn->state, $turn->text, $turn->action, $trace);
             case 'clarify':
                 $field = $args['field'] ?? null;
                 $next = is_string($field) && isset(self::QUESTIONS[$field]) ? $state->with('collect', ['ask' => $field, 'options' => null]) : $state;
 
-                return new ChatTurn($next, $result['text'], 'gemini_clarify');
+                return new ChatTurn($next, $result['text'], 'gemini_clarify', $trace);
             default:
-                return new ChatTurn($state, $result['text']."\n\nKetik *menu* untuk pilihan lain.", 'gemini_'.$result['action']);
+                return new ChatTurn($state, $result['text']."\n\nKetik *menu* untuk pilihan lain.", 'gemini_'.$result['action'], $trace);
         }
+    }
+
+    /** Menu untuk pesan yang tidak dikenali; sapaan pembuka tidak perlu permintaan maaf. */
+    private function unknown(ChatState $state, string $input, Hotel $hotel): ChatTurn
+    {
+        return preg_match(self::GREETING_START, $input) === 1
+            ? $this->menu($state, $hotel)
+            : $this->menu($state, $hotel, 'Maaf, saya belum memahami pesan itu.', 'fallback');
     }
 
     /** Ringkasan isian yang sudah diketahui, atau null bila belum ada. */

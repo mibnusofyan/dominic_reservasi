@@ -5,7 +5,7 @@ Dokumen ini mencatat cara Laravel meneruskan pesan bebas ke Gemini, cara data pr
 | Versi | Nilai |
 | --- | --- |
 | Model | `gemini-3.5-flash-lite` melalui Gemini Developer API, mode function calling `ANY` |
-| Prompt | `dm-context-v2` ([GeminiAssistant](../../app/Domain/WhatsApp/GeminiAssistant.php)) |
+| Prompt | `dm-context-v3` ([GeminiAssistant](../../app/Domain/WhatsApp/GeminiAssistant.php)) |
 | Kontrak fungsi | `dm-tools-v1`: `faq`, `catalog`, `availability`, `admin`, `clarify` ([GeminiTools](../../app/Domain/WhatsApp/GeminiTools.php)) |
 | Data FAQ | [faq-operasional.csv](data/faq-operasional.csv), SHA-256 `4f64d2c4…b13b9f` |
 
@@ -38,7 +38,7 @@ Tanggal (`2026-12-12`, `20/12/2026`) dan harga rupiah dihapus sebelum pemeriksaa
 
 ## 3. Konteks percakapan
 
-Gemini menerima instruksi sistem berisi aturan jawaban, tanggal hari ini (WIB), tahap dialog, isian yang sudah diketahui, isian yang sedang ditanyakan dan daftar topik FAQ. Isi percakapan berupa tiga giliran terakhir (tamu dan bot), lalu pesan tamu terbaru.
+Gemini menerima instruksi sistem berisi aturan jawaban (termasuk larangan menebak jumlah kamar atau tamu), tanggal hari ini (WIB), tahap dialog, isian yang sudah diketahui, isian wajib yang masih kosong, isian yang sedang ditanyakan dan daftar topik FAQ. Pada tahap `collect`, usulan `availability` ditolak sebagai `invalid_call` bila `rooms` atau `guests` masih kosong di state dan tidak disebut di riwayat maupun pesan terakhir tamu. Isi percakapan berupa tiga giliran terakhir (tamu dan bot), lalu pesan tamu terbaru.
 
 Riwayat disimpan di `whatsapp_conversations.history` secara terenkripsi. Setiap teks dipotong menjadi 300 karakter. Teks tamu yang memuat data pribadi diganti penanda `[pesan berisi data pribadi, tidak diteruskan]` sebelum disimpan, sehingga riwayat yang dikirim ke Gemini tidak pernah memuat isi tersebut. Perintah batal dan jeda lebih dari 24 jam menghapus riwayat bersama isian.
 
@@ -86,6 +86,5 @@ Ringkasan laporan memuat ketepatan fungsi, ketepatan fungsi dan argumen, recall 
 
 ## 7. Yang masih terbuka
 
-- Uji langsung dengan kunci API asli: satu percakapan sintetis melalui `chatbot:chat` atau `chatbot:gemini`, dengan ID model dan token tercatat (U09).
-- Penguji menjalankan set independen terhadap versi kandidat yang dikunci dan menyimpan laporannya bersama berkas kasus.
-- Percakapan bebas dari ponsel menunggu pengiriman Meta (kode `130497`).
+- Penguji menjalankan set independen terhadap versi kandidat (`dm-context-v3` / `dm-tools-v1`) dan menyimpan laporannya bersama berkas kasus.
+- Percakapan bebas dari ponsel menunggu pengiriman Meta (kode `130497`). (Uji langsung kunci API asli lewat `chatbot:chat -v` dan 10 contoh `contoh-evaluasi.jsonl` lewat `chatbot:evaluate` lulus 10/10 pada 15 Desember 2026.)

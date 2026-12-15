@@ -204,3 +204,50 @@ it('memprediksi baseline dari prioritas reservasi, ketersediaan, lalu kata judul
     ['Jam check-in jam berapa?', 'faq'],
     ['zzz qqq', 'clarify'],
 ]);
+
+it('menyertakan daftar isian wajib yang masih kosong dan menolak availability yang menebak kamar atau tamu saat collect', function (array $slots, array $history, string $text, string $expectedStatus): void {
+    Http::fake(['generativelanguage.googleapis.com/*' => Http::response(geminiCall('availability', [
+        'check_in' => '2026-12-12', 'check_out' => '2026-12-13', 'rooms' => 1, 'guests' => 2,
+    ]))]);
+    $state = ChatState::restore('collect', $slots, $history);
+    $reply = app(GeminiAssistant::class)->reply($text, $state);
+
+    expect($reply['status'])->toBe($expectedStatus);
+    Http::assertSent(function (Request $request): bool {
+        $prompt = $request['systemInstruction']['parts'][0]['text'];
+
+        return str_contains($prompt, 'Isian wajib yang masih kosong:')
+            && str_contains($prompt, 'tidak berarti 1 kamar');
+    });
+})->with([
+    'C06 menebak rooms tanpa disebut' => [
+        ['check_in' => '2026-12-12', 'guests' => 2, 'ask' => 'check_out'],
+        [['role' => 'tamu', 'text' => 'Ada kamar kosong buat berdua mulai hari ini?'], ['role' => 'bot', 'text' => 'Sampai tanggal berapa Anda menginap?']],
+        'Kayaknya cuma semalam aja kak',
+        'invalid_call',
+    ],
+    'menebak guests tanpa disebut' => [
+        ['check_in' => '2026-12-12', 'check_out' => '2026-12-13', 'ask' => 'rooms'],
+        [['role' => 'tamu', 'text' => 'Ada kamar kosong 12 sampai 13 Desember?'], ['role' => 'bot', 'text' => 'Berapa kamar yang Anda perlukan?']],
+        '1 kamar aja',
+        'invalid_call',
+    ],
+    'rooms disebut eksplisit sebagai sekamar' => [
+        ['check_in' => '2026-12-12', 'guests' => 2, 'ask' => 'check_out'],
+        [['role' => 'tamu', 'text' => 'Ada kamar kosong buat berdua mulai hari ini?']],
+        'Semalam aja, sekamar ya kak',
+        'ok',
+    ],
+    'rooms dijawab angka saat bot menanyakan rooms' => [
+        ['check_in' => '2026-12-12', 'check_out' => '2026-12-13', 'guests' => 2, 'ask' => 'rooms'],
+        [],
+        '1',
+        'ok',
+    ],
+    'guests disebut eksplisit di riwayat' => [
+        ['check_in' => '2026-12-12', 'check_out' => '2026-12-13', 'ask' => 'rooms'],
+        [['role' => 'tamu', 'text' => 'Saya menginap sendiri 12 sampai 13 Desember']],
+        '1 kamar',
+        'ok',
+    ],
+]);

@@ -25,7 +25,7 @@ final class GeminiAssistant
 {
     public const string MODEL = 'gemini-3.5-flash-lite';
 
-    public const string PROMPT = 'dm-context-v2';
+    public const string PROMPT = 'dm-context-v3';
 
     public const string SMOKE = 'Kalau saya terlambat check-out sampai jam lima sore, bagaimana biayanya?';
 
@@ -36,7 +36,9 @@ final class GeminiAssistant
 
     private const array SLOT_LABELS = ['check_in' => 'check-in', 'check_out' => 'check-out', 'nights' => 'malam', 'rooms' => 'kamar', 'guests' => 'tamu', 'choice_name' => 'pilihan kamar'];
 
-    public function __construct(private GeminiTools $tools, private PrivacyFilter $privacy) {}
+    private const array REQUIRED_SLOTS = ['check_in', 'check_out', 'rooms', 'guests'];
+
+    public function __construct(private GeminiTools $tools, private PrivacyFilter $privacy, private ChatParser $parser) {}
 
     /** @return Reply */
     public function reply(string $input, ChatState $state = new ChatState): array
@@ -85,6 +87,9 @@ final class GeminiAssistant
         if ($response->json('candidates.0.finishReason') !== 'STOP' || count($calls) !== 1 || ! is_string($name) || ! is_array($args)) {
             return self::result('invalid_call', requests: 1, elapsed: $elapsed(), usage: $usage);
         }
+        if ($name === 'availability' && $this->hasGuessedSlot($state, $input)) {
+            return self::result('invalid_call', requests: 1, elapsed: $elapsed(), usage: $usage);
+        }
         try {
             $text = $this->tools->execute($name, $args);
         } catch (InvalidArgumentException) {
@@ -105,6 +110,10 @@ final class GeminiAssistant
                 $known[] = "{$label} {$value}";
             }
         }
+        $missing = array_values(array_filter(
+            self::REQUIRED_SLOTS,
+            static fn (string $key): bool => ! is_string($state->slots[$key] ?? null) && ! is_int($state->slots[$key] ?? null),
+        ));
         $topics = [];
         foreach ($this->tools->topics() as $id => $topic) {
             $topics[] = $id.' '.$topic['question'];
@@ -114,13 +123,64 @@ final class GeminiAssistant
         return implode("\n", [
             'Anda asisten informasi WhatsApp Dominic Hotel Purwokerto. Pilih tepat satu fungsi untuk pesan terakhir tamu; riwayat hanya konteks.',
             'Reservasi, pembayaran dan harga akhir diproses admin hotel: pilih admin untuk niat memesan, meminta manusia, atau hal di luar cakupan.',
-            'Jangan menebak tanggal, jumlah kamar, jumlah tamu, tarif atau stok. Bila ada yang kurang, pilih clarify untuk isian itu.',
+            'Jangan menebak tanggal, jumlah kamar, jumlah tamu, tarif atau stok. Kata "kamar" tanpa angka atau jumlah tamu ("berdua", "4 orang") tidak berarti 1 kamar.',
+            'Panggil availability hanya bila check_in, check_out, rooms dan guests semuanya disebut jelas di isian diketahui, riwayat, atau pesan terakhir; bila masih ada yang kosong, pilih clarify untuk isian kosong pertama (urutan: check_in, check_out, rooms, guests).',
             'Tulis tanggal sebagai YYYY-MM-DD. Hari ini '.IndonesianDate::long($today).' ('.$today->toDateString().') WIB.',
             'Tahap percakapan: '.$state->stage.'. Isian yang sudah diketahui: '.($known === [] ? 'belum ada' : implode(', ', $known)).'.'
+                .($missing !== [] ? ' Isian wajib yang masih kosong: '.implode(', ', $missing).'.' : '')
                 .(($ask = $state->text('ask')) !== null ? " Bot terakhir menanyakan {$ask}." : ''),
             'Daftar topik FAQ:',
             ...$topics,
         ]);
+    }
+
+    /**
+     * Menahan panggilan availability pada tahap collect bila jumlah kamar atau tamu belum ada di state dan tidak
+     * disebut secara eksplisit di riwayat maupun pesan terakhir tamu.
+     */
+    private function hasGuessedSlot(ChatState $state, string $input): bool
+    {
+        if ($state->stage !== 'collect') {
+            return false;
+        }
+        $guestTexts = [];
+        foreach ($state->history as $turn) {
+            if ($turn['role'] === 'tamu') {
+                $guestTexts[] = $this->parser->normalize($turn['text']);
+            }
+        }
+        $latest = $this->parser->normalize($input);
+        $guestTexts[] = $latest;
+
+        foreach (['rooms', 'guests'] as $slot) {
+            if ($state->number($slot) !== null) {
+                continue;
+            }
+            if ($state->text('ask') === $slot && $this->parser->quantity($latest) !== null) {
+                continue;
+            }
+            if (! $this->slotMentioned($slot, $guestTexts)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** @param list<string> $texts */
+    private function slotMentioned(string $slot, array $texts): bool
+    {
+        $pattern = $slot === 'rooms'
+            ? '/\b(?:sekamar|sebuah kamar|kamar pisah|\d+\s*rooms?)\b/u'
+            : '/\b(?:sendiri|sendirian|seorang|solo|couple|pasangan)\b/u';
+
+        foreach ($texts as $text) {
+            if ($this->parser->extract($text)[$slot] !== null || preg_match($pattern, $text) === 1) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

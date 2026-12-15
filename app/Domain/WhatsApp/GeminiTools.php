@@ -50,9 +50,9 @@ final class GeminiTools
         $descriptions = [
             'faq' => 'Baca topik FAQ resmi berdasarkan ID.',
             'catalog' => 'Lihat fasilitas dan pilihan kamar Dominic.',
-            'availability' => 'Periksa harga dan stok jika tanggal masuk dan keluar (YYYY-MM-DD), kamar dan tamu sudah jelas.',
+            'availability' => 'Periksa harga dan stok hanya jika check_in, check_out (YYYY-MM-DD), rooms dan guests semuanya sudah disebut jelas; jangan menebak jumlah kamar atau tamu.',
             'admin' => 'Tawarkan resepsionis untuk permintaan reservasi, bantuan manusia, atau hal di luar cakupan.',
-            'clarify' => 'Tanyakan isian yang belum jelas. field harus check_in, check_out, rooms, guests atau question.',
+            'clarify' => 'Tanyakan satu isian wajib yang masih kosong (urutan: check_in, check_out, rooms, guests) atau question bila pertanyaan belum jelas.',
         ];
         $tools = [];
         foreach (self::FIELDS as $name => $fields) {

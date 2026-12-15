@@ -18,6 +18,9 @@ final class WhatsAppWebhookController
      */
     private const int CLOCK_SKEW_SECONDS = 300;
 
+    /** Jenis pesan media/lampiran non-teks yang dibalas singkat tanpa mengunduh isi atau memanggil Gemini (U08). */
+    private const array MEDIA_TYPES = ['image', 'video', 'audio', 'document', 'sticker', 'location', 'contacts'];
+
     public function verify(Request $request): Response
     {
         abort_unless(Config::boolean('whatsapp.enabled'), 404);
@@ -66,7 +69,7 @@ final class WhatsAppWebhookController
                     $businessPhone = $display !== null && strlen($display) <= 20 ? $display : null;
                     foreach ($messages as $message) {
                         if (is_array($message)) {
-                            $this->enqueueText($phoneId, $message, $businessPhone);
+                            $this->enqueueMessage($phoneId, $message, $businessPhone);
                         }
                     }
                 }
@@ -77,7 +80,7 @@ final class WhatsAppWebhookController
     }
 
     /** @param array<string, mixed> $message */
-    private function enqueueText(string $phoneId, array $message, ?string $businessPhone): void
+    private function enqueueMessage(string $phoneId, array $message, ?string $businessPhone): void
     {
         $id = $message['id'] ?? null;
         $sender = $message['from'] ?? null;
@@ -89,13 +92,25 @@ final class WhatsAppWebhookController
         }
         $now = now()->getTimestamp();
         $timestamp = filter_var($message['timestamp'] ?? null, FILTER_VALIDATE_INT);
-        if (isset($message['group_id']) || ($message['type'] ?? null) !== 'text' || ! is_string(data_get($message, 'text.body'))
+        $type = $message['type'] ?? null;
+        if (isset($message['group_id']) || ! is_string($type)
             || ! is_string($id) || ! preg_match('/^[!-~]{1,255}$/D', $id)
             || $timestamp === false || $timestamp <= 0 || $timestamp > $now + self::CLOCK_SKEW_SECONDS) {
             return;
         }
+        if ($type === 'text') {
+            $body = data_get($message, 'text.body');
+            if (! is_string($body)) {
+                return;
+            }
+            // Waktu yang lebih maju dicatat sebagai waktu terima server, supaya jendela 24 jam tidak melewati batas Meta.
+            WhatsAppMessage::enqueue($phoneId, $id, $sender, min($timestamp, $now), $body, $businessPhone);
 
-        // Waktu yang lebih maju dicatat sebagai waktu terima server, supaya jendela 24 jam tidak melewati batas Meta.
-        WhatsAppMessage::enqueue($phoneId, $id, $sender, min($timestamp, $now), $message['text']['body'], $businessPhone);
+            return;
+        }
+        if (in_array($type, self::MEDIA_TYPES, true)) {
+            // Media dan caption tidak disimpan atau diunduh; tamu tetap mendapat balasan singkat agar tidak dibiarkan diam.
+            WhatsAppMessage::enqueue($phoneId, $id, $sender, min($timestamp, $now), null, $businessPhone, $type);
+        }
     }
 }

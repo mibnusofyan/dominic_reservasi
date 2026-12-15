@@ -13,4 +13,14 @@ return [
     'app_secret' => env('WHATSAPP_APP_SECRET', ''),
     'access_token' => env('WHATSAPP_ACCESS_TOKEN', ''),
     'graph_version' => env('WHATSAPP_GRAPH_VERSION', ''),
+
+    // Nilai awal masa simpan (hari) untuk perintah terjadwal whatsapp:prune; angka akhir ditetapkan hotel sebelum pilot.
+    'retention' => [
+        // Riwayat & isian percakapan, nomor tujuan terenkripsi, dan teks balasan dikosongkan sesudah melewati batas ini.
+        'content_days' => (int) env('WHATSAPP_CONTENT_RETENTION_DAYS', 7),
+        // Kunci deduplikasi (phone_number_id + inbound_id) dipertahankan minimal 7 hari, mengikuti periode kirim ulang Meta.
+        'dedup_days' => (int) env('WHATSAPP_DEDUP_RETENTION_DAYS', 14),
+        // Jejak panggilan Gemini (tanpa teks tamu/balasan); ikut terhapus bila baris pesan pemicunya sudah dihapus.
+        'trace_days' => (int) env('WHATSAPP_TRACE_RETENTION_DAYS', 14),
+    ],
 ];

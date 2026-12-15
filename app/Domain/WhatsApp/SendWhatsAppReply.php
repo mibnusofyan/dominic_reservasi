@@ -15,7 +15,14 @@ final class SendWhatsAppReply implements ShouldQueue
 {
     use Queueable;
 
-    public int $tries = 3;
+    /** Batas pengulangan pengiriman ke Meta untuk galat yang pasti belum diterima (429 dan pra-koneksi). */
+    public const int MAX_SEND_ATTEMPTS = 3;
+
+    /** Cukup longgar untuk menunggu pesan sebelumnya pada percakapan yang sama selesai saat beberapa worker aktif. */
+    public int $tries = 25;
+
+    /** Galat tak terduga saat menyusun balasan tetap berhenti sesudah tiga kali percobaan. */
+    public int $maxExceptions = 3;
 
     public int $timeout = 30;
 
@@ -40,28 +47,35 @@ final class SendWhatsAppReply implements ShouldQueue
         $token = Config::string('whatsapp.access_token');
         $version = Config::string('whatsapp.graph_version');
         $phoneId = Config::string('whatsapp.phone_number_id');
+        $recipient = $message->recipient;
         $reason = match (true) {
             ! Config::boolean('whatsapp.enabled') => 'disabled',
             $message->phone_number_id !== $phoneId, $message->hotel_id !== 1, ! WhatsAppMessage::hotelActive() => 'channel_inactive',
             $message->guest_timestamp <= now()->subDay()->getTimestamp() => 'window_closed',
+            $recipient === null || $recipient === '' => 'recipient_pruned',
             $token === '', ! ctype_digit($phoneId), ! preg_match('/^v[0-9]+\.[0-9]+$/D', $version) => 'configuration',
             default => null,
         };
-        $pending = WhatsAppMessage::query()->whereKey($message->id)->where('state', 'pending');
         if ($reason !== null) {
-            $pending->update(['state' => 'skipped', 'failure_code' => $reason, 'inbound_text' => null]);
+            WhatsAppMessage::query()->whereKey($message->id)->where('state', 'pending')
+                ->update(['state' => 'skipped', 'failure_code' => $reason, 'inbound_text' => null]);
 
             return;
         }
-        // Balasan disusun selagi pesan masih "pending": galat saat menyusun membuat job diulang tanpa menandai pengiriman
-        // "uncertain", karena Meta belum dihubungi.
-        $body = $this->plannedReply($message, $engine);
-        if ($pending->update(['state' => 'sending']) !== 1) {
+
+        $claim = $this->claimAndPlan($message, $engine);
+        if ($claim['status'] === 'wait') {
+            $this->release(min(5, max(1, $this->attempts()) * 2));
+
             return;
         }
+        if ($claim['status'] !== 'send') {
+            return;
+        }
+        $body = $claim['body'];
+        $attempt = $claim['attempt'];
 
         try {
-            $recipient = $message->recipient;
             $addressField = ctype_digit($recipient) ? 'to' : 'recipient';
             $response = Http::withToken($token)->asJson()->acceptJson()->withoutRedirecting()->connectTimeout(3)->timeout(10)
                 ->post("https://graph.facebook.com/{$version}/{$phoneId}/messages", [
@@ -72,18 +86,19 @@ final class SendWhatsAppReply implements ShouldQueue
                     'text' => ['body' => mb_strimwidth($body, 0, 4000, '…')],
                     'biz_opaque_callback_data' => 'dm-reply-'.$message->id,
                 ]);
-        } catch (ConnectionException) {
-            $this->finish('uncertain', 'connection');
+        } catch (ConnectionException $exception) {
+            if (self::isPreConnectError($exception)) {
+                $this->retryOrFail('connect_error', $attempt);
+            } else {
+                // Timeout sesudah request keluar atau sambungan putus di tengah jalan: jangan kirim ulang.
+                $this->finish('uncertain', 'connection');
+            }
 
             return;
         }
 
-        if ($response->status() === 429 && $this->attempts() < $this->tries) {
-            DB::transaction(function (): void {
-                if ($this->finish('pending', 'http_429')) {
-                    $this->release($this->attempts() * 30);
-                }
-            });
+        if ($response->status() === 429) {
+            $this->retryOrFail('http_429', $attempt);
 
             return;
         }
@@ -96,46 +111,99 @@ final class SendWhatsAppReply implements ShouldQueue
         if ($response->successful() && is_string($outboundId) && preg_match('/^[!-~]{1,255}$/D', $outboundId)) {
             $this->finish('accepted', outboundId: $outboundId);
         } else {
+            // Galat 5xx atau respons tidak lengkap: status penerimaan di Meta tidak pasti.
             $this->finish('uncertain', 'http_'.$response->status());
         }
     }
 
     /**
-     * Balasan untuk pesan ini, disusun satu kali. Mesin percakapan berjalan dengan baris percakapan terkunci, sehingga
-     * pesan dari tamu yang sama diproses bergantian. Balasan dan keadaan percakapan tersimpan dalam satu transaksi,
-     * dan teks tamu dihapus pada saat yang sama. Pengulangan job, misalnya sesudah HTTP 429, memakai balasan yang
-     * tersimpan tanpa menjalankan mesin atau Gemini lagi.
+     * Mengunci baris percakapan, memastikan tidak ada pesan lebih awal dari tamu yang sama yang masih diproses, menyusun
+     * balasan satu kali, lalu menandai pesan ini "sending" dalam satu transaksi. Bila ada pesan lebih awal yang masih
+     * "pending" atau "sending", job ditunda agar keadaan percakapan tidak tertukar dan balasan kedua tidak menyalip.
+     *
+     * @return array{status: 'send', body: string, attempt: int}|array{status: 'wait'|'skip'}
      */
-    private function plannedReply(WhatsAppMessage $message, ChatEngine $engine): string
+    private function claimAndPlan(WhatsAppMessage $message, ChatEngine $engine): array
     {
-        if ($message->reply_text !== null) {
-            return $message->reply_text;
-        }
-
-        return DB::transaction(function () use ($message, $engine): string {
+        return DB::transaction(function () use ($message, $engine): array {
             $conversation = $message->conversation_id === null
                 ? null : WhatsAppConversation::query()->lockForUpdate()->find($message->conversation_id);
-            $message->refresh();
-            if ($message->reply_text !== null) {
-                return $message->reply_text;
-            }
-            $turn = $engine->reply(
-                $conversation?->state($message->guest_timestamp) ?? new ChatState,
-                $message->inbound_text ?? '',
-                $conversation?->business_phone,
-            );
-            $planned = WhatsAppMessage::query()->whereKey($message->id)->where('state', 'pending')
-                ->update(['reply_text' => $turn->text, 'reply_action' => $turn->action, 'inbound_text' => null]);
-            // Keadaan hanya maju bila balasannya tersimpan; pesan yang sudah gagal atau dilewati tidak mengubah isian.
-            if ($planned === 1) {
-                $conversation?->remember($turn->state, $message->guest_timestamp);
-                if ($turn->trace !== null) {
-                    WhatsAppGeminiCall::record($message->id, $turn->trace);
+            if ($conversation !== null) {
+                $earlierInFlight = WhatsAppMessage::query()
+                    ->where('conversation_id', $conversation->id)
+                    ->where('id', '<', $message->id)
+                    ->whereIn('state', ['pending', 'sending'])
+                    ->exists();
+                if ($earlierInFlight) {
+                    return ['status' => 'wait'];
                 }
             }
 
-            return $turn->text;
+            $message->refresh();
+            if ($message->state !== 'pending') {
+                return ['status' => 'skip'];
+            }
+
+            $attempt = $message->send_attempts + 1;
+            if ($message->reply_text !== null) {
+                $claimed = WhatsAppMessage::query()->whereKey($message->id)->where('state', 'pending')
+                    ->update(['state' => 'sending', 'send_attempts' => $attempt]);
+
+                return $claimed === 1 ? ['status' => 'send', 'body' => $message->reply_text, 'attempt' => $attempt] : ['status' => 'skip'];
+            }
+
+            $state = $conversation?->state($message->guest_timestamp) ?? new ChatState;
+            $turn = $message->message_type === 'text'
+                ? $engine->reply($state, $message->inbound_text ?? '', $conversation?->business_phone)
+                : $engine->unsupportedMedia($state, $conversation?->business_phone);
+
+            $claimed = WhatsAppMessage::query()->whereKey($message->id)->where('state', 'pending')->update([
+                'reply_text' => $turn->text, 'reply_action' => $turn->action, 'inbound_text' => null,
+                'state' => 'sending', 'send_attempts' => $attempt,
+            ]);
+            if ($claimed !== 1) {
+                return ['status' => 'skip'];
+            }
+            // Keadaan hanya maju bila balasannya tersimpan; pesan yang sudah gagal atau dilewati tidak mengubah isian.
+            $conversation?->remember($turn->state, $message->guest_timestamp);
+            if ($turn->trace !== null) {
+                WhatsAppGeminiCall::record($message->id, $turn->trace);
+            }
+
+            return ['status' => 'send', 'body' => $turn->text, 'attempt' => $attempt];
         });
+    }
+
+    /**
+     * Galat sebelum koneksi HTTP terbentuk (DNS gagal, koneksi ditolak, TLS handshake gagal, atau timeout saat
+     * membuka koneksi). Pada galat ini request pasti belum mencapai Meta sehingga aman diulang.
+     */
+    private static function isPreConnectError(ConnectionException $exception): bool
+    {
+        $message = $exception->getMessage();
+        if (preg_match('/\bcURL error (\d+):/i', $message, $match) !== 1) {
+            return false;
+        }
+        $errno = (int) $match[1];
+        if (in_array($errno, [5, 6, 7, 35, 51, 60], true)) {
+            return true;
+        }
+
+        return $errno === 28 && preg_match('/\b(?:connection|resolving)\s+timed?\s+out\b/i', $message) === 1;
+    }
+
+    private function retryOrFail(string $code, int $attempt): void
+    {
+        if ($attempt < self::MAX_SEND_ATTEMPTS) {
+            DB::transaction(function () use ($code, $attempt): void {
+                if ($this->finish('pending', $code)) {
+                    $this->release($attempt * 30);
+                }
+            });
+
+            return;
+        }
+        $this->finish('failed', $code);
     }
 
     public function failed(): void

@@ -206,10 +206,10 @@ it('menerima status dini atau terlambat bersama pesan baru tanpa balasan tambaha
 it('menahan kiriman yang mungkin diterima saat timeout meskipun ada event ulang', function (): void {
     $entries = [['changes' => [waChange([waText('wamid.timeout')])]]];
     waPost($entries)->assertOk();
-    Http::fake(['*' => Http::failedConnection()]);
+    Http::fake(['*' => Http::failedConnection('cURL error 28: Operation timed out after 10001 milliseconds with 0 bytes received')]);
     waWorkOnce();
     $message = WhatsAppMessage::query()->sole();
-    expect($message->state)->toBe('uncertain');
+    expect($message->state)->toBe('uncertain')->and($message->failure_code)->toBe('connection');
     waPost($entries)->assertOk();
     $this->assertDatabaseCount('jobs', 0);
     app()->call([new SendWhatsAppReply($message->id), 'handle']);

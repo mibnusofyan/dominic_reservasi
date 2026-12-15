@@ -80,6 +80,23 @@ final class ChatEngine
         return $turn->withState($turn->state->remember($this->privacy->safe(trim($text)), $turn->text));
     }
 
+    /**
+     * Balasan singkat untuk pesan media (foto, stiker, pesan suara, dokumen, lokasi, kontak) tanpa mengunduh isi media
+     * atau memanggil Gemini (U08). Keadaan percakapan yang sedang berjalan tetap dipertahankan.
+     */
+    public function unsupportedMedia(ChatState $state, ?string $botPhone = null): ChatTurn
+    {
+        $hotel = DominicInventory::activeHotel()->firstOrFail();
+        $intro = 'Maaf, saat ini saya hanya bisa membaca pesan teks. Foto, stiker, pesan suara, dokumen atau lokasi belum dapat diproses.';
+        $admin = $this->admin->message($hotel, $state, $botPhone);
+
+        return new ChatTurn(
+            $state,
+            $intro."\n\nKetik *menu* untuk melihat pilihan layanan, atau teruskan ke admin bila perlu mengirim media:\n".$admin,
+            'unsupported_media',
+        );
+    }
+
     private function respond(ChatState $state, string $text, ?string $botPhone): ChatTurn
     {
         $hotel = DominicInventory::activeHotel()->firstOrFail();

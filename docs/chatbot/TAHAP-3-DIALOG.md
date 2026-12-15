@@ -158,4 +158,4 @@ php vendor/bin/pest tests/Feature/Chatbot
 - Admin meninjau redaksi dan menerima satu handoff percobaan dari ponsel setelah balasan Meta dapat terkirim.
 - Bot belum menanyakan extra bed. Pembaca inventaris sudah dapat menghitung subtotal extra bed secara terpisah.
 - Konteks beberapa giliran dan penyaring data pribadi untuk Gemini selesai pada [Tahap 2M](TAHAP-2M-GEMINI.md).
-- Balasan untuk pesan media, masa simpan percakapan, dan urutan kirim pada beberapa worker dikerjakan pada Tahap 4.
+- Balasan untuk pesan media, masa simpan percakapan, dan urutan kirim pada beberapa worker selesai pada [Tahap 4](TAHAP-4-KEANDALAN.md).

@@ -35,3 +35,7 @@ Schedule::command('media-library:clean --force')->dailyAt('03:30')->withoutOverl
 
 // Token aplikasi mobile yang sudah sehari kedaluwarsa dihapus setiap malam.
 Schedule::command('sanctum:prune-expired', ['--hours' => 24])->dailyAt('03:40')->withoutOverlapping();
+
+// Isi percakapan, nomor tujuan, teks balasan, jejak Gemini, dan kunci deduplikasi WhatsApp yang melewati masa simpan
+// (config/whatsapp.php) dibersihkan setiap malam; kunci deduplikasi selalu dijaga minimal 7 hari.
+Schedule::command('whatsapp:prune')->dailyAt('03:50')->withoutOverlapping();

@@ -19,6 +19,7 @@ use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\View;
@@ -108,6 +109,17 @@ class AppServiceProvider extends ServiceProvider
 
         // Token aplikasi mobile yang 14 hari tidak dipakai ditolak (keputusan M-08); masa berlaku 30 hari diperiksa Sanctum.
         Sanctum::authenticateAccessTokensUsing(DeviceTokens::isUsable(...));
+
+        // Pastikan folder sementara dan cache huruf dompdf di storage sudah ada saat PDF dibuat (config/dompdf.php).
+        $this->app->beforeResolving('dompdf', static function (): void {
+            foreach (['temp_dir', 'font_dir', 'font_cache'] as $key) {
+                $path = config('dompdf.options.'.$key);
+
+                if (is_string($path) && $path !== '') {
+                    File::ensureDirectoryExists($path);
+                }
+            }
+        });
     }
 
     /**

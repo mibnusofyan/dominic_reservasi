@@ -17,6 +17,7 @@ use App\Domain\Payment\GatewayCode;
 use App\Domain\Payment\PaymentAccount;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\View;
@@ -161,4 +162,34 @@ it('menautkan invoice dari halaman booking hanya bila booking sudah lunas', func
     $this->actingAs($this->member, 'member')->get($this->base.'/bookings/'.$pending->code)
         ->assertOk()
         ->assertDontSee('Unduh invoice');
+});
+
+it('memakai folder di dalam storage untuk berkas sementara dan cache huruf dompdf, lalu membuatnya otomatis bila belum ada', function (): void {
+    expect((string) config('dompdf.options.temp_dir'))->toStartWith(storage_path())
+        ->and((string) config('dompdf.options.font_dir'))->toStartWith(storage_path())
+        ->and((string) config('dompdf.options.font_cache'))->toStartWith(storage_path());
+
+    $sandbox = storage_path('framework/testing/dompdf-'.uniqid());
+    $tempDir = $sandbox.'/tmp';
+    $fontsDir = $sandbox.'/fonts';
+
+    config([
+        'dompdf.options.temp_dir' => $tempDir,
+        'dompdf.options.font_dir' => $fontsDir,
+        'dompdf.options.font_cache' => $fontsDir,
+    ]);
+
+    try {
+        $booking = paidBooking($this);
+        $response = $this->get($this->base.invoicePath($booking));
+
+        $response->assertOk()
+            ->assertHeader('Content-Type', 'application/pdf');
+        expect($response->getContent())->toStartWith('%PDF-')
+            ->and(strlen((string) $response->getContent()))->toBeLessThan(100_000)
+            ->and(is_dir($tempDir))->toBeTrue()
+            ->and(is_dir($fontsDir))->toBeTrue();
+    } finally {
+        File::deleteDirectory($sandbox);
+    }
 });

@@ -133,6 +133,19 @@ class Booking extends Model
     }
 
     /**
+     * Status yang dilihat tamu: booking menunggu yang batas bayarnya sudah lewat dianggap kedaluwarsa walaupun jadwal
+     * bookings:expire belum sempat berjalan.
+     */
+    public function effectiveStatus(): BookingStatus
+    {
+        if ($this->status === BookingStatus::Pending && $this->expires_at !== null && ! $this->expires_at->isFuture()) {
+            return BookingStatus::Expired;
+        }
+
+        return $this->status;
+    }
+
+    /**
      * Ulasan boleh ditulis untuk booking lunas yang tanggal check-out-nya sudah lewat (RANCANGAN-SKEMA.md §3.8), sama
      * dengan menginap yang dihitung untuk diskon tamu berulang.
      */

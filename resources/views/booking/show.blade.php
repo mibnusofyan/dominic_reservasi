@@ -2,7 +2,7 @@
     use App\Domain\Booking\BookingStatus;
     use App\Support\Money;
 
-    $status = $booking->status;
+    $status = $booking->effectiveStatus();
     // Booking lunas yang tanggal check-out-nya sudah lewat: tamu sudah menginap dan bisa menulis ulasan.
     $stayed = $booking->isReviewable();
     $line = $booking->rooms->first();

@@ -85,6 +85,72 @@ it('menautkan riwayat booking dari menu akun dan dari halaman booking', function
         ->assertDontSee('Unduh invoice');
 });
 
+it('menampilkan booking menunggu yang lewat batas bayar sebagai kedaluwarsa tanpa tombol bayar, sebelum bookings:expire berjalan', function (int $secondsFromNow): void {
+    $this->freezeSecond();
+    $checkoutUrl = 'http://satu.dominicgroups.test/payments/fake/lewat';
+    $pending = historyBooking($this->room, $this->member, BookingStatus::Pending);
+    $pending->update(['expires_at' => now()->addSeconds($secondsFromNow)]);
+    $pending->payments()->create([
+        'gateway' => GatewayCode::Fake,
+        'invoice_number' => $pending->code,
+        'amount' => 300_000,
+        'status' => PaymentStatus::Pending,
+        'checkout_url' => $checkoutUrl,
+        'expires_at' => $pending->expires_at,
+    ]);
+
+    $this->actingAs($this->member, 'member')->get($this->base.'/bookings/'.$pending->code)
+        ->assertOk()
+        ->assertSee('Kedaluwarsa')
+        ->assertSee('Batas pembayaran sudah lewat, jadi kamar tidak lagi ditahan.')
+        ->assertDontSee('Menunggu pembayaran')
+        ->assertDontSee('Bayar sekarang')
+        ->assertDontSee('Sudah membayar?')
+        ->assertDontSee($checkoutUrl, false);
+
+    $this->actingAs($this->member, 'member')->get('http://dominicgroups.test/bookings')
+        ->assertOk()
+        ->assertSeeInOrder([$pending->code, 'Kedaluwarsa', 'Rp300.000'])
+        ->assertDontSee('Menunggu pembayaran')
+        ->assertDontSee('Bayar sekarang')
+        ->assertDontSee($checkoutUrl, false);
+
+    // Status di database tetap menunggu sampai bookings:expire memeriksa status terakhir ke Doku.
+    expect($pending->fresh()?->status)->toBe(BookingStatus::Pending);
+})->with([
+    'tepat pada batas bayar' => 0,
+    'lewat batas bayar' => -1,
+]);
+
+it('tetap menampilkan tombol bayar sebelum batas bayar lewat dan status lunas walau batas bayar sudah lewat', function (): void {
+    $this->freezeSecond();
+    $checkoutUrl = 'http://satu.dominicgroups.test/payments/fake/aktif';
+    $pending = historyBooking($this->room, $this->member, BookingStatus::Pending);
+    $pending->update(['expires_at' => now()->addSecond()]);
+    $pending->payments()->create([
+        'gateway' => GatewayCode::Fake,
+        'invoice_number' => $pending->code,
+        'amount' => 300_000,
+        'status' => PaymentStatus::Pending,
+        'checkout_url' => $checkoutUrl,
+        'expires_at' => $pending->expires_at,
+    ]);
+
+    $paid = historyBooking($this->room, $this->member, BookingStatus::Paid);
+    $paid->update(['expires_at' => now()->subHour()]);
+
+    $this->actingAs($this->member, 'member')->get($this->base.'/bookings/'.$pending->code)
+        ->assertOk()
+        ->assertSee('Menunggu pembayaran')
+        ->assertSee('Bayar sekarang')
+        ->assertSee('href="'.$checkoutUrl.'"', false);
+
+    $this->actingAs($this->member, 'member')->get($this->base.'/bookings/'.$paid->code)
+        ->assertOk()
+        ->assertSee('Lunas')
+        ->assertDontSee('Kedaluwarsa');
+});
+
 it('mengalihkan alamat riwayat, detail, dan invoice booking situs lama', function (): void {
     $this->get($this->base.'/history')->assertStatus(301)->assertRedirect($this->base.'/bookings');
     $this->get('http://dominicgroups.test/history')->assertStatus(301)->assertRedirect('http://dominicgroups.test/bookings');

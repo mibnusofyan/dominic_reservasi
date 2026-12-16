@@ -65,11 +65,11 @@ final class BookingController extends Controller
     }
 
     /**
-     * Tagihan yang masih bisa dibayar: menunggu pembayaran dan punya halaman bayar (C-14).
+     * Tagihan yang masih bisa dibayar: menunggu pembayaran, belum lewat batas bayar, dan punya halaman bayar (C-14).
      */
     public static function payable(Booking $booking): ?Payment
     {
-        if ($booking->status !== BookingStatus::Pending) {
+        if ($booking->effectiveStatus() !== BookingStatus::Pending) {
             return null;
         }
 

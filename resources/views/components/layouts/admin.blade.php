@@ -77,6 +77,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
     <title>{{ $title }} — Panel Admin</title>
+    <link rel="icon" type="image/png" sizes="192x192" href="/favicon-group.png">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="min-h-screen bg-soft text-ink antialiased">

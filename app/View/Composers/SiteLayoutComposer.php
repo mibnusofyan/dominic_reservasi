@@ -10,6 +10,7 @@ use App\Domain\Catalog\Package;
 use App\Domain\Catalog\Promo;
 use App\Domain\Hotel\CurrentHotel;
 use App\Domain\Hotel\Hotel;
+use App\Http\Controllers\FaviconController;
 use App\Support\PlainText;
 use App\Support\StructuredData;
 use Illuminate\View\View;
@@ -45,6 +46,7 @@ final class SiteLayoutComposer
             'siteIndexable' => (bool) config('site.indexable'),
             'siteDescription' => $this->description($hotel),
             'siteImage' => $this->image($hotel),
+            'siteFavicon' => $this->favicon($hotel),
             // Menu fasilitas: kategori galeri utama yang punya foto, sendiri atau lewat subkategorinya.
             'siteGalleryCategories' => $hotel === null ? collect() : GalleryCategory::query()
                 ->where('hotel_id', $hotel->id)
@@ -90,5 +92,32 @@ final class SiteLayoutComposer
         $slide = $hotel->sliders->map(fn ($slider) => $slider->imageUrl('image'))->filter()->first();
 
         return StructuredData::absolute($slide ?? $hotel->imageUrl('landing') ?? $hotel->imageUrl('logo'));
+    }
+
+    /**
+     * Favicon situs di <head>: konversi persegi 192×192 PNG milik logo hotel, atau ikon grup sebagai bawaan.
+     *
+     * @return array{url: string, type: string, sizes: string|null}
+     */
+    private function favicon(?Hotel $hotel): array
+    {
+        if ($hotel !== null) {
+            $hotel->loadMissing('media');
+            $favicon = $hotel->favicon();
+
+            if ($favicon !== null) {
+                return [
+                    'url' => url($favicon['url']),
+                    'type' => $favicon['type'],
+                    'sizes' => $favicon['sizes'],
+                ];
+            }
+        }
+
+        return [
+            'url' => url('/'.FaviconController::GROUP_PATH),
+            'type' => 'image/png',
+            'sizes' => Hotel::FAVICON_SIZE.'x'.Hotel::FAVICON_SIZE,
+        ];
     }
 }

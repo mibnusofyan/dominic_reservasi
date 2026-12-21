@@ -11,6 +11,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex">
     <title>@yield('title') — {{ config('app.name') }}</title>
+    <link rel="icon" type="image/png" sizes="192x192" href="/favicon-group.png">
     <link rel="stylesheet" href="/css/errors.css">
 </head>
 <body>

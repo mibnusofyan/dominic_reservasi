@@ -137,7 +137,7 @@
         <div class="{{ $group }}">
             <h3 class="{{ $groupTitle }}">Gambar</h3>
             <div class="grid gap-5 sm:grid-cols-2">
-                <x-admin.image-field name="logo" label="Logo" :image="$logo" hint="Tampil di kepala dan kaki situs serta kartu hotel di beranda grup." />
+                <x-admin.image-field name="logo" label="Logo" :image="$logo" hint="Tampil di kepala dan kaki situs, kartu hotel di beranda grup, serta ikon tab browser dan hasil pencarian Google." />
                 <x-admin.image-field name="photo" label="Foto utama" :image="$photo" hint="Latar beranda hotel bila belum ada slider, juga gambar saat situs dibagikan." />
             </div>
         </div>

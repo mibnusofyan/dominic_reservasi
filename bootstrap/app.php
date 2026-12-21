@@ -7,6 +7,7 @@ use App\Http\Api\Mobile\Middleware\RequireApiAccessKey;
 use App\Http\Api\Mobile\Middleware\SetApiLocale;
 use App\Http\Api\Mobile\Support\ApiExceptions;
 use App\Http\Controllers\DokuNotificationController;
+use App\Http\Controllers\FaviconController;
 use App\Http\Middleware\PreventIndexing;
 use App\Http\Middleware\RequireSitePassword;
 use App\Http\Middleware\ResolveHotel;
@@ -25,6 +26,11 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
         then: function (): void {
+            // Favicon per host: memakai konversi logo hotel aktif atau ikon grup, tanpa sesi supaya bisa di-cache.
+            Route::middleware([RequireSitePassword::class, ResolveHotel::class, PreventIndexing::class])
+                ->get('favicon.ico', FaviconController::class)
+                ->name('favicon');
+
             Route::middleware('web')
                 ->prefix('admin')
                 ->name('admin.')

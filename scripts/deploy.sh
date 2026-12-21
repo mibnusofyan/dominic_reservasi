@@ -73,6 +73,7 @@ main() {
   echo "aset: ok ($(find public/build -type f | wc -l) berkas)"
   step "dependensi PHP" "$php" "$composer" install --no-dev --optimize-autoloader --no-interaction --no-progress
   step "migrasi" "$php" artisan migrate --force --no-interaction
+  step "favicon" "$php" artisan media-library:regenerate 'App\Domain\Hotel\Hotel' --only=favicon --only-missing --force --no-interaction
   step "cache" "$php" artisan optimize --no-interaction
   step "antrean" "$php" artisan queue:restart --no-interaction
   echo "== Selesai: $(git rev-parse --short HEAD)"

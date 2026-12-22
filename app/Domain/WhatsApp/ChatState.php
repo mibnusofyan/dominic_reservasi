@@ -7,7 +7,7 @@ namespace App\Domain\WhatsApp;
 /**
  * Keadaan satu percakapan: tahap dialog dan isian yang sudah diketahui.
  *
- * Isian hanya memuat data pencarian (check_in, check_out, nights, rooms, guests), pilihan kamar (choice_id,
+ * Isian hanya memuat data pencarian (check_in, check_out, nights, rooms, guests, extra_beds), pilihan kamar (choice_id,
  * choice_name), isian yang sedang ditanyakan (ask), dan ID kamar untuk nomor yang terakhir ditampilkan (options).
  *
  * Riwayat memuat beberapa giliran terakhir sebagai konteks Gemini. Teks tamu di riwayat sudah melewati penyaring data

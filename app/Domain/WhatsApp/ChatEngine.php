@@ -303,6 +303,13 @@ final class ChatEngine
                 $slots[$key] = $found[$key];
             }
         }
+        if ($found['extra_beds'] !== null) {
+            if ($found['extra_beds'] === 0) {
+                unset($slots['extra_beds']);
+            } elseif ($found['extra_beds'] > 0) {
+                $slots['extra_beds'] = $found['extra_beds'];
+            }
+        }
         [$checkIn, $checkOut] = $this->dates($state, $found, $today, $notes);
         $slots['check_in'] = $checkIn?->toDateString();
         $slots['check_out'] = $checkOut?->toDateString();
@@ -315,11 +322,13 @@ final class ChatEngine
         $next = (new ChatState('collect', $slots, $state->history))->with('collect', ['ask' => null, 'options' => null, 'choice_id' => null, 'choice_name' => null]);
 
         $stay = $checkIn !== null && $checkOut !== null ? (int) $checkIn->diffInDays($checkOut) : 0;
+        $maxExtraBeds = Config::integer('booking.max_extrabeds');
         if ($stay > Config::integer('booking.max_nights') || ($next->number('rooms') ?? 0) > Config::integer('booking.max_rooms')
-            || ($next->number('guests') ?? 0) > Config::integer('booking.max_guests')) {
+            || ($next->number('guests') ?? 0) > Config::integer('booking.max_guests')
+            || ($next->number('extra_beds') ?? 0) > $maxExtraBeds) {
             return $this->handoff($next, $hotel, $botPhone, implode("\n", [...$notes,
                 'Pencarian daring melayani paling lama '.Config::integer('booking.max_nights').' malam, '.Config::integer('booking.max_rooms')
-                .' kamar dan '.Config::integer('booking.max_guests').' tamu. Admin hotel akan membantu permintaan ini secara langsung.']));
+                .' kamar, '.Config::integer('booking.max_guests').' tamu dan '.$maxExtraBeds.' extra bed. Admin hotel akan membantu permintaan ini secara langsung.']));
         }
 
         foreach (self::QUESTIONS as $key => $question) {
@@ -422,11 +431,12 @@ final class ChatEngine
         $checkOut = $state->text('check_out');
         $rooms = $state->number('rooms');
         $guests = $state->number('guests');
+        $extraBeds = $state->number('extra_beds') ?? 0;
         if ($checkIn === null || $checkOut === null || $rooms === null || $guests === null) {
             return $this->collect($state, ChatParser::NOTHING, $hotel, $botPhone);
         }
         try {
-            $result = $this->inventory->search($checkIn, $checkOut, $rooms, $guests);
+            $result = $this->inventory->search($checkIn, $checkOut, $rooms, $guests, extraBeds: $extraBeds);
         } catch (ValidationException) {
             // Hari bisa berganti sejak isian dikonfirmasi; pemeriksaan ulang menanyakan tanggal yang tidak berlaku lagi.
             return $this->collect($state, ChatParser::NOTHING, $hotel, $botPhone);
@@ -438,15 +448,24 @@ final class ChatEngine
         $variants = array_values((array) $result['variants']);
         usort($variants, static fn (array $a, array $b): int => self::STATUS_ORDER[$a['status']] <=> self::STATUS_ORDER[$b['status']]);
         $nights = (int) $result['nights'];
-        $lines = ['Hasil saat dicek untuk '.self::day($checkIn).' sampai '.self::day($checkOut)." ({$nights} malam), {$rooms} kamar, {$guests} tamu:"];
+        $extraHeader = $extraBeds > 0 ? ", {$extraBeds} extra bed" : '';
+        $lines = ['Hasil saat dicek untuk '.self::day($checkIn).' sampai '.self::day($checkOut)." ({$nights} malam), {$rooms} kamar, {$guests} tamu{$extraHeader}:"];
         $options = [];
         foreach ($variants as $variant) {
             // Varian dengan tarif yang belum terisi tetap bisa dipilih, karena admin yang mengonfirmasi harganya.
             if ($variant['status'] === 'available' || $variant['status'] === 'rate_not_set') {
                 $options[] = $variant['id'];
-                $lines[] = count($options).". {$variant['name']} — ".($variant['status'] === 'available'
+                $detail = $variant['status'] === 'available'
                     ? 'perkiraan subtotal kamar '.self::rupiah((int) $variant['subtotal_idr'])
-                    : 'tarif untuk tanggal ini perlu dikonfirmasi admin');
+                    : 'tarif untuk tanggal ini perlu dikonfirmasi admin';
+                if (is_array($variant['extra_bed'] ?? null)) {
+                    $detail .= '; '.match ($variant['extra_bed']['status'] ?? null) {
+                        'available' => 'perkiraan subtotal extra bed '.self::rupiah((int) $variant['extra_bed']['subtotal_idr']),
+                        'not_allowed' => 'varian ini tidak menyediakan extra bed',
+                        default => 'ketersediaan extra bed untuk tanggal ini perlu dikonfirmasi admin',
+                    };
+                }
+                $lines[] = count($options).". {$variant['name']} — {$detail}";
             } else {
                 $lines[] = "• {$variant['name']} — ".($variant['status'] === 'sold_out'
                     ? 'jatah daring belum cukup untuk seluruh tanggal'
@@ -531,6 +550,7 @@ final class ChatEngine
                 }
                 $found['rooms'] = is_int($args['rooms'] ?? null) ? $args['rooms'] : null;
                 $found['guests'] = is_int($args['guests'] ?? null) ? $args['guests'] : null;
+                $found['extra_beds'] = is_int($args['extra_beds'] ?? null) ? $args['extra_beds'] : null;
                 $turn = $this->collect($state, $found, $hotel, $botPhone, action: 'gemini_availability');
 
                 return new ChatTurn($turn->state, $turn->text, $turn->action, $trace);
@@ -571,6 +591,9 @@ final class ChatEngine
         if (($guests = $state->number('guests')) !== null) {
             $parts[] = "{$guests} tamu";
         }
+        if (($extraBeds = $state->number('extra_beds')) !== null && $extraBeds > 0) {
+            $parts[] = "{$extraBeds} extra bed";
+        }
 
         return $parts === [] ? null : 'Tercatat: '.implode('; ', $parts).'.';
     }
@@ -582,11 +605,16 @@ final class ChatEngine
         $checkOut = (string) $state->text('check_out');
         $nights = (int) CarbonImmutable::parse($checkIn, 'Asia/Jakarta')->diffInDays(CarbonImmutable::parse($checkOut, 'Asia/Jakarta'));
 
-        return [
+        $lines = [
             '• Check-in: '.self::day($checkIn),
             '• Check-out: '.self::day($checkOut)." ({$nights} malam)",
             '• '.$state->number('rooms').' kamar untuk '.$state->number('guests').' tamu',
         ];
+        if (($extraBeds = $state->number('extra_beds')) !== null && $extraBeds > 0) {
+            $lines[] = "• {$extraBeds} extra bed";
+        }
+
+        return $lines;
     }
 
     private static function slotDate(ChatState $state, string $key): ?CarbonImmutable

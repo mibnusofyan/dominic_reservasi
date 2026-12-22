@@ -15,12 +15,12 @@ use Carbon\CarbonImmutable;
  * misalnya "check-out 15 Desember" atau "sampai lusa".
  *
  * @phpstan-type Mention array{kind: string, value: int, month: int|null, year: int|null, role: string|null}
- * @phpstan-type Found array{dates: list<Mention>, nights: int|null, rooms: int|null, guests: int|null}
+ * @phpstan-type Found array{dates: list<Mention>, nights: int|null, rooms: int|null, guests: int|null, extra_beds: int|null}
  */
 final class ChatParser
 {
     /** @var Found */
-    public const array NOTHING = ['dates' => [], 'nights' => null, 'rooms' => null, 'guests' => null];
+    public const array NOTHING = ['dates' => [], 'nights' => null, 'rooms' => null, 'guests' => null, 'extra_beds' => null];
 
     private const array MONTHS = [
         'januari' => 1, 'january' => 1, 'jan' => 1, 'februari' => 2, 'pebruari' => 2, 'february' => 2, 'feb' => 2,
@@ -110,11 +110,22 @@ final class ChatParser
             $guests = self::NUMBERS[$match[1]];
         }
 
+        $extraBeds = null;
+        $extraUnit = '(?:extra[\s-]?beds?|ekstra[\s-]?beds?|kasur\s+tambahan)';
+        $extraNumber = '(nol|\d{1,3}|satu|dua|tiga|empat|lima|enam|tujuh|delapan|sembilan|sepuluh)';
+        if (preg_match('/\b(?:tanpa|tidak\s+(?:pakai|perlu|butuh)|(?:nggak|ngga|gak|ga|enggak)\s+(?:pakai|perlu|butuh)|hapus|batal(?:kan)?)\s+'.$extraUnit.'\b/u', $text) === 1) {
+            $extraBeds = 0;
+        } elseif (preg_match('/\b'.$extraNumber.'\s*(?:unit\s+|buah\s+)?'.$extraUnit.'\b/u', $text, $match) === 1
+            || preg_match('/\b'.$extraUnit.'\s+'.$extraNumber.'(?!\s*(?:kamar|kmr|orang|org|orng|tamu|dewasa|anak|pax|malam)\b)\b/u', $text, $match) === 1) {
+            $extraBeds = $match[1] === 'nol' ? 0 : self::count($match[1]);
+        }
+
         return [
             'dates' => array_values($mentions),
             'nights' => preg_match('/\b'.self::NUMBER.'\s*malam\b/u', $text, $match) === 1 ? self::count($match[1]) : null,
             'rooms' => preg_match('/\b'.self::NUMBER.'\s*(?:kamar|kmr)\b/u', $text, $match) === 1 ? self::count($match[1]) : null,
             'guests' => $guests,
+            'extra_beds' => $extraBeds,
         ];
     }
 

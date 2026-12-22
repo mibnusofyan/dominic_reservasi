@@ -34,7 +34,7 @@ final class GeminiAssistant
     /** Pesan yang lebih panjang tidak dikirim ke Gemini. */
     public const int MAX_INPUT = 600;
 
-    private const array SLOT_LABELS = ['check_in' => 'check-in', 'check_out' => 'check-out', 'nights' => 'malam', 'rooms' => 'kamar', 'guests' => 'tamu', 'choice_name' => 'pilihan kamar'];
+    private const array SLOT_LABELS = ['check_in' => 'check-in', 'check_out' => 'check-out', 'nights' => 'malam', 'rooms' => 'kamar', 'guests' => 'tamu', 'extra_beds' => 'extra bed', 'choice_name' => 'pilihan kamar'];
 
     private const array REQUIRED_SLOTS = ['check_in', 'check_out', 'rooms', 'guests'];
 

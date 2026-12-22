@@ -65,6 +65,9 @@ final class AdminHandoff
         if (($guests = $state->number('guests')) !== null) {
             $details[] = $guests.' tamu';
         }
+        if (($extraBeds = $state->number('extra_beds')) !== null && $extraBeds > 0) {
+            $details[] = $extraBeds.' extra bed';
+        }
 
         $text = "Halo Admin {$hotel->name}, saya ingin menanyakan reservasi".($details === [] ? '.' : ' untuk '.implode(', ', $details).'.');
         if (($choice = $state->text('choice_name')) !== null) {

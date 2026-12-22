@@ -39,12 +39,13 @@ Bot menyimpan tanggal check-in, tanggal check-out, jumlah kamar dan jumlah tamu 
 | Nama hari | “Senin” menjadi 14 Desember 2026 |
 | Tanggal | “12 Desember”, “20/12”, “2026-12-20”, dan “3 Januari” yang menjadi 2027 |
 | Rentang | “12-14 Desember”, “tanggal 14 s.d. 16”, “check in 20/12 check out 22/12/2026” |
-| Malam, kamar dan tamu | “2 malam”, “dua kamar”, “4 orang”, “berdua”, serta “2 dewasa 1 anak” yang dihitung 3 tamu |
+| Malam, kamar, tamu dan extra bed | “2 malam”, “dua kamar”, “4 orang”, “berdua”, “2 dewasa 1 anak” (3 tamu), “2 extra bed”, “2 kasur tambahan”, serta “tanpa extra bed” untuk menghapusnya |
 
 - Tanggal tunggal mengisi isian yang sedang ditanyakan. Jika keempat isian sudah lengkap, tanggal itu menggeser masa inap dengan jumlah malam yang sama.
 - Perubahan setelah hasil pencarian memerlukan konfirmasi ulang. Pencarian berikutnya memakai nilai terakhir.
 - Tanggal yang sudah lewat, tanggal yang tidak ada di kalender, check-out yang tidak sesudah check-in, dan jumlah 0 ditolak dengan penjelasan.
-- Permintaan lebih dari 7 malam, 5 kamar atau 10 tamu diteruskan ke admin, sesuai batas pada [config/booking.php](../../config/booking.php).
+- Permintaan lebih dari 7 malam, 5 kamar, 10 tamu atau 5 extra bed diteruskan ke admin, sesuai batas pada [config/booking.php](../../config/booking.php).
+- Bila tamu meminta extra bed, subtotal extra bed ditampilkan terpisah dari subtotal kamar pada hasil pencarian dan ikut dimuat dalam draf handoff ke admin.
 - Percakapan yang tidak menerima pesan selama 24 jam dimulai lagi dari awal.
 
 ## 3. Serah-terima ke admin
@@ -156,6 +157,6 @@ php vendor/bin/pest tests/Feature/Chatbot
 ## 7. Yang masih terbuka
 
 - Admin meninjau redaksi dan menerima satu handoff percobaan dari ponsel setelah balasan Meta dapat terkirim.
-- Bot belum menanyakan extra bed. Pembaca inventaris sudah dapat menghitung subtotal extra bed secara terpisah.
+- Extra bed opsional sudah didukung di dialog, hasil pencarian (subtotal terpisah), penerusan argumen Gemini, dan draf handoff admin.
 - Konteks beberapa giliran dan penyaring data pribadi untuk Gemini selesai pada [Tahap 2M](TAHAP-2M-GEMINI.md).
 - Balasan untuk pesan media, masa simpan percakapan, dan urutan kirim pada beberapa worker selesai pada [Tahap 4](TAHAP-4-KEANDALAN.md).

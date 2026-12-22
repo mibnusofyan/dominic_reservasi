@@ -164,11 +164,12 @@ it('meneruskan permintaan di atas batas pencarian daring ke admin', function (st
     [$turn] = chatTurns([$text]);
 
     expect($turn->action)->toBe('admin')
-        ->and($turn->text)->toContain('paling lama 7 malam, 5 kamar dan 10 tamu', rawurlencode(adminDraft($details)));
+        ->and($turn->text)->toContain('paling lama 7 malam, 5 kamar, 10 tamu dan 5 extra bed', rawurlencode(adminDraft($details)));
 })->with([
     'malam' => ['12-20 Desember 2 kamar 2 orang', ' untuk 12–20 Desember 2026, 2 kamar, 2 tamu.'],
     'kamar' => ['6 kamar', ' untuk 6 kamar.'],
     'tamu' => ['rombongan 11 orang', ' untuk 11 tamu.'],
+    'extra bed' => ['6 extra bed', ' untuk 6 extra bed.'],
 ]);
 
 it('menawarkan admin dari tahap mana pun dengan draf dari isian yang sudah ada', function (): void {
@@ -252,6 +253,7 @@ it('menjalankan usulan fungsi Gemini untuk contoh sintetis melalui mesin percaka
     'faq' => [['name' => 'faq', 'args' => ['topic' => 2]], 'gemini_faq', 'menu', '18.00 WIB'],
     'admin' => [['name' => 'admin', 'args' => []], 'admin', 'menu', 'https://wa.me/6285858778888?text='],
     'ketersediaan' => [['name' => 'availability', 'args' => ['check_in' => '2026-12-12', 'check_out' => '2026-12-14', 'rooms' => 2, 'guests' => 4]], 'gemini_availability', 'confirm', '2 kamar untuk 4 tamu'],
+    'ketersediaan dengan extra bed' => [['name' => 'availability', 'args' => ['check_in' => '2026-12-12', 'check_out' => '2026-12-14', 'rooms' => 2, 'guests' => 4, 'extra_beds' => 2]], 'gemini_availability', 'confirm', '• 2 extra bed'],
     'klarifikasi' => [['name' => 'clarify', 'args' => ['field' => 'check_in']], 'gemini_clarify', 'collect', 'Tanggal berapa Anda ingin check-in?'],
 ]);
 
@@ -289,4 +291,50 @@ it('membaca tanggal, malam, kamar dan tamu dari pesan berbahasa Indonesia', func
     ['2 minggu lagi', [], null, null, null],
     [GeminiAssistant::SMOKE, [], null, null, null],
     ['Jam check-in dan check-out', [], null, null, null],
+]);
+
+it('menghitung subtotal extra bed terpisah, menangani status tidak tersedia/tidak diizinkan, penghapusan, dan draf admin', function (): void {
+    // Tersedia: 2 extra bed untuk 2 malam = Rp900.000, terpisah dari subtotal kamar Rp1.500.000.
+    [$confirm, $results, $handoff] = chatTurns(['12-14 Desember 2 kamar 4 orang 2 extra bed', 'ya', '1']);
+    $draft = adminDraft(' untuk 12–14 Desember 2026, 2 kamar, 4 tamu, 2 extra bed.', ' Pilihan saya Deluxe Double. Mohon cek kembali ketersediaan dan harga akhirnya.');
+
+    expect($confirm->state->stage)->toBe('confirm')->and($confirm->text)->toContain('• 2 extra bed')
+        ->and($results->text)->toContain(
+            '2 kamar, 4 tamu, 2 extra bed:',
+            '1. Deluxe Double — perkiraan subtotal kamar Rp1.500.000; perkiraan subtotal extra bed Rp900.000',
+        )->not->toContain('660.000')->not->toContain('350.000')
+        ->and($handoff->action)->toBe('admin')->and($handoff->text)->toContain('Ringkasan: '.$draft, rawurlencode($draft));
+
+    // Stok extra bed kurang pada malam kedua (minta 3, sisa 2).
+    [, $shortage] = chatTurns(['12-14 Desember 2 kamar 4 orang 3 extra bed', 'ya']);
+    expect($shortage->text)->toContain('1. Deluxe Double — perkiraan subtotal kamar Rp1.500.000; ketersediaan extra bed untuk tanggal ini perlu dikonfirmasi admin');
+
+    // Varian yang tidak mengizinkan extra bed (Kamar Solo).
+    [, $notAllowed] = chatTurns(['12-14 Desember 1 kamar 1 orang 1 extra bed', 'ya']);
+    expect($notAllowed->text)->toContain('Kamar Solo — perkiraan subtotal kamar', 'varian ini tidak menyediakan extra bed');
+
+    // Menghapus extra bed dengan "tanpa extra bed" memicu konfirmasi ulang tanpa extra bed.
+    [, $cleared, $rechecked] = chatTurns(['12-14 Desember 2 kamar 4 orang 2 extra bed', 'tanpa extra bed', 'ya']);
+    expect($cleared->state->stage)->toBe('confirm')->and($cleared->state->slots)->not->toHaveKey('extra_beds')
+        ->and($cleared->text)->not->toContain('extra bed')
+        ->and($rechecked->text)->toContain('1. Deluxe Double — perkiraan subtotal kamar Rp1.500.000')->not->toContain('subtotal extra bed');
+});
+
+it('membaca jumlah extra bed dari pesan bahasa Indonesia tanpa salah menangkap pertanyaan FAQ atau jumlah kamar', function (string $text, ?int $rooms, ?int $extraBeds): void {
+    $parser = app(ChatParser::class);
+    $found = $parser->extract($parser->normalize($text));
+
+    expect($found['rooms'])->toBe($rooms)->and($found['extra_beds'])->toBe($extraBeds);
+})->with([
+    ['2 kamar 4 orang 2 extra bed', 2, 2],
+    ['dua extrabed', null, 2],
+    ['1 extra-bed', null, 1],
+    ['2 kasur tambahan', null, 2],
+    ['extra bed 2', null, 2],
+    ['tanpa extra bed', null, 0],
+    ['tidak pakai extrabed', null, 0],
+    ['0 extra bed', null, 0],
+    ['Mau pesan extra bed, 2 kamar 4 orang', 2, null],
+    ['Berapa harga extra bed?', null, null],
+    ['Apakah bisa tambah extra bed?', null, null],
 ]);

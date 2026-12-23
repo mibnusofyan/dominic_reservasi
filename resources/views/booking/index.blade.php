@@ -22,6 +22,7 @@
             <ul class="grid gap-5 lg:grid-cols-2">
                 @foreach ($bookings as $booking)
                     @php
+                        $status = $booking->effectiveStatus();
                         $line = $booking->rooms->first();
                         $hotelUrl = $booking->hotel?->url();
                         $detailUrl = $hotelUrl !== null ? $hotelUrl.route('bookings.show', ['code' => $booking->code], false) : null;
@@ -56,10 +57,10 @@
                                 <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
                                     <span @class([
                                         'badge',
-                                        'badge-warning' => $booking->status === BookingStatus::Pending,
-                                        'badge-success' => $booking->status === BookingStatus::Paid,
-                                        'badge-neutral' => ! in_array($booking->status, [BookingStatus::Pending, BookingStatus::Paid], true),
-                                    ])>{{ __('site.booking.status.'.$booking->status->value) }}</span>
+                                        'badge-warning' => $status === BookingStatus::Pending,
+                                        'badge-success' => $status === BookingStatus::Paid,
+                                        'badge-neutral' => ! in_array($status, [BookingStatus::Pending, BookingStatus::Paid], true),
+                                    ])>{{ __('site.booking.status.'.$status->value) }}</span>
                                     <p class="text-lg font-semibold text-ink">{{ Money::rupiah($booking->total + $booking->payment_fee) }}</p>
                                 </div>
                             </div>

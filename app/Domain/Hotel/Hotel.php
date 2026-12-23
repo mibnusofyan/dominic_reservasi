@@ -17,7 +17,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Spatie\Image\Enums\AlignPosition;
+use Spatie\Image\Enums\Fit;
 use Spatie\MediaLibrary\HasMedia;
+use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 /**
  * @property int $id
@@ -44,7 +47,9 @@ class Hotel extends Model implements HasMedia
     /** @use HasFactory<HotelFactory> */
     use HasFactory;
 
-    use HasImages;
+    use HasImages {
+        registerMediaConversions as private registerBaseMediaConversions;
+    }
     use SoftDeletes;
 
     /** Kode hotel, juga awalan kode booking (misalnya DM-7K3QXM): 2 sampai 10 huruf besar atau angka, diawali huruf. */
@@ -53,8 +58,20 @@ class Hotel extends Model implements HasMedia
     /** Logo di kepala dan kaki situs serta kartu hotel di beranda grup. */
     public const string LOGO = 'logo';
 
+    /** Ikon warisan impor sistem lama; dipakai sebagai cadangan favicon bila hotel belum punya logo. */
+    public const string ICON = 'icon';
+
     /** Foto utama: latar beranda hotel bila belum ada slider, juga gambar saat situs dibagikan. */
     public const string PHOTO = 'landing';
+
+    /** Nama konversi favicon persegi (192×192 PNG) untuk tab browser dan hasil pencarian Google. */
+    public const string FAVICON = 'favicon';
+
+    /** Ukuran sisi favicon persegi (kelipatan 48 px, sesuai syarat Google Search). */
+    public const int FAVICON_SIZE = 192;
+
+    /** Ukuran maksimum logo di dalam kanvas favicon agar ada margin aman untuk bingkai bulat Google. */
+    private const int FAVICON_CONTENT_SIZE = 168;
 
     /** @var array<string, string> jaringan media sosial di kaki situs => nama tampilnya, dalam urutan tampil */
     public const array SOCIAL_NETWORKS = [
@@ -65,6 +82,21 @@ class Hotel extends Model implements HasMedia
     ];
 
     protected $guarded = ['id'];
+
+    public function registerMediaConversions(?Media $media = null): void
+    {
+        $this->registerBaseMediaConversions($media);
+
+        // Favicon persegi 192×192 PNG dengan latar putih dan margin tipis agar logo persegi panjang tetap utuh
+        // di tab browser (terang maupun gelap) dan di bingkai bulat hasil pencarian Google.
+        $this->addMediaConversion(self::FAVICON)
+            ->performOnCollections(self::LOGO, self::ICON)
+            ->nonQueued()
+            ->fit(Fit::FillMax, self::FAVICON_CONTENT_SIZE, self::FAVICON_CONTENT_SIZE, backgroundColor: '#ffffff')
+            ->resizeCanvas(self::FAVICON_SIZE, self::FAVICON_SIZE, AlignPosition::Center, false, '#ffffff')
+            ->background('#ffffff')
+            ->format('png');
+    }
 
     /**
      * @return array<string, string>
@@ -162,6 +194,68 @@ class Hotel extends Model implements HasMedia
         $port = (int) $request->getPort();
 
         return $request->getScheme().'://'.$domain->host.(in_array($port, [80, 443], true) ? '' : ':'.$port);
+    }
+
+    /**
+     * Alamat dan jenis berkas favicon hotel dari konversi persegi 192×192 PNG milik logo.
+     * Bila konversi belum dibuat untuk logo lama, memakai berkas asli logo sementara. Null bila belum ada logo.
+     *
+     * @return array{url: string, type: string, sizes: string|null}|null
+     */
+    public function favicon(): ?array
+    {
+        $media = $this->faviconMedia();
+
+        if ($media === null) {
+            return null;
+        }
+
+        if ($media->hasGeneratedConversion(self::FAVICON)) {
+            return [
+                'url' => $media->getUrl(self::FAVICON),
+                'type' => 'image/png',
+                'sizes' => self::FAVICON_SIZE.'x'.self::FAVICON_SIZE,
+            ];
+        }
+
+        return [
+            'url' => $media->getUrl(),
+            'type' => $media->mime_type !== '' ? $media->mime_type : 'image/png',
+            'sizes' => null,
+        ];
+    }
+
+    /**
+     * Lokasi berkas favicon hotel di disk beserta jenis MIME-nya, untuk jawaban /favicon.ico.
+     *
+     * @return array{path: string, type: string}|null
+     */
+    public function faviconFile(): ?array
+    {
+        $media = $this->faviconMedia();
+
+        if ($media === null) {
+            return null;
+        }
+
+        if ($media->hasGeneratedConversion(self::FAVICON)) {
+            $path = $media->getPath(self::FAVICON);
+
+            if (is_file($path)) {
+                return ['path' => $path, 'type' => 'image/png'];
+            }
+        }
+
+        $path = $media->getPath();
+
+        return is_file($path)
+            ? ['path' => $path, 'type' => $media->mime_type !== '' ? $media->mime_type : 'image/png']
+            : null;
+    }
+
+    private function faviconMedia(): ?Media
+    {
+        return $this->getFirstMedia(self::LOGO) ?? $this->getFirstMedia(self::ICON);
     }
 
     /**

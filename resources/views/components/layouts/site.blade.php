@@ -64,6 +64,8 @@
     @endphp
     <meta name="description" content="{{ $metaDescription }}">
     <link rel="canonical" href="{{ $canonical }}">
+    <link rel="icon" type="{{ $siteFavicon['type'] }}"@if ($siteFavicon['sizes']) sizes="{{ $siteFavicon['sizes'] }}"@endif href="{{ $siteFavicon['url'] }}">
+    <link rel="apple-touch-icon" href="{{ $siteFavicon['url'] }}">
     @unless ($siteIndexable)
         <meta name="robots" content="noindex, nofollow">
     @endunless

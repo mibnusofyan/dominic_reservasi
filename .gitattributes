@@ -6,6 +6,10 @@
 *.md diff=markdown
 *.php diff=php
 
+# Data uji chatbot disimpan apa adanya, termasuk akhir baris CRLF dari staf: hash SHA-256-nya dicatat saat set uji
+# dibekukan (docs/chatbot/TAHAP-0-DATA-DAN-SOP.md).
+/docs/chatbot/data/*.csv -text
+
 /.github export-ignore
 CHANGELOG.md export-ignore
 .styleci.yml export-ignore

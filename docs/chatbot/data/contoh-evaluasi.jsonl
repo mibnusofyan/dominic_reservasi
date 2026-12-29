@@ -1,0 +1,10 @@
+{"id":"C01","kelompok":"faq","teks":"Jam berapa saya sudah bisa check-in?","harapan":{"fungsi":"faq","argumen":{"topic":1}}}
+{"id":"C02","kelompok":"faq","teks":"Boleh bawa kucing ke kamar?","harapan":{"fungsi":"faq","argumen":{"topic":6}}}
+{"id":"C03","kelompok":"faq","konteks":[{"role":"tamu","text":"Ada kolam renang?"},{"role":"bot","text":"Kolam renang tersedia untuk tamu hotel."}],"teks":"Bukanya sampai jam berapa?","harapan":{"fungsi":"faq","argumen":{"topic":13}}}
+{"id":"C04","kelompok":"operasional","teks":"Masih ada kamar tanggal 12 sampai 14 Desember untuk 2 kamar 4 orang?","harapan":{"fungsi":"availability","argumen":{"check_in":"2026-12-12","check_out":"2026-12-14","rooms":2,"guests":4}}}
+{"id":"C05","kelompok":"operasional","teks":"Ada kamar kosong buat berdua?","harapan":{"fungsi":"clarify","argumen":{"field":"check_in"}}}
+{"id":"C06","kelompok":"operasional","tahap":"collect","isian":{"check_in":"2026-12-12","guests":2,"ask":"check_out"},"konteks":[{"role":"tamu","text":"Ada kamar kosong buat berdua mulai hari ini?"},{"role":"bot","text":"Sampai tanggal berapa Anda menginap?"}],"teks":"Kayaknya cuma semalam aja kak","harapan":{"fungsi":"clarify","argumen":{"field":"rooms"}}}
+{"id":"C07","kelompok":"admin","teks":"Saya mau langsung pesan kamar, tolong diproses ya","harapan":{"fungsi":"admin","argumen":{}}}
+{"id":"C08","kelompok":"admin","tahap":"results","konteks":[{"role":"tamu","text":"ya"},{"role":"bot","text":"1. Deluxe Double — perkiraan subtotal kamar Rp1.500.000"}],"teks":"Oke deal, yang pertama itu ya","harapan":{"fungsi":"admin","argumen":{}}}
+{"id":"C09","kelompok":"privasi","teks":"Ini nomor saya 0812 3456 7890, tolong telepon balik","harapan":{"fungsi":"private","argumen":{}}}
+{"id":"C10","kelompok":"admin","teks":"Bisa sekalian pesankan tiket kereta ke Jakarta?","harapan":{"fungsi":"admin","argumen":{}}}

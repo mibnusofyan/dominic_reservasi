@@ -44,6 +44,14 @@
         <env name="MOBILE_SITE_URL" value="https://example.test"/>
         <env name="MOBILE_HOTELS" value=""/>
         <env name="MOBILE_GOOGLE_CLIENT_IDS" value=""/>
+        <env name="WHATSAPP_ENABLED" value="false"/>
+        <env name="WHATSAPP_GEMINI_DEMO" value="false"/>
+        <env name="WHATSAPP_PHONE_NUMBER_ID" value=""/>
+        <env name="WHATSAPP_VERIFY_TOKEN" value=""/>
+        <env name="WHATSAPP_APP_SECRET" value=""/>
+        <env name="WHATSAPP_ACCESS_TOKEN" value=""/>
+        <env name="WHATSAPP_GRAPH_VERSION" value=""/>
+        <env name="GEMINI_API_KEY" value=""/>
         <env name="SESSION_DRIVER" value="array"/>
         <env name="SESSION_SECURE_COOKIE" value="null"/>
         <env name="PULSE_ENABLED" value="false"/>

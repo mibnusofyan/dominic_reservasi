@@ -130,21 +130,38 @@ final class ChatParser
         $found = [];
         $original = $text;
         $months = implode('|', array_keys(self::sortedByLength(self::MONTHS)));
+        // Nama hari tepat di depan tanggal, misalnya "Jumat 18 Desember" atau "Sabtu tanggal 19", adalah bagian dari tanggal
+        // itu, sehingga kata di depannya menerangkan tanggalnya. Bila keduanya tidak cocok, tanggalnya yang dipakai, karena
+        // balasan bot menyebut nama hari yang benar.
+        $weekday = '(?:(?:'.implode('|', array_keys(self::WEEKDAYS)).')\s+(?:(?:tanggal|tgl)\s+)?)';
         $patterns = [
-            '/\b(\d{4})-(\d{1,2})-(\d{1,2})\b/' => fn (array $m): array => [self::date((int) $m[3][0], (int) $m[2][0], (int) $m[1][0])],
-            '/\b(\d{1,2})-(\d{1,2})-(\d{4})\b/' => fn (array $m): array => [self::date((int) $m[1][0], (int) $m[2][0], (int) $m[3][0])],
-            "/\\b(\\d{1,2})\\s*(?:-|sampai|hingga|sd|s d)\\s*(\\d{1,2})\\s+({$months})(?:\\s+(\\d{4}))?\\b/u" => fn (array $m): array => [
+            '/\b'.$weekday.'?(\d{4})-(\d{1,2})-(\d{1,2})\b/' => fn (array $m): array => [self::date((int) $m[3][0], (int) $m[2][0], (int) $m[1][0])],
+            '/\b'.$weekday.'?(\d{1,2})-(\d{1,2})-(\d{4})\b/' => fn (array $m): array => [self::date((int) $m[1][0], (int) $m[2][0], (int) $m[3][0])],
+            "/\\b{$weekday}?(\\d{1,2})\\s*(?:-|sampai|hingga|sd|s d)\\s*(\\d{1,2})\\s+({$months})(?:\\s+(\\d{4}))?\\b/u" => fn (array $m): array => [
                 self::date((int) $m[1][0], self::MONTHS[$m[3][0]], self::year($m[4][0] ?? ''), 'check_in'),
                 self::date((int) $m[2][0], self::MONTHS[$m[3][0]], self::year($m[4][0] ?? ''), 'check_out'),
             ],
-            "/\\b(\\d{1,2})\\s+({$months})(?:\\s+(\\d{4}))?\\b/u" => fn (array $m): array => [self::date((int) $m[1][0], self::MONTHS[$m[2][0]], self::year($m[3][0] ?? ''))],
-            '~\b(\d{1,2})/(\d{1,2})(?:/(\d{4}|\d{2}))?\b~' => fn (array $m): array => [self::date((int) $m[1][0], (int) $m[2][0], self::year($m[3][0] ?? ''))],
+            // "Jumat 25 sampai Minggu 27 Desember". Kedua angka harus didahului nama hari, karena pada "kamar 2 sampai Minggu
+            // 20 Desember" angka pertama bukan tanggal. Pada "Kamis 31 sampai Sabtu 2 Januari", 31 ada di bulan sebelumnya.
+            "/\\b{$weekday}(\\d{1,2})\\s*(?:-|sampai|hingga|sd|s d)\\s*(?:hari\\s+)?{$weekday}(\\d{1,2})\\s+({$months})(?:\\s+(\\d{4}))?\\b/u" => function (array $m): array {
+                [$first, $last, $month, $year] = [(int) $m[1][0], (int) $m[2][0], self::MONTHS[$m[3][0]], self::year($m[4][0] ?? '')];
+                [$firstMonth, $firstYear] = match (true) {
+                    $first <= $last => [$month, $year],
+                    $month > 1 => [$month - 1, $year],
+                    default => [12, $year === null ? null : $year - 1],
+                };
+
+                return [self::date($first, $firstMonth, $firstYear, 'check_in'), self::date($last, $month, $year, 'check_out')];
+            },
+            "/\\b{$weekday}?(\\d{1,2})\\s+({$months})(?:\\s+(\\d{4}))?\\b/u" => fn (array $m): array => [self::date((int) $m[1][0], self::MONTHS[$m[2][0]], self::year($m[3][0] ?? ''))],
+            '~\b'.$weekday.'?(\d{1,2})/(\d{1,2})(?:/(\d{4}|\d{2}))?\b~' => fn (array $m): array => [self::date((int) $m[1][0], (int) $m[2][0], self::year($m[3][0] ?? ''))],
             '/\b(hari ini|malam ini|nanti malam|besok|besuk|lusa)\b/u' => fn (array $m): array => [self::mention('relative', self::RELATIVE[$m[1][0]])],
-            '/\b(senin|selasa|rabu|kamis|jumat|sabtu|ahad|minggu(?!\s+(?:depan|ini|lalu|kemarin)))\b/u' => fn (array $m): array => [self::mention('weekday', self::WEEKDAYS[$m[1][0]])],
-            '/\b(?:tanggal|tgl)\s+(\d{1,2})\s*(?:-|sampai|hingga|sd)\s*(\d{1,2})\b/u' => fn (array $m): array => [
+            '/\b'.$weekday.'?(?:tanggal|tgl)\s+(\d{1,2})\s*(?:-|sampai|hingga|sd)\s*(\d{1,2})\b/u' => fn (array $m): array => [
                 self::mention('day', (int) $m[1][0], 'check_in'), self::mention('day', (int) $m[2][0], 'check_out'),
             ],
-            '/\b(?:tanggal|tgl)\s+(\d{1,2})\b/u' => fn (array $m): array => [self::mention('day', (int) $m[1][0])],
+            '/\b'.$weekday.'?(?:tanggal|tgl)\s+(\d{1,2})\b/u' => fn (array $m): array => [self::mention('day', (int) $m[1][0])],
+            // Terakhir, supaya yang tersisa hanya nama hari tanpa tanggal di belakangnya.
+            '/\b(senin|selasa|rabu|kamis|jumat|sabtu|ahad|minggu(?!\s+(?:depan|ini|lalu|kemarin)))\b/u' => fn (array $m): array => [self::mention('weekday', self::WEEKDAYS[$m[1][0]])],
         ];
         foreach ($patterns as $pattern => $make) {
             if (! preg_match_all($pattern, $text, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE)) {
@@ -153,7 +170,7 @@ final class ChatParser
             foreach ($matches as $match) {
                 [$words, $offset] = $match[0];
                 // "2 minggu" berarti dua pekan, bukan hari Minggu.
-                if (str_starts_with($words, 'minggu') && preg_match('/(?:\d|satu|dua|tiga|empat|lima)\s*$/u', substr($original, 0, $offset)) === 1) {
+                if ($words === 'minggu' && preg_match('/(?:\d|satu|dua|tiga|empat|lima)\s*$/u', substr($original, 0, $offset)) === 1) {
                     continue;
                 }
                 $mentions = $make($match);

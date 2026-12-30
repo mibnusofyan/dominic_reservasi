@@ -42,6 +42,7 @@ Bot menyimpan tanggal check-in, tanggal check-out, jumlah kamar dan jumlah tamu 
 | Malam, kamar, tamu dan extra bed | “2 malam”, “dua kamar”, “4 orang”, “berdua”, “2 dewasa 1 anak” (3 tamu), “2 extra bed”, “2 kasur tambahan”, serta “tanpa extra bed” untuk menghapusnya |
 
 - Tanggal tunggal mengisi isian yang sedang ditanyakan. Jika keempat isian sudah lengkap, tanggal itu menggeser masa inap dengan jumlah malam yang sama.
+- Nama hari tepat di depan tanggal, misalnya “Jumat 18 Desember” atau “Sabtu tanggal 19 Desember”, dibaca sebagai satu tanggal, dan tanggalnya yang dipakai bila nama harinya tidak cocok.
 - Perubahan setelah hasil pencarian memerlukan konfirmasi ulang. Pencarian berikutnya memakai nilai terakhir.
 - Tanggal yang sudah lewat, tanggal yang tidak ada di kalender, check-out yang tidak sesudah check-in, dan jumlah 0 ditolak dengan penjelasan.
 - Tanggal lahir tidak dibaca sebagai tanggal menginap, misalnya “saya lahir 17-08-1990” atau “17 Agustus tanggal lahir saya”. Tanggal yang diberi keterangan check-in atau check-out tetap dibaca sebagai tanggal menginap. Bila keduanya tidak bisa dibedakan, misalnya “17 Agustus tanggal lahir saya, 20 Desember”, tidak ada tanggal yang dibaca. Tanggal yang lewat lebih dari setahun ditolak tanpa diulang di balasan, karena teks balasan disimpan tanpa enkripsi.

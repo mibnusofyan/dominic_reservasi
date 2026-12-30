@@ -44,6 +44,7 @@ Bot menyimpan tanggal check-in, tanggal check-out, jumlah kamar dan jumlah tamu 
 - Tanggal tunggal mengisi isian yang sedang ditanyakan. Jika keempat isian sudah lengkap, tanggal itu menggeser masa inap dengan jumlah malam yang sama.
 - Perubahan setelah hasil pencarian memerlukan konfirmasi ulang. Pencarian berikutnya memakai nilai terakhir.
 - Tanggal yang sudah lewat, tanggal yang tidak ada di kalender, check-out yang tidak sesudah check-in, dan jumlah 0 ditolak dengan penjelasan.
+- Tanggal lahir tidak dibaca sebagai tanggal menginap, misalnya “saya lahir 17-08-1990”. Tanggal yang lewat lebih dari setahun ditolak tanpa diulang di balasan, karena teks balasan disimpan tanpa enkripsi.
 - Permintaan lebih dari 7 malam, 5 kamar, 10 tamu atau 5 extra bed diteruskan ke admin, sesuai batas pada [config/booking.php](../../config/booking.php).
 - Bila tamu meminta extra bed, subtotal extra bed ditampilkan terpisah dari subtotal kamar pada hasil pencarian dan ikut dimuat dalam draf handoff ke admin.
 - Percakapan yang tidak menerima pesan selama 24 jam dimulai lagi dari awal.
@@ -150,7 +151,7 @@ php vendor/bin/pest tests/Feature/Chatbot
 
 | Berkas tes | Cakupan |
 | --- | --- |
-| [ChatEngineTest](../../tests/Feature/Chatbot/ChatEngineTest.php) | Menu, informasi hotel, FAQ, daftar dan detail kamar, alur U02 sampai draf admin, perubahan isian, penolakan tanggal, batas pencarian, admin dari setiap tahap, kontak cadangan tanpa kontak internal, usulan fungsi Gemini, dan pembacaan tanggal |
+| [ChatEngineTest](../../tests/Feature/Chatbot/ChatEngineTest.php) | Menu, informasi hotel, FAQ, daftar dan detail kamar, alur U02 sampai draf admin, perubahan isian, penolakan tanggal, tanggal lahir, batas pencarian, admin dari setiap tahap, kontak cadangan tanpa kontak internal, usulan fungsi Gemini, dan pembacaan tanggal |
 | [ChatSimulatorTest](../../tests/Feature/Chatbot/ChatSimulatorTest.php) | Mode pesan berurutan tanpa penyimpanan dan tanpa request keluar, mode interaktif, format tanggal yang salah, dan hotel nonaktif |
 | [WhatsAppWebhookTest](../../tests/Feature/Chatbot/WhatsAppWebhookTest.php) | Isian terpisah untuk dua pengirim, teks tamu terenkripsi yang dikosongkan setelah balasan disusun, awal ulang setelah 24 jam, dan tautan admin yang sama dengan nomor bot dari webhook |
 

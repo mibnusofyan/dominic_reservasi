@@ -158,6 +158,34 @@ it('menolak tanggal yang sudah lewat, tidak ada di kalender, atau check-out sebe
     'kalender' => ['31 November', 'Tanggal check-in itu tidak ada di kalender.', ['check_in' => null]],
     'terbalik' => ['12 Desember sampai 12 Desember', 'Tanggal check-out harus sesudah check-in, Sabtu, 12 Desember 2026.', ['check_in' => '2026-12-12', 'check_out' => null]],
     'nol' => ['0 kamar', 'Jumlah kamar dan tamu paling sedikit 1.', ['rooms' => null]],
+    'lahir tanpa keterangan' => ['17-08-1990', 'Tanggal check-in itu sudah lewat. Pilih tanggal mulai hari ini, Sabtu, 12 Desember 2026.', ['check_in' => null]],
+    'tahun dua angka' => ['17/8/90 2 malam', 'Tanggal check-in itu sudah lewat.', ['check_in' => null, 'check_out' => null]],
+    'check-out lama' => ['check-out 17 Agustus 1990', 'Tanggal check-out itu sudah lewat.', ['check_in' => null, 'check_out' => null]],
+]);
+
+it('tidak membaca atau mengulang tanggal lahir sebagai tanggal menginap', function (string $text): void {
+    config(['whatsapp.gemini_demo' => true, 'whatsapp.gemini_key' => 'synthetic']);
+    Http::fake();
+    [$turn] = chatTurns([$text]);
+
+    expect($turn->action)->toBe('private_data')->and($turn->state->slots)->not->toHaveKeys(['check_in', 'check_out'])
+        ->and($turn->text)->not->toContain('1990')->not->toContain('Agustus')
+        ->and($turn->state->history[0]['text'])->toBe(PrivacyFilter::PLACEHOLDER);
+    Http::assertNothingSent();
+})->with([
+    'tanggal lahir saya 17-08-1990', 'saya lahir 17 Agustus 1990 di Tegal', 'TTL: Tegal, 17/8/1990', '17 Agustus 1990 tanggal lahir saya',
+    'tgl lahir istri 17 Agustus', 'lahir di Tegal tanggal 17',
+]);
+
+it('tetap membaca tanggal menginap di pesan yang juga menyebut kelahiran', function (string $text, string $checkOut): void {
+    [$turn] = chatTurns([$text]);
+
+    expect($turn->state->slots)->toMatchArray(['check_in' => '2026-12-20', 'check_out' => $checkOut])->and($turn->text)->not->toContain('1990');
+})->with([
+    ['saya lahir 17-08-1990, mau nginap 20 Desember 2 malam', '2026-12-22'],
+    ['bayi saya baru lahir, 20 Desember 1 malam', '2026-12-21'],
+    ['anak saya lahir bulan lalu, nginap 20 Desember 1 malam', '2026-12-21'],
+    ['anak saya lahir bulan lalu, check-in 20 Desember check-out 21 Desember', '2026-12-21'],
 ]);
 
 it('meneruskan permintaan di atas batas pencarian daring ke admin', function (string $text, string $details): void {
@@ -237,6 +265,9 @@ it('mengarahkan pesan berdata pribadi ke admin tanpa memanggil Gemini', function
     'NIK' => 'NIK saya 3302012345678901 untuk check-in nanti',
     'email' => 'Kirim invoice ke tamu.sintetis@example.com',
     'nama' => 'Nama saya Budi Sintetis, apakah bisa early check-in?',
+    'nama tanpa kata pengantar' => 'Budi Sintetis',
+    'telepon berpemisah spasi dan tanda hubung' => 'Telepon saja ke 0812 - 3456 - 7890',
+    'alamat tanpa kata alamat' => 'Jemput saya di Jl. Mawar Indah No. 46',
 ]);
 
 it('menjalankan usulan fungsi Gemini untuk contoh sintetis melalui mesin percakapan', function (array $call, string $action, string $stage, string $text): void {

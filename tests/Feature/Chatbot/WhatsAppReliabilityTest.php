@@ -8,11 +8,14 @@ use App\Domain\WhatsApp\SendWhatsAppReply;
 use App\Domain\WhatsApp\WhatsAppConversation;
 use App\Domain\WhatsApp\WhatsAppGeminiCall;
 use App\Domain\WhatsApp\WhatsAppMessage;
+use App\Providers\AppServiceProvider;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 
 beforeEach(function (): void {
@@ -373,4 +376,49 @@ it('menahan pesan kedua dari tamu yang sama sementara pesan pertama masih dipros
         ->and($m1->refresh()->reply_text)->toContain('Tanggal berapa Anda ingin check-in?')
         ->and($m2->refresh()->reply_text)->toContain('Tercatat: check-in Sabtu, 12 Desember 2026', 'Sampai tanggal berapa')
         ->and(WhatsAppConversation::query()->whereKey($m1->conversation_id)->sole()->slots)->toMatchArray(['check_in' => '2026-12-12', 'ask' => 'check_out']);
+});
+
+// 6. Log tanpa data tamu
+
+it('tidak mencatat nomor dan pesan tamu di log atau failed_jobs saat database gagal (U11)', function (): void {
+    // Seperti server yang php.ini-nya mencatat argumen fungsi: aplikasi harus mematikannya sendiri saat mulai.
+    ini_set('zend.exception_ignore_args', '0');
+    (new AppServiceProvider(app()))->boot();
+
+    $log = storage_path('framework/testing/whatsapp-'.Str::random(12).'.log');
+    config(['logging.default' => 'uji', 'logging.channels.uji' => ['driver' => 'single', 'path' => $log]]);
+    $broken = 'insert into `whatsapp_messages`';
+    DB::beforeExecuting(function (string $query) use (&$broken): void {
+        if ($broken !== null && str_starts_with($query, $broken)) {
+            throw new RuntimeException('Simulasi database terputus');
+        }
+    });
+    $post = fn (): TestResponse => reliabilityPost([['changes' => [
+        reliabilityChange([reliabilityText('wamid.log', 'Nomor saya 0812 3456 7890', '6281299990000')]),
+    ]]]);
+
+    try {
+        // Gagal saat pesan disimpan.
+        $post()->assertStatus(500);
+
+        // Gagal saat balasan disusun, sampai job berhenti permanen.
+        $broken = null;
+        $post()->assertOk();
+        $broken = 'select * from `hotels`';
+        foreach (range(1, 3) as $attempt) {
+            reliabilityWorkOnce();
+        }
+        $broken = null;
+        $logged = File::get($log);
+        $failed = DB::table('failed_jobs')->sole()->exception;
+    } finally {
+        File::delete($log);
+    }
+
+    // Jejak galat tetap tercatat lengkap, hanya tanpa isi argumennya.
+    expect($logged)->toContain('Simulasi database terputus', 'WhatsAppMessage::enqueue(', 'ChatEngine->respond(')
+        ->and($failed)->toContain('Simulasi database terputus', 'ChatEngine->respond(');
+    foreach ([$logged, $failed] as $written) {
+        expect($written)->not->toContain('6281299990000')->not->toContain('Nomor saya')->not->toContain('0812');
+    }
 });

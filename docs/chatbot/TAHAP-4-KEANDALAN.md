@@ -46,6 +46,8 @@ Jalankan migrasi Tahap 4 berikut pada database yang sudah memiliki tabel Tahap 3
 php artisan migrate --path=database/migrations/2026_12_15_000004_add_stage4_reliability_to_whatsapp_messages.php
 ```
 
+Log aplikasi dan tabel `failed_jobs` tidak ikut dibersihkan oleh perintah ini. Karena itu [AppServiceProvider](../../app/Providers/AppServiceProvider.php) mengaktifkan `zend.exception_ignore_args`, sehingga jejak galat tidak memuat argumen fungsi. Tanpa setelan itu, nomor dan potongan pesan tamu tercatat di keduanya saat database gagal. Pengaturan ini berlaku untuk seluruh aplikasi, termasuk halaman galat di mode debug.
+
 ## 4. Urutan kirim pada beberapa worker
 
 Pada kode sebelumnya, kunci baris `whatsapp_conversations` hanya dipegang saat menyusun balasan dan dilepas sebelum request HTTP ke Meta. Jika dua worker memproses dua pesan beruntun (`M1`, `M2`) dari tamu yang sama, worker kedua bisa lebih dulu mengambil kunci percakapan (menukar urutan konteks) atau selesai mengirim ke Meta lebih cepat (balasan kedua menyalip balasan pertama).
@@ -69,6 +71,6 @@ php vendor/bin/pest tests/Feature/Chatbot tests/Concurrency/WhatsAppConcurrencyT
 
 | Berkas tes | Cakupan |
 | --- | --- |
-| [WhatsAppReliabilityTest](../../tests/Feature/Chatbot/WhatsAppReliabilityTest.php) | Retry galat pra-koneksi (cURL 6/7/35/28 connect timeout) tanpa memanggil Gemini dua kali, batas 3 percobaan, `uncertain` untuk timeout baca (cURL 28/52/56) dan HTTP `5xx`, balasan media 7 jenis (U08) tanpa unduh/Gemini/caption bocor, `whatsapp:prune` (`--dry-run`, scrub isi + pertahankan deduplikasi minimal 7 hari, jadwal malam), U06 lengkap, U07 lengkap (worker mati, `sending` terhenti, lewat 24 jam, `WHATSAPP_ENABLED=false` tanpa kirim terlambat), dan antrean per percakapan |
+| [WhatsAppReliabilityTest](../../tests/Feature/Chatbot/WhatsAppReliabilityTest.php) | Retry galat pra-koneksi (cURL 6/7/35/28 connect timeout) tanpa memanggil Gemini dua kali, batas 3 percobaan, `uncertain` untuk timeout baca (cURL 28/52/56) dan HTTP `5xx`, balasan media 7 jenis (U08) tanpa unduh/Gemini/caption bocor, `whatsapp:prune` (`--dry-run`, scrub isi + pertahankan deduplikasi minimal 7 hari, jadwal malam), U06 lengkap, U07 lengkap (worker mati, `sending` terhenti, lewat 24 jam, `WHATSAPP_ENABLED=false` tanpa kirim terlambat), antrean per percakapan, serta log dan `failed_jobs` tanpa nomor atau pesan tamu saat database gagal |
 | [WhatsAppConcurrencyTest](../../tests/Concurrency/WhatsAppConcurrencyTest.php) | Dua proses worker PHP sungguhan pada MariaDB memproses dua pesan beruntun dari tamu yang sama secara serentak (`M1` diberi jeda HTTP 350 ms, `M2` 0 ms): terbukti `M2` menunggu, urutan kirim `M1` selalu mendahului `M2`, dan keadaan akhir konsisten |
 | [WhatsAppWebhookTest](../../tests/Feature/Chatbot/WhatsAppWebhookTest.php) | Verifikasi webhook, signature, deduplikasi batch, status dini/terlambat, timeout baca, HTTP 429, isolasi konteks antar tamu, dan tautan anti-melingkar |

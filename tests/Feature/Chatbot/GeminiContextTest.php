@@ -53,6 +53,48 @@ it('mengenali data pribadi tanpa menahan tanggal, jumlah atau harga', function (
     ['Simpan nomor 12 untuk saya', null],
 ]);
 
+it('mengenali data pribadi yang ditulis dengan cara tidak lazim', function (string $kind, array $texts): void {
+    foreach ($texts as $text) {
+        expect([$text, app(PrivacyFilter::class)->check($text)])->toBe([$text, $kind]);
+    }
+})->with([
+    'telepon' => ['number', [
+        'telepon saja ke 0800 - 1234 - 5674', 'telepon rumah saya (0281) 555-6175', '+62 (812) 3456-7890', '0812 / 3456 / 7890', '0812_3456_7890',
+        '08-12-3456-7890', '08-12-34-56-78-90', "0812\u{2011}3456\u{2011}7890", "0812\u{200B}3456\u{200B}7890", 'tlp rumah 634567',
+    ]],
+    'nama' => ['name', [
+        'Baskoro Adhiyaksa', 'saya Baskoro Adhiyaksa dari Tegal mau tanya soal sarapan', 'BASKORO ADHIYAKSA', 'Selamat siang, ini Baskoro',
+        'Baskoro Adhiyaksa, mau tanya sarapan', 'Halo kak Baskoro Adhiyaksa di sini', 'a.n. Baskoro', 'an. Baskoro', 'nama: baskoro', "1. Baskoro A.\n2. Kinanti Lestari",
+        'booking untuk Pak Baskoro ya', 'reservasi Baskoro Adhiyaksa sudah masuk?', 'pemesannya Baskoro',
+    ]],
+    'alamat' => ['address', [
+        'jemput saya di Jl. Kenangasari Timur No. 46', 'Jl. Melati Indah 12', 'Perumahan Griya Satria Blok C5', 'Gang Mawar 3 no 7', 'RT 03/RW 05', 'saya tinggal di jalan melati 12',
+    ]],
+    'tanggal lahir' => ['birth', [
+        'saya lahir 17 Agustus 1990 di Tegal', 'kelahiran 1990', 'lahir 17081990', '17-08-1990', 'TTL Tegal, 17/08/90', '1990-08-17',
+    ]],
+]);
+
+it('tidak menahan pertanyaan hotel yang mirip data pribadi', function (array $texts): void {
+    foreach ($texts as $text) {
+        expect([$text, app(PrivacyFilter::class)->check($text)])->toBe([$text, null]);
+    }
+})->with([
+    'huruf besar' => [[
+        'Halo Kak Saya Mau Tanya Harga Kamar', 'Deluxe Balcony', 'Kolam Renang', 'Terima Kasih Kak', 'SAYA MAU CHECK IN BESOK', 'Jarak ke Curug Cipendok?',
+        'hari ini Restoran buka?', 'Saya WNI, perlu paspor?', 'untuk Tahun Baru masih ada?', 'Saya Punya Voucher', 'panggil saya kalau kamarnya siap',
+    ]],
+    'angka' => [[
+        '20/12/2026 - 22/12/2026, 12 orang', '20-12-2026 s/d 22-12-2026', '01/01-03/01/2027 2 kamar', 'tgl 04-06/1/2027 2 kamar', 'sarapan 06.00 - 10.00?', 'budget 350.000 - 500.000 ada?',
+        'Rp 1.500.000 - Rp 2.000.000', 'kamar no 101 dan 102',
+    ]],
+    'jalan dan kelahiran' => [[
+        'jalan kaki 10 menit ke alun-alun?', 'hotelnya di jalan apa?', 'jemput di jalan depan stasiun tanggal 12 Desember bisa?', 'alamat rumah sakit terdekat?',
+        'bayi baru lahir bayar?', 'bayi saya lahir 2 bulan lalu, check-in 12/12 boleh?',
+        'anak saya lahir bulan lalu, nginap tgl 12 Desember boleh?', 'akta lahir perlu dibawa?',
+    ]],
+]);
+
 it('mengirim keadaan dan riwayat singkat ke Gemini, dengan teks berdata pribadi diganti penanda', function (): void {
     Http::fake(['generativelanguage.googleapis.com/*' => Http::response(geminiCall('faq', ['topic' => 2]))]);
     $engine = app(ChatEngine::class);

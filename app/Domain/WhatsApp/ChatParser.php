@@ -12,7 +12,7 @@ use Carbon\CarbonImmutable;
  *
  * Tanggal dikembalikan sebagai sebutan yang belum dipetakan ke kalender, karena tahunnya bergantung pada acuan:
  * check-in diukur dari hari ini, check-out dari hari sesudah check-in. Kata di depan tanggal menentukan perannya,
- * misalnya "check-out 15 Desember" atau "sampai lusa".
+ * misalnya "check-out 15 Desember" atau "sampai lusa". Tanggal lahir tidak dibaca sebagai tanggal menginap.
  *
  * @phpstan-type Mention array{kind: string, value: int, month: int|null, year: int|null, role: string|null}
  * @phpstan-type Found array{dates: list<Mention>, nights: int|null, rooms: int|null, guests: int|null, extra_beds: int|null}
@@ -38,6 +38,12 @@ final class ChatParser
     private const array NUMBERS = [
         'satu' => 1, 'dua' => 2, 'tiga' => 3, 'empat' => 4, 'lima' => 5, 'enam' => 6, 'tujuh' => 7, 'delapan' => 8, 'sembilan' => 9, 'sepuluh' => 10,
     ];
+
+    /**
+     * Kata "lahir" tepat sebelum tanggalnya, misalnya "lahir di Tegal tanggal". "Bayi baru lahir" tidak termasuk, begitu
+     * pula "lahir bulan lalu, mau menginap tanggal", karena tanggal berikutnya bukan tanggal lahir.
+     */
+    public const string BORN = '(?<!baru )\b(?:lahir|lahirnya|kelahiran)\b(?:[^\p{L}\d\n]+(?!(?:lalu|kemarin|mau|ingin|check|cek|nginap|nginep|menginap|inap|booking|pesan)\b)\p{L}+){0,4}[^\p{L}\d\n]*';
 
     private const string NUMBER = '(\d{1,3}|satu|dua|tiga|empat|lima|enam|tujuh|delapan|sembilan|sepuluh)';
 
@@ -93,6 +99,9 @@ final class ChatParser
                 }
                 $role = self::role($before);
                 foreach ($make($match) as $index => $mention) {
+                    if (self::isBirthDate($mention, $role, $before, $original)) {
+                        continue;
+                    }
                     $mention['role'] ??= $role;
                     $mentions[$offset + $index] = $mention;
                 }
@@ -192,6 +201,23 @@ final class ChatParser
         };
     }
 
+    /**
+     * Tanggal lahir: pesan menyebut kelahiran dan tahunnya sudah lewat, atau kata "lahir" berada tepat di depan tanggal.
+     * Tanggal yang diberi keterangan seperti "check-in" tetap tanggal menginap.
+     *
+     * @param  Mention  $mention
+     */
+    private static function isBirthDate(array $mention, ?string $role, string $before, string $text): bool
+    {
+        if ($mention['year'] !== null && $mention['year'] < CarbonImmutable::today('Asia/Jakarta')->year
+            && preg_match('/\b(?:lahir|lahirnya|kelahiran|ttl|dob|born)\b/u', $text) === 1) {
+            return true;
+        }
+
+        return $role === null && in_array($mention['kind'], ['date', 'day'], true)
+            && preg_match('/'.self::BORN.'$/u', $before) === 1;
+    }
+
     /** @return Mention */
     private static function date(int $day, int $month, ?int $year, ?string $role = null): array
     {
@@ -204,11 +230,12 @@ final class ChatParser
         return ['kind' => $kind, 'value' => $value, 'month' => null, 'year' => null, 'role' => $role];
     }
 
+    /** Tahun dua angka: "26" berarti 2026, sedangkan "90" berarti 1990 karena terlalu jauh untuk tanggal menginap. */
     private static function year(string $year): ?int
     {
         return match (strlen($year)) {
             0 => null,
-            2 => 2000 + (int) $year,
+            2 => (int) $year + ((int) $year < 40 ? 2000 : 1900),
             default => (int) $year,
         };
     }

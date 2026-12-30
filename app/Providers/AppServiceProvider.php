@@ -49,6 +49,10 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // Argumen fungsi tidak ikut tercatat di jejak galat. Bila php.ini server mencatatnya, nomor dan potongan pesan tamu
+        // WhatsApp masuk ke log dan tabel failed_jobs saat database gagal.
+        ini_set('zend.exception_ignore_args', '1');
+
         // Di luar produksi, kesalahan diam-diam pada model dijadikan error: relasi yang dimuat
         // tanpa sengaja (N+1), atribut yang tidak ada, dan atribut yang dibuang saat pengisian massal.
         Model::shouldBeStrict(! $this->app->isProduction());

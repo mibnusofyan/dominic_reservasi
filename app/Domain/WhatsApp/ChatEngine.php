@@ -414,8 +414,14 @@ final class ChatEngine
         }
 
         if ($checkIn !== null && $checkIn < $today) {
-            $notes[] = 'Tanggal check-in '.self::day($checkIn).' sudah lewat. Pilih tanggal mulai hari ini, '.self::day($today).'.';
+            // Tanggal yang sudah lama lewat bisa jadi tanggal lahir, jadi tidak diulang di balasan yang tersimpan.
+            $notes[] = 'Tanggal check-in '.($checkIn < $today->subYear() ? 'itu' : self::day($checkIn)).' sudah lewat. Pilih tanggal mulai hari ini, '.self::day($today).'.';
             $checkIn = null;
+            $checkOut = $checkOut !== null && $checkOut > $today ? $checkOut : null;
+        }
+        if ($checkIn === null && $checkOut !== null && $checkOut <= $today) {
+            $notes[] = 'Tanggal check-out itu sudah lewat.';
+            $checkOut = null;
         }
         if ($checkIn !== null && $checkOut !== null && $checkOut <= $checkIn) {
             $notes[] = 'Tanggal check-out harus sesudah check-in, '.self::day($checkIn).'.';

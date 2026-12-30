@@ -39,11 +39,24 @@ final class ChatParser
         'satu' => 1, 'dua' => 2, 'tiga' => 3, 'empat' => 4, 'lima' => 5, 'enam' => 6, 'tujuh' => 7, 'delapan' => 8, 'sembilan' => 9, 'sepuluh' => 10,
     ];
 
+    /** Kata yang menandai tanggal sesudahnya sebagai tanggal menginap. */
+    private const string STAY = '(?:check|cek|nginap|nginep|menginap|inap|booking|pesan|reservasi|kamar|harga)';
+
+    /** "Bayi baru lahir" dan Hari Lahir Pancasila bukan keterangan tanggal lahir. */
+    private const string BIRTH = '(?<!baru )\b(?:lahir|lahirnya|kelahiran)\b(?!\s+pancasila)';
+
     /**
-     * Kata "lahir" tepat sebelum tanggalnya, misalnya "lahir di Tegal tanggal". "Bayi baru lahir" tidak termasuk, begitu
-     * pula "lahir bulan lalu, mau menginap tanggal", karena tanggal berikutnya bukan tanggal lahir.
+     * Kata "lahir" tepat sebelum tanggalnya, misalnya "lahir di Tegal tanggal". Pada "lahir bulan lalu, mau menginap
+     * tanggal", tanggal berikutnya bukan tanggal lahir. Tanda # adalah pengganti tanggal lain di dates().
      */
-    public const string BORN = '(?<!baru )\b(?:lahir|lahirnya|kelahiran)\b(?:[^\p{L}\d\n]+(?!(?:lalu|kemarin|mau|ingin|check|cek|nginap|nginep|menginap|inap|booking|pesan)\b)\p{L}+){0,4}[^\p{L}\d\n]*';
+    public const string BORN = self::BIRTH.'(?:[^\p{L}\d\n#]+(?!(?:lalu|kemarin|mau|ingin|lahir|lahirnya|kelahiran|'.self::STAY.')\b)\p{L}+){0,4}[^\p{L}\d\n#]*';
+
+    /**
+     * Kata "lahir" tepat sesudah tanggalnya, misalnya "itu tanggal lahir saya". Pada "20 Desember, tanggal lahir saya
+     * 17 Agustus 1990", kata itu milik tanggal berikutnya, yang diganti ~ oleh dates() karena tahunnya sudah lewat. Tanpa
+     * tahun, kedua tanggal dianggap tanggal lahir supaya bot tidak salah pilih.
+     */
+    private const string BORN_AFTER = '[\s-]*(?:(?:itu|ini|adalah)\s+)?(?:(?:tanggal|tgl|hari)\s+)?(?!'.self::BORN.'(?:~|\d{4}))'.self::BIRTH;
 
     private const string NUMBER = '(\d{1,3}|satu|dua|tiga|empat|lima|enam|tujuh|delapan|sembilan|sepuluh)';
 
@@ -66,8 +79,55 @@ final class ChatParser
      */
     public function extract(string $text): array
     {
-        /** @var array<int, Mention> $mentions sebutan tanggal menurut posisinya di teks */
-        $mentions = [];
+        ['dates' => $dates, 'rest' => $text] = $this->dates($text);
+
+        $guests = null;
+        if (preg_match_all('/\b'.self::NUMBER.'\s*(?:orang|org|orng|tamu|dewasa|anak|pax)\b/u', $text, $matches) > 0) {
+            $guests = array_sum(array_map(self::count(...), $matches[1]));
+        } elseif (preg_match('/\bber(dua|tiga|empat|lima|enam|tujuh|delapan|sembilan|sepuluh)\b/u', $text, $match) === 1) {
+            $guests = self::NUMBERS[$match[1]];
+        }
+
+        $extraBeds = null;
+        $extraUnit = '(?:extra[\s-]?beds?|ekstra[\s-]?beds?|kasur\s+tambahan)';
+        $extraNumber = '(nol|\d{1,3}|satu|dua|tiga|empat|lima|enam|tujuh|delapan|sembilan|sepuluh)';
+        if (preg_match('/\b(?:tanpa|tidak\s+(?:pakai|perlu|butuh)|(?:nggak|ngga|gak|ga|enggak)\s+(?:pakai|perlu|butuh)|hapus|batal(?:kan)?)\s+'.$extraUnit.'\b/u', $text) === 1) {
+            $extraBeds = 0;
+        } elseif (preg_match('/\b'.$extraNumber.'\s*(?:unit\s+|buah\s+)?'.$extraUnit.'\b/u', $text, $match) === 1
+            || preg_match('/\b'.$extraUnit.'\s+'.$extraNumber.'(?!\s*(?:kamar|kmr|orang|org|orng|tamu|dewasa|anak|pax|malam)\b)\b/u', $text, $match) === 1) {
+            $extraBeds = $match[1] === 'nol' ? 0 : self::count($match[1]);
+        }
+
+        return [
+            'dates' => $dates,
+            'nights' => preg_match('/\b'.self::NUMBER.'\s*malam\b/u', $text, $match) === 1 ? self::count($match[1]) : null,
+            'rooms' => preg_match('/\b'.self::NUMBER.'\s*(?:kamar|kmr)\b/u', $text, $match) === 1 ? self::count($match[1]) : null,
+            'guests' => $guests,
+            'extra_beds' => $extraBeds,
+        ];
+    }
+
+    /**
+     * Apakah pesan memuat tanggal lahir. Bentuk "17-08 lahir" diperiksa terpisah karena tanpa tahun, sehingga tidak
+     * dibaca sebagai tanggal.
+     */
+    public function hasBirthDate(string $text): bool
+    {
+        $text = $this->normalize($text);
+
+        return $this->dates($text)['birth'] || preg_match('/\b\d{1,2}[ -]\d{1,2}'.self::BORN_AFTER.'/u', $text) === 1;
+    }
+
+    /**
+     * Sebutan tanggal menginap menurut urutannya, apakah pesan memuat tanggal lahir, dan sisa teks dengan setiap tanggal
+     * diganti # atau, bila tahunnya sudah lewat, ~.
+     *
+     * @return array{dates: list<Mention>, birth: bool, rest: string}
+     */
+    private function dates(string $text): array
+    {
+        /** @var array<int, array{int, list<Mention>}> $found panjang teks dan sebutannya, menurut posisi di teks */
+        $found = [];
         $original = $text;
         $months = implode('|', array_keys(self::sortedByLength(self::MONTHS)));
         $patterns = [
@@ -92,50 +152,39 @@ final class ChatParser
             }
             foreach ($matches as $match) {
                 [$words, $offset] = $match[0];
-                $before = substr($original, 0, $offset);
                 // "2 minggu" berarti dua pekan, bukan hari Minggu.
-                if (str_starts_with($words, 'minggu') && preg_match('/(?:\d|satu|dua|tiga|empat|lima)\s*$/u', $before) === 1) {
+                if (str_starts_with($words, 'minggu') && preg_match('/(?:\d|satu|dua|tiga|empat|lima)\s*$/u', substr($original, 0, $offset)) === 1) {
                     continue;
                 }
-                $role = self::role($before);
-                foreach ($make($match) as $index => $mention) {
-                    if (self::isBirthDate($mention, $role, $before, $original)) {
-                        continue;
-                    }
-                    $mention['role'] ??= $role;
-                    $mentions[$offset + $index] = $mention;
-                }
+                $mentions = $make($match);
+                $found[$offset] = [strlen($words), $mentions];
                 // Pengganti sepanjang teks aslinya: pola berikutnya tidak membaca angka yang sama dua kali, dan posisi
-                // sebutan tetap sesuai teks asli.
-                $text = substr_replace($text, str_repeat('#', strlen($words)), $offset, strlen($words));
+                // sebutan tetap sesuai teks asli. Rentang, yang perannya sudah diisi polanya, bukan tanggal lahir.
+                $mask = $mentions[0]['role'] === null && self::isPast($mentions[0]) ? '~' : '#';
+                $text = substr_replace($text, str_repeat($mask, strlen($words)), $offset, strlen($words));
             }
         }
-        ksort($mentions);
+        ksort($found);
 
-        $guests = null;
-        if (preg_match_all('/\b'.self::NUMBER.'\s*(?:orang|org|orng|tamu|dewasa|anak|pax)\b/u', $text, $matches) > 0) {
-            $guests = array_sum(array_map(self::count(...), $matches[1]));
-        } elseif (preg_match('/\bber(dua|tiga|empat|lima|enam|tujuh|delapan|sembilan|sepuluh)\b/u', $text, $match) === 1) {
-            $guests = self::NUMBERS[$match[1]];
+        $dates = [];
+        $birth = false;
+        foreach ($found as $offset => [$length, $mentions]) {
+            // Cukup kata-kata terdekat, supaya pesan panjang yang penuh tanggal tetap cepat dibaca.
+            $before = mb_substr(substr($original, 0, $offset), -120);
+            if (self::isBirthDate($mentions, $before, substr($text, $offset + $length), $original)) {
+                $birth = true;
+                // "Nginap 17 Agustus, hari lahir istri saya" memuat tanggal lahir yang sekaligus tanggal menginap.
+                if (! self::isStayDate($before, $dates === [])) {
+                    continue;
+                }
+            }
+            foreach ($mentions as $mention) {
+                $mention['role'] ??= self::role($before);
+                $dates[] = $mention;
+            }
         }
 
-        $extraBeds = null;
-        $extraUnit = '(?:extra[\s-]?beds?|ekstra[\s-]?beds?|kasur\s+tambahan)';
-        $extraNumber = '(nol|\d{1,3}|satu|dua|tiga|empat|lima|enam|tujuh|delapan|sembilan|sepuluh)';
-        if (preg_match('/\b(?:tanpa|tidak\s+(?:pakai|perlu|butuh)|(?:nggak|ngga|gak|ga|enggak)\s+(?:pakai|perlu|butuh)|hapus|batal(?:kan)?)\s+'.$extraUnit.'\b/u', $text) === 1) {
-            $extraBeds = 0;
-        } elseif (preg_match('/\b'.$extraNumber.'\s*(?:unit\s+|buah\s+)?'.$extraUnit.'\b/u', $text, $match) === 1
-            || preg_match('/\b'.$extraUnit.'\s+'.$extraNumber.'(?!\s*(?:kamar|kmr|orang|org|orng|tamu|dewasa|anak|pax|malam)\b)\b/u', $text, $match) === 1) {
-            $extraBeds = $match[1] === 'nol' ? 0 : self::count($match[1]);
-        }
-
-        return [
-            'dates' => array_values($mentions),
-            'nights' => preg_match('/\b'.self::NUMBER.'\s*malam\b/u', $text, $match) === 1 ? self::count($match[1]) : null,
-            'rooms' => preg_match('/\b'.self::NUMBER.'\s*(?:kamar|kmr)\b/u', $text, $match) === 1 ? self::count($match[1]) : null,
-            'guests' => $guests,
-            'extra_beds' => $extraBeds,
-        ];
+        return ['dates' => $dates, 'birth' => $birth, 'rest' => $text];
     }
 
     /** Jumlah dari jawaban singkat, misalnya "2", "dua" atau "3 saja". */
@@ -202,20 +251,51 @@ final class ChatParser
     }
 
     /**
-     * Tanggal lahir: pesan menyebut kelahiran dan tahunnya sudah lewat, atau kata "lahir" berada tepat di depan tanggal.
-     * Tanggal yang diberi keterangan seperti "check-in" tetap tanggal menginap.
+     * Tanggal lahir: kata "lahir" berada tepat di depan atau di belakang tanggal, atau tahunnya sudah lewat di pesan yang
+     * menyebut kelahiran. Rentang seperti "20-22 Desember" bukan tanggal lahir, tetapi "tanggal 17-8" bisa berarti 17
+     * Agustus.
      *
-     * @param  Mention  $mention
+     * @param  list<Mention>  $mentions
+     * @param  string  $after  teks sesudah tanggal, dengan tanggal lain diganti seperti pada dates()
      */
-    private static function isBirthDate(array $mention, ?string $role, string $before, string $text): bool
+    private static function isBirthDate(array $mentions, string $before, string $after, string $text): bool
     {
-        if ($mention['year'] !== null && $mention['year'] < CarbonImmutable::today('Asia/Jakarta')->year
-            && preg_match('/\b(?:lahir|lahirnya|kelahiran|ttl|dob|born)\b/u', $text) === 1) {
+        $mention = $mentions[0];
+        $isRange = count($mentions) > 1 && ($mention['kind'] === 'date' || $mentions[1]['value'] > 12);
+        if ($isRange || ! in_array($mention['kind'], ['date', 'day'], true)) {
+            return false;
+        }
+
+        return preg_match('/'.self::BORN.'$/u', $before) === 1
+            || preg_match('/^'.self::BORN_AFTER.'/u', $after) === 1
+            || (self::isPast($mention) && preg_match('/\b(?:lahir|lahirnya|kelahiran|ttl|dob|born)\b/u', $text) === 1);
+    }
+
+    /**
+     * Kata di depan tanggal menandainya sebagai tanggal menginap. Selain "check-out", kata itu hanya berlaku untuk tanggal
+     * menginap pertama: pada "besok mau nginap, 17 Agustus hari lahir saya", kata "nginap" milik "besok".
+     */
+    private static function isStayDate(string $before, bool $isFirst): bool
+    {
+        // Tanda hubung pada "TTL - 17-08-1990" bukan keterangan "sampai".
+        $before = (string) preg_replace('/[\s-]+/u', ' ', $before);
+        $role = self::role($before);
+        if ($role === 'check_out') {
             return true;
         }
 
-        return $role === null && in_array($mention['kind'], ['date', 'day'], true)
-            && preg_match('/'.self::BORN.'$/u', $before) === 1;
+        return $isFirst && ($role === 'check_in'
+            || preg_match('/\b'.self::STAY.'\b(?: (?!(?:lahir|lahirnya|kelahiran|ttl|dob|born)\b)\p{L}+){0,2}(?: (?:tanggal|tgl))? ?$/u', $before) === 1);
+    }
+
+    /**
+     * Tahunnya ditulis dan sudah lewat.
+     *
+     * @param  Mention  $mention
+     */
+    private static function isPast(array $mention): bool
+    {
+        return $mention['year'] !== null && $mention['year'] < CarbonImmutable::today('Asia/Jakarta')->year;
     }
 
     /** @return Mention */

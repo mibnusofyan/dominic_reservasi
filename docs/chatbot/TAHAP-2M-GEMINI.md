@@ -33,7 +33,7 @@ Balasan cadangan tidak dihitung sebagai keberhasilan model.
 - alamat email;
 - kata sandi, OTP, CVV atau PIN;
 - kata identitas atau pembayaran (NIK, KTP, paspor, rekening, kartu, VA) yang diikuti angka;
-- tanggal lahir, termasuk tanggal lengkap dengan tahun 2019 ke bawah tanpa kata “lahir”;
+- tanggal lahir, baik kata “lahir” berada di depan maupun di belakang tanggalnya, serta tanggal lengkap dengan tahun 2019 ke bawah tanpa kata “lahir”;
 - perkenalan nama (“nama saya”, “atas nama”) dan nama yang tampak dari huruf besarnya, misalnya “saya Budi Santoso dari Tegal” atau satu baris “Budi Santoso”;
 - alamat pribadi, juga tanpa kata “alamat” bila nama jalan diikuti nomor rumah, blok, RT atau RW.
 

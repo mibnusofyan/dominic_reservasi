@@ -121,6 +121,8 @@ final class PrivacyFilter
         .'senin selasa rabu kamis jumat sabtu ahad januari februari maret april mei juni juli agustus september oktober november desember '
         .'satu dua tiga empat lima enam tujuh delapan sembilan sepuluh';
 
+    public function __construct(private readonly ChatParser $parser) {}
+
     /** Jenis data pribadi pertama yang ditemukan, atau null bila teks aman diteruskan. */
     public function check(string $text): ?string
     {
@@ -134,6 +136,11 @@ final class PrivacyFilter
                     return $kind;
                 }
             }
+        }
+
+        // Kata "lahir" di belakang tanggal, misalnya "17 Agustus hari lahir saya", dikenali oleh pembaca tanggal.
+        if ($this->parser->hasBirthDate($text)) {
+            return 'birth';
         }
 
         return self::hasCapitalizedName($text) ? 'name' : null;

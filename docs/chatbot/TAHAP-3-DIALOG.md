@@ -44,7 +44,7 @@ Bot menyimpan tanggal check-in, tanggal check-out, jumlah kamar dan jumlah tamu 
 - Tanggal tunggal mengisi isian yang sedang ditanyakan. Jika keempat isian sudah lengkap, tanggal itu menggeser masa inap dengan jumlah malam yang sama.
 - Perubahan setelah hasil pencarian memerlukan konfirmasi ulang. Pencarian berikutnya memakai nilai terakhir.
 - Tanggal yang sudah lewat, tanggal yang tidak ada di kalender, check-out yang tidak sesudah check-in, dan jumlah 0 ditolak dengan penjelasan.
-- Tanggal lahir tidak dibaca sebagai tanggal menginap, misalnya “saya lahir 17-08-1990”. Tanggal yang lewat lebih dari setahun ditolak tanpa diulang di balasan, karena teks balasan disimpan tanpa enkripsi.
+- Tanggal lahir tidak dibaca sebagai tanggal menginap, misalnya “saya lahir 17-08-1990” atau “17 Agustus tanggal lahir saya”. Tanggal yang diberi keterangan check-in atau check-out tetap dibaca sebagai tanggal menginap. Bila keduanya tidak bisa dibedakan, misalnya “17 Agustus tanggal lahir saya, 20 Desember”, tidak ada tanggal yang dibaca. Tanggal yang lewat lebih dari setahun ditolak tanpa diulang di balasan, karena teks balasan disimpan tanpa enkripsi.
 - Permintaan lebih dari 7 malam, 5 kamar, 10 tamu atau 5 extra bed diteruskan ke admin, sesuai batas pada [config/booking.php](../../config/booking.php).
 - Bila tamu meminta extra bed, subtotal extra bed ditampilkan terpisah dari subtotal kamar pada hasil pencarian dan ikut dimuat dalam draf handoff ke admin.
 - Percakapan yang tidak menerima pesan selama 24 jam dimulai lagi dari awal.

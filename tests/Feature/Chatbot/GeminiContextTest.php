@@ -72,6 +72,8 @@ it('mengenali data pribadi yang ditulis dengan cara tidak lazim', function (stri
     ]],
     'tanggal lahir' => ['birth', [
         'saya lahir 17 Agustus 1990 di Tegal', 'kelahiran 1990', 'lahir 17081990', '17-08-1990', 'TTL Tegal, 17/08/90', '1990-08-17',
+        '17 Agustus hari lahir anak saya', '20-12-2023 anak saya lahir', 'TTL anak: Tegal, 20-12-2023', '17-08 lahir',
+        '17 Agustus hari lahir saya, besok mau nginap', 'besok mau nginap, 20-12-2023 anak saya lahir', 'mau nginap 20 Desember, hari lahir istri saya',
     ]],
 ]);
 
@@ -91,7 +93,7 @@ it('tidak menahan pertanyaan hotel yang mirip data pribadi', function (array $te
     'jalan dan kelahiran' => [[
         'jalan kaki 10 menit ke alun-alun?', 'hotelnya di jalan apa?', 'jemput di jalan depan stasiun tanggal 12 Desember bisa?', 'alamat rumah sakit terdekat?',
         'bayi baru lahir bayar?', 'bayi saya lahir 2 bulan lalu, check-in 12/12 boleh?',
-        'anak saya lahir bulan lalu, nginap tgl 12 Desember boleh?', 'akta lahir perlu dibawa?',
+        'anak saya lahir bulan lalu, nginap tgl 12 Desember boleh?', 'akta lahir perlu dibawa?', 'harga saat Hari Lahir Pancasila 1 Juni?',
     ]],
 ]);
 

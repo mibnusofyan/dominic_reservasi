@@ -160,6 +160,7 @@ it('menolak tanggal yang sudah lewat, tidak ada di kalender, atau check-out sebe
     'nol' => ['0 kamar', 'Jumlah kamar dan tamu paling sedikit 1.', ['rooms' => null]],
     'lahir tanpa keterangan' => ['17-08-1990', 'Tanggal check-in itu sudah lewat. Pilih tanggal mulai hari ini, Sabtu, 12 Desember 2026.', ['check_in' => null]],
     'tahun dua angka' => ['17/8/90 2 malam', 'Tanggal check-in itu sudah lewat.', ['check_in' => null, 'check_out' => null]],
+    'check-in lewat di pesan yang menyebut kelahiran' => ['saya lahir 17-08-1990, check-in 20 Desember 2025', 'Tanggal check-in Sabtu, 20 Desember 2025 sudah lewat.', ['check_in' => null]],
     'check-out lama' => ['check-out 17 Agustus 1990', 'Tanggal check-out itu sudah lewat.', ['check_in' => null, 'check_out' => null]],
 ]);
 
@@ -174,7 +175,8 @@ it('tidak membaca atau mengulang tanggal lahir sebagai tanggal menginap', functi
     Http::assertNothingSent();
 })->with([
     'tanggal lahir saya 17-08-1990', 'saya lahir 17 Agustus 1990 di Tegal', 'TTL: Tegal, 17/8/1990', '17 Agustus 1990 tanggal lahir saya',
-    'tgl lahir istri 17 Agustus', 'lahir di Tegal tanggal 17',
+    'tgl lahir istri 17 Agustus', 'lahir di Tegal tanggal 17', '17 Agustus tanggal lahir saya', 'tanggal 17 Agustus itu hari lahir anak saya',
+    'tanggal lahir - 17 Agustus', 'TTL - 17-08-1990',
 ]);
 
 it('tetap membaca tanggal menginap di pesan yang juga menyebut kelahiran', function (string $text, string $checkOut): void {
@@ -186,6 +188,8 @@ it('tetap membaca tanggal menginap di pesan yang juga menyebut kelahiran', funct
     ['bayi saya baru lahir, 20 Desember 1 malam', '2026-12-21'],
     ['anak saya lahir bulan lalu, nginap 20 Desember 1 malam', '2026-12-21'],
     ['anak saya lahir bulan lalu, check-in 20 Desember check-out 21 Desember', '2026-12-21'],
+    ['20 Desember, tanggal lahir saya 17 Agustus 1990, 2 malam', '2026-12-22'],
+    ['mau nginap 20 Desember, hari lahir istri saya, 1 malam', '2026-12-21'],
 ]);
 
 it('meneruskan permintaan di atas batas pencarian daring ke admin', function (string $text, string $details): void {
@@ -314,6 +318,12 @@ it('membaca tanggal, malam, kamar dan tamu dari pesan berbahasa Indonesia', func
     ['tanggal 14 s.d. 16', [['2026-12-14', 'check_in'], ['2026-12-16', 'check_out']], null, null, null],
     ['hari ini sampai besok', [['2026-12-12', null], ['2026-12-13', 'check_out']], null, null, null],
     ['Senin 2 malam 1 kamar', [['2026-12-14', null]], 2, 1, null],
+    ['nginap Hari Lahir Pancasila 1 Juni 2 malam', [['2027-06-01', null]], 2, null, null],
+    ['17 Agustus hari lahir saya, besok 2 malam', [['2026-12-13', null]], 2, null, null],
+    ['17 Agustus tanggal lahir saya, 20-22 Desember', [['2026-12-20', 'check_in'], ['2026-12-22', 'check_out']], null, null, null],
+    ['17 Agustus tanggal lahir saya, 20 Desember 2 malam', [], 2, null, null],
+    ['besok mau nginap, 17 Agustus hari lahir saya', [['2026-12-13', null]], null, null, null],
+    ['check-in 20 Desember check-out 22 Desember, hari lahir istri', [['2026-12-20', 'check_in'], ['2026-12-22', 'check_out']], null, null, null],
     ['2026-12-20, tiga kamar untuk 6 orang', [['2026-12-20', null]], null, 3, 6],
     ['2 dewasa 1 anak', [], null, null, 3],
     ['3 Januari', [['2027-01-03', null]], null, null, null],

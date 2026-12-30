@@ -146,6 +146,57 @@ it('menerima jawaban singkat untuk isian yang sedang ditanyakan', function (): v
         ->and($turns[4]->state->stage)->toBe('confirm');
 });
 
+it('membaca nama hari di depan tanggal sebagai satu tanggal', function (string $text, array $slots): void {
+    [$turn] = chatTurns([$text]);
+
+    expect($turn->state->slots)->toEqual($slots);
+})->with([
+    ['check-in Jumat 18 Desember 2 malam', ['check_in' => '2026-12-18', 'check_out' => '2026-12-20', 'ask' => 'rooms']],
+    ['Jumat 18 Desember 2 malam', ['check_in' => '2026-12-18', 'check_out' => '2026-12-20', 'ask' => 'rooms']],
+    ['Jumat tanggal 18 2 malam', ['check_in' => '2026-12-18', 'check_out' => '2026-12-20', 'ask' => 'rooms']],
+    ['nginap hari Sabtu tanggal 19 Desember', ['check_in' => '2026-12-19', 'ask' => 'check_out']],
+    ['Jumat 25 Desember sampai Minggu 27 Desember', ['check_in' => '2026-12-25', 'check_out' => '2026-12-27', 'ask' => 'rooms']],
+    ['Jumat 25 sampai Minggu 27 Desember', ['check_in' => '2026-12-25', 'check_out' => '2026-12-27', 'ask' => 'rooms']],
+    // Bulan yang ditulis sekali di belakang milik tanggal terakhir.
+    ['Kamis 31 sampai Sabtu 2 Januari', ['check_in' => '2026-12-31', 'check_out' => '2027-01-02', 'ask' => 'rooms']],
+    ['Kamis 31 sampai hari Sabtu 2 Januari 2027', ['check_in' => '2026-12-31', 'check_out' => '2027-01-02', 'ask' => 'rooms']],
+    ['Minggu 28 sampai Senin 1 Maret', ['check_in' => '2027-02-28', 'check_out' => '2027-03-01', 'ask' => 'rooms']],
+    ['kamar 2 sampai Minggu 20 Desember', ['check_out' => '2026-12-20', 'ask' => 'check_in']],
+    // 18 Desember 2026 adalah hari Jumat; tanggalnya yang dipakai.
+    ['check-in Senin 18 Desember 2 malam', ['check_in' => '2026-12-18', 'check_out' => '2026-12-20', 'ask' => 'rooms']],
+]);
+
+it('tetap membaca nama hari dan tanggal yang disebut sendiri-sendiri', function (string $text, array $slots): void {
+    [$turn] = chatTurns([$text]);
+
+    expect($turn->state->slots)->toEqual($slots);
+})->with([
+    ['check-in Jumat, 18 Desember 2026 check-out Minggu, 20 Desember 2026', ['check_in' => '2026-12-18', 'check_out' => '2026-12-20', 'ask' => 'rooms']],
+    ['Jumat sampai Minggu', ['check_in' => '2026-12-18', 'check_out' => '2026-12-20', 'ask' => 'rooms']],
+    ['18 Desember sampai Minggu 2 kamar', ['check_in' => '2026-12-18', 'check_out' => '2026-12-20', 'rooms' => 2, 'ask' => 'guests']],
+    ['Senin 2 malam 1 kamar', ['check_in' => '2026-12-14', 'check_out' => '2026-12-16', 'rooms' => 1, 'ask' => 'guests']],
+    ['hari ini sampai besok', ['check_in' => '2026-12-12', 'check_out' => '2026-12-13', 'ask' => 'rooms']],
+    ['nginap 2 minggu 18 Desember', ['check_in' => '2026-12-18', 'ask' => 'check_out']],
+    ['2 minggu', []],
+]);
+
+it('memakai kedua tanggal bila tamu mengirim rentang saat bot menanyakan check-out', function (string $text): void {
+    [, $turn] = chatTurns(['besok', $text]);
+
+    expect($turn->state->slots)->toEqual(['check_in' => '2026-12-18', 'check_out' => '2026-12-20', 'ask' => 'rooms']);
+})->with(['Jumat 18 Desember sampai Minggu 20 Desember', '18 Desember sampai 20 Desember']);
+
+it('mengabaikan tanggal lain yang disebut di samping tanggal yang ditanyakan', function (string $question, string $text, array $slots): void {
+    [, $turn] = chatTurns([$question, $text]);
+
+    expect($turn->state->slots)->toEqual($slots);
+})->with([
+    ['besok', 'check-out 20 Desember, karena 21 Desember ada acara', ['check_in' => '2026-12-13', 'check_out' => '2026-12-20', 'ask' => 'rooms']],
+    ['besok', 'check-out Minggu 20 Desember, karena Senin 21 Desember ada acara', ['check_in' => '2026-12-13', 'check_out' => '2026-12-20', 'ask' => 'rooms']],
+    ['3', 'check-in 18 Desember, karena 19 Desember ada acara', ['check_in' => '2026-12-18', 'ask' => 'check_out']],
+    ['3', 'check-in Jumat 18 Desember, karena Sabtu 19 Desember ada acara', ['check_in' => '2026-12-18', 'ask' => 'check_out']],
+]);
+
 it('menolak tanggal yang sudah lewat, tidak ada di kalender, atau check-out sebelum check-in', function (string $text, string $note, array $slots): void {
     [$turn] = chatTurns([$text]);
 
@@ -171,12 +222,13 @@ it('tidak membaca atau mengulang tanggal lahir sebagai tanggal menginap', functi
 
     expect($turn->action)->toBe('private_data')->and($turn->state->slots)->not->toHaveKeys(['check_in', 'check_out'])
         ->and($turn->text)->not->toContain('1990')->not->toContain('Agustus')
-        ->and($turn->state->history[0]['text'])->toBe(PrivacyFilter::PLACEHOLDER);
+        ->and($turn->state->history[0]['text'])->toBe(PrivacyFilter::PLACEHOLDER)
+        ->and(app(PrivacyFilter::class)->check($text))->toBe('birth');
     Http::assertNothingSent();
 })->with([
     'tanggal lahir saya 17-08-1990', 'saya lahir 17 Agustus 1990 di Tegal', 'TTL: Tegal, 17/8/1990', '17 Agustus 1990 tanggal lahir saya',
     'tgl lahir istri 17 Agustus', 'lahir di Tegal tanggal 17', '17 Agustus tanggal lahir saya', 'tanggal 17 Agustus itu hari lahir anak saya',
-    'tanggal lahir - 17 Agustus', 'TTL - 17-08-1990',
+    'tanggal lahir - 17 Agustus', 'TTL - 17-08-1990', 'saya lahir Jumat 17 Agustus 1990', 'Jumat 17 Agustus tanggal lahir saya',
 ]);
 
 it('tetap membaca tanggal menginap di pesan yang juga menyebut kelahiran', function (string $text, string $checkOut): void {
@@ -190,6 +242,8 @@ it('tetap membaca tanggal menginap di pesan yang juga menyebut kelahiran', funct
     ['anak saya lahir bulan lalu, check-in 20 Desember check-out 21 Desember', '2026-12-21'],
     ['20 Desember, tanggal lahir saya 17 Agustus 1990, 2 malam', '2026-12-22'],
     ['mau nginap 20 Desember, hari lahir istri saya, 1 malam', '2026-12-21'],
+    ['mau nginap Minggu 20 Desember, hari lahir istri saya, 1 malam', '2026-12-21'],
+    ['20 Desember, tanggal lahir saya Jumat 17 Agustus 1990, 2 malam', '2026-12-22'],
 ]);
 
 it('meneruskan permintaan di atas batas pencarian daring ke admin', function (string $text, string $details): void {

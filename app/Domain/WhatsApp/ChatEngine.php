@@ -376,6 +376,8 @@ final class ChatEngine
         } elseif (count($loose) === 1) {
             $ask = $state->text('ask');
             $target = match (true) {
+                // "18 Desember sampai 20 Desember" saat check-out ditanyakan: tanggal di depannya mengganti check-in.
+                $ask === 'check_out' && $roles['check_out'] !== null && $found['dates'][0]['role'] === null => 'check_in',
                 $ask === 'check_in' || $ask === 'check_out' => $ask,
                 $roles['check_in'] !== null => 'check_out',
                 $roles['check_out'] !== null || $checkIn === null => 'check_in',
